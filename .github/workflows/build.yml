@@ -1,0 +1,35 @@
+# GitHub Actions: on every push and pull request, a fresh GitHub machine
+# builds the app and attaches the APK to the run, so you can download and
+# sideload it without building locally.
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:   # adds a "Run workflow" button in the Actions tab
+
+jobs:
+  build:
+    runs-on: ubuntu-latest   # GitHub's Ubuntu machines come with the Android SDK installed
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Install Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle (with caching)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: boomdroid-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
