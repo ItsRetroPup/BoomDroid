@@ -8,13 +8,14 @@ Final Doom, Heretic, Hexen) are never included: import your own copies of the ga
 
 ## Status
 
-**Milestone 4: library and import.** Freedoom: Phase 1 and Phase 2 are playable with
+**Milestone 5: profiles and mod load order.** Freedoom: Phase 1 and Phase 2 are playable with
 [Chocolate Doom](https://www.chocolate-doom.org/) and the built-in controller. Import your own
-Doom, Doom II, TNT: Evilution or The Plutonia Experiment IWAD from the game list and it becomes
-playable too. Mods (PWADs, PK3s, .deh patches) can be imported now and are used from milestone 5.
+Doom, Doom II, TNT: Evilution or The Plutonia Experiment IWAD and it becomes playable too.
+Make profiles for a game: pick mods (PWADs and .deh patches), put them in the order they should
+load, and play. PK3 mods arrive with UZDoom in milestone 6.
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
-[milestone 4](docs/milestone-4-walkthrough.md).
+[milestone 4](docs/milestone-4-walkthrough.md), [milestone 5](docs/milestone-5-walkthrough.md).
 
 | # | Milestone | State |
 |---|-----------|-------|
@@ -22,8 +23,8 @@ Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-wal
 | 2 | Native "hello" (NDK, CMake, SDL2) | done |
 | 3 | First engine: Chocolate Doom + Freedoom | done |
 | 4 | Library and WAD import | done |
-| 5 | Profiles and mod load order | next |
-| 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | |
+| 5 | Profiles and mod load order | done |
+| 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | next |
 | 7 | Polish and GitHub release | |
 
 ## Building

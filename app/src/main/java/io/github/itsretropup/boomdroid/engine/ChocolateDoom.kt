@@ -46,26 +46,39 @@ object ChocolateDoom {
     }
 
     /**
-     * The arguments for the C `main()`. Chocolate Doom reads these exactly like on a PC:
+     * The arguments for the C `main()`. Chocolate Doom reads these exactly like on a PC
+     * (the full list is built in [CommandLine.chocolateDoom]):
      *  -iwad         which game data file to play
+     *  -file, -deh   the profile's mods, in load order
      *  -config       its main settings file (the original Doom settings)
      *  -extraconfig  its extended settings file (Chocolate Doom's own additions)
-     *  -savedir      where to keep saved games. One folder per game, so Doom II's save
-     *                slots don't overwrite Freedoom's.
+     *  -savedir      where to keep saved games.
+     *
+     * Saves get their own folder per profile (or per game, when playing without mods).
+     * A save made with a mod can't be loaded without it, and vice versa, so mixing them in
+     * one folder would fill your load menu with saves that crash or look wrong.
      */
-    fun arguments(storage: Storage, iwad: File, game: KnownGame): List<String> {
+    fun arguments(
+        storage: Storage,
+        iwad: File,
+        game: KnownGame,
+        mods: List<ModFile> = emptyList(),
+        profileId: Long? = null,
+    ): List<String> {
         val dir = File(storage.configs, "chocolate-doom").apply { mkdirs() }
         val mainConfig = File(dir, "default.cfg")
         val extraConfig = File(dir, "chocolate-doom.cfg")
         applyDefaults(dir, mainConfig, extraConfig)
-        // Named after the game's usual IWAD name, the same folder name Chocolate Doom
-        // itself uses, so saves from milestone 3 carry over.
-        val saveDir = File(storage.saves, "chocolate-doom/${game.defaultFileName}").apply { mkdirs() }
-        return listOf(
-            "-iwad", iwad.absolutePath,
-            "-config", mainConfig.absolutePath,
-            "-extraconfig", extraConfig.absolutePath,
-            "-savedir", saveDir.absolutePath,
+        // Plain game: named after the game's usual IWAD name, the same folder Chocolate Doom
+        // itself used in milestone 3, so those saves carry over. Profile: profile-<id>.
+        val saveFolder = if (profileId == null) game.defaultFileName else "profile-$profileId"
+        val saveDir = File(storage.saves, "chocolate-doom/$saveFolder").apply { mkdirs() }
+        return CommandLine.chocolateDoom(
+            iwad = iwad.absolutePath,
+            mods = mods,
+            mainConfig = mainConfig.absolutePath,
+            extraConfig = extraConfig.absolutePath,
+            saveDir = saveDir.absolutePath,
         )
     }
 
