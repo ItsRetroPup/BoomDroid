@@ -1,0 +1,16 @@
+# Build output and caches: regenerated on every build, never committed.
+.gradle/
+build/
+app/build/
+.kotlin/
+# Machine-specific files written by Android Studio.
+local.properties
+.idea/
+*.iml
+.DS_Store
+# Native build output (from milestone 2 onward).
+.cxx/
+.externalNativeBuild/
+# Signing keys must never be committed.
+*.jks
+*.keystore

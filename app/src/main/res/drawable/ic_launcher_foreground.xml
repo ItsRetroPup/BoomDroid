@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Original placeholder art: an orange eight-point burst.
+     Vector drawables are XML shapes, so one file stays sharp at every screen density.
+     The canvas is 108x108; only the middle 72x72 is guaranteed to be visible. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/boom_orange"
+        android:pathData="M54,26 L60,44 L74,34 L66,49 L82,54 L66,59 L74,74 L60,64 L54,82 L48,64 L34,74 L42,59 L26,54 L42,49 L34,34 L48,44 Z" />
+    <path
+        android:fillColor="@color/boom_background"
+        android:pathData="M54,46 A8,8 0 1,1 53.99,46 Z" />
+</vector>

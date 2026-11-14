@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The manifest tells Android what is inside the APK: its screens (activities),
+     the hardware it needs, and how it should appear in the launcher. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Handhelds have touch screens, but BoomDroid must not REQUIRE one,
+         and a gamepad is welcome but optional (phones without one still install it). -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.BoomDroid"
+        android:isGame="true"
+        android:appCategory="game">
+
+        <!-- The one and only screen for milestone 1.
+             exported="true" lets the home screen start it.
+             configChanges stops Android from destroying and rebuilding the screen
+             when a controller is plugged in or the device rotates. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

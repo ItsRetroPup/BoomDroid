@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text the user sees lives here, not in code, so it can be translated later. -->
+<resources>
+    <string name="app_name">BoomDroid</string>
+</resources>
