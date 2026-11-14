@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.db.GameFile
 import io.github.itsretropup.boomdroid.library.db.Profile
 
@@ -48,6 +49,8 @@ import io.github.itsretropup.boomdroid.library.db.Profile
 @Composable
 fun ProfileScreen(
     profile: Profile,
+    /** Which engine this profile plays in (UZDoom once it has a PK3 mod). */
+    engine: Engine,
     mods: List<GameFile>,
     onPlay: () -> Unit,
     onChange: (Profile) -> Unit,
@@ -67,7 +70,7 @@ fun ProfileScreen(
     ) {
         ListCard(
             title = "Play",
-            subtitle = "${profile.game.title} with ${modCount(mods.size)}",
+            subtitle = "${profile.game.title} with ${modCount(mods.size)}, in ${engineName(engine)}",
             badge = "Play",
             focusFirst = true,
             onSelect = onPlay,

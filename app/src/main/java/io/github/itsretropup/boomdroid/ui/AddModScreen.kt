@@ -14,13 +14,16 @@ import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.library.db.GameFile
 
 /**
- * Pick a mod to add to a profile. Lists the imported mods this game's engine can load that
- * aren't in the profile yet. The chosen mod goes at the end of the load order.
+ * Pick a mod to add to a profile: every imported mod that isn't in the profile yet. The chosen
+ * mod goes at the end of the load order.
+ *
+ * PK3s can only be played in UZDoom. [switchesEngine] says which picks would move this profile
+ * from Chocolate Doom to UZDoom, so the screen can warn before you pick.
  */
 @Composable
 fun AddModScreen(
     available: List<GameFile>,
-    unsupportedCount: Int,
+    switchesEngine: (GameFile) -> Boolean,
     onPick: (GameFile) -> Unit,
     onImport: () -> Unit,
 ) {
@@ -33,15 +36,16 @@ fun AddModScreen(
     ) {
         if (available.isEmpty()) {
             Text(
-                "No more mods to add. Import some WADs or .deh patches first.",
+                "No more mods to add. Import some WADs, PK3s or .deh patches first.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         available.forEachIndexed { index, file ->
+            val note = if (switchesEngine(file)) " · switches this profile to UZDoom" else ""
             ListCard(
                 title = file.displayName,
-                subtitle = "${file.kind.name} · ${file.sizeBytes / 1024} KB",
+                subtitle = "${file.kind.name} · ${file.sizeBytes / 1024} KB$note",
                 badge = "Add",
                 focusFirst = index == 0,
                 onSelect = { onPick(file) },
@@ -54,13 +58,5 @@ fun AddModScreen(
             focusFirst = available.isEmpty(),
             onSelect = onImport,
         )
-        if (unsupportedCount > 0) {
-            Text(
-                "$unsupportedCount PK3 mod${if (unsupportedCount == 1) "" else "s"} not shown: " +
-                    "PK3s need UZDoom, which arrives in milestone 6.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }

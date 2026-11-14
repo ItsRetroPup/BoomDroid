@@ -31,6 +31,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
 
 /*
@@ -154,3 +155,10 @@ fun SectionLabel(text: String) {
         modifier = Modifier.padding(top = 8.dp),
     )
 }
+
+/** How an engine's name appears in the launcher. */
+fun engineName(engine: Engine): String = when (engine) {
+    Engine.CHOCOLATE_DOOM -> "Chocolate Doom"
+    Engine.UZDOOM -> "UZDoom"
+}
+

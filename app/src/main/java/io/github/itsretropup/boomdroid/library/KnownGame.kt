@@ -1,9 +1,10 @@
 package io.github.itsretropup.boomdroid.library
 
-/** Which engine can run a game. */
+/** Which engine runs a game by default. See [io.github.itsretropup.boomdroid.engine.CommandLine.engineFor]. */
 enum class Engine {
+    /** Plays Doom like the 1990s original. WADs and .deh patches only. */
     CHOCOLATE_DOOM,
-    /** Arrives in milestone 6. Until then these games can be imported but not started. */
+    /** A modern engine (milestone 6): Heretic, Hexen, and PK3 mods for any game. */
     UZDOOM,
 }
 

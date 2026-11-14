@@ -14,8 +14,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import io.github.itsretropup.boomdroid.engine.ChocolateDoom
+import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.ModFile
+import io.github.itsretropup.boomdroid.engine.UzDoom
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.EntryState
 import io.github.itsretropup.boomdroid.library.FileKind
 import io.github.itsretropup.boomdroid.library.GameFilePicker
@@ -150,7 +153,7 @@ class MainActivity : ComponentActivity() {
             when {
                 game != null -> "${result.name}: ${game.title} unlocked."
                 result.file.kind == FileKind.IWAD -> "${result.name}: imported."
-                else -> "${result.name}: mod saved (used from milestone 5)."
+                else -> "${result.name}: mod saved. Add it to a profile to play it."
             }
         }
         is ImportResult.AlreadyImported -> "${result.name}: already imported."
@@ -186,7 +189,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Gets [entry]'s files ready and starts Chocolate Doom.
+     * Gets [entry]'s files ready and starts its engine: Chocolate Doom, or UZDoom for Heretic,
+     * Hexen and any profile with a PK3 mod (see [CommandLine.engineFor]).
      *
      * `suspend` means this function can pause without freezing the screen. The slow part
      * (copying a 28 MB WAD) runs on [Dispatchers.IO], a pool of background threads meant
@@ -195,7 +199,7 @@ class MainActivity : ComponentActivity() {
      * Android could show "BoomDroid isn't responding".
      */
     private suspend fun launchGame(entry: LibraryEntry, profile: Profile?) {
-        val args = withContext(Dispatchers.IO) {
+        val intent = withContext(Dispatchers.IO) {
             val storage = Storage(this@MainActivity)
             val iwad = when (val state = entry.state) {
                 // Freedoom: copy it out of the APK (only the first time).
@@ -203,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     ChocolateDoom.installBundledIwad(this@MainActivity, storage, entry.game.defaultFileName)
                 // An imported game: it's already a real file in our storage.
                 is EntryState.Ready -> File(state.file.path)
-                else -> error("${entry.game.title} can't be started yet")
+                EntryState.Locked -> error("${entry.game.title} isn't imported yet")
             }
             if (!iwad.exists()) error("${iwad.name} is missing. Import it again.")
 
@@ -213,8 +217,17 @@ class MainActivity : ComponentActivity() {
             val mods = profile?.modIds.orEmpty().mapNotNull { id ->
                 files[id]?.takeIf { File(it.path).exists() }?.let { ModFile(it.path, it.kind) }
             }
-            ChocolateDoom.arguments(storage, iwad, entry.game, mods, profile?.id)
+            when (val engine = CommandLine.engineFor(entry.game, mods.map { it.kind })) {
+                Engine.CHOCOLATE_DOOM -> EngineActivity.intent(
+                    this@MainActivity, engine,
+                    ChocolateDoom.arguments(storage, iwad, entry.game, mods, profile?.id),
+                )
+                Engine.UZDOOM -> {
+                    val launch = UzDoom.prepare(this@MainActivity, storage, iwad, entry.game, mods, profile?.id)
+                    EngineActivity.intent(this@MainActivity, engine, launch.args, launch.environment)
+                }
+            }
         }
-        startActivity(EngineActivity.intent(this, args))
+        startActivity(intent)
     }
 }

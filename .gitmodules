@@ -10,3 +10,9 @@
 [submodule "third_party/SDL_net"]
 	path = third_party/SDL_net
 	url = https://github.com/libsdl-org/SDL_net.git
+[submodule "third_party/UZDoom"]
+	path = third_party/UZDoom
+	url = https://github.com/UZDoom/UZDoom.git
+[submodule "third_party/openal-soft"]
+	path = third_party/openal-soft
+	url = https://github.com/kcat/openal-soft.git

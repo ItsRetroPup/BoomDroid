@@ -1,12 +1,14 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.FileKind
+import io.github.itsretropup.boomdroid.library.KnownGame
 
 /** One mod to load: where it is and what kind of file it is. */
 data class ModFile(val path: String, val kind: FileKind)
 
 /**
- * Builds Chocolate Doom's command line. Plain Kotlin with no Android code, so the unit tests
+ * Builds each engine's command line. Plain Kotlin with no Android code, so the unit tests
  * can check the exact list (see CommandLineTest).
  *
  * How Chocolate Doom loads mods:
@@ -47,6 +49,48 @@ object CommandLine {
         }
     }
 
-    /** Which kinds of mod Chocolate Doom can load. PK3s need UZDoom (milestone 6). */
-    val CHOCOLATE_DOOM_MODS = setOf(FileKind.PWAD, FileKind.DEH)
+    /**
+     * UZDoom's command line. Almost the same idea as Chocolate Doom's:
+     *  -file      WADs *and* PK3s, in load order (UZDoom reads both). It also applies any
+     *             DEHACKED patch inside them by itself, so there's no -dehlump.
+     *  -deh       separate DeHackEd patches, in load order.
+     *  -config    its settings file (an .ini).
+     *  -savedir   where saved games go.
+     *  -exec      a file of console commands to run once at start. We use it to set up the
+     *             controller the first time (see [UzDoom.controlsFile]); null means skip it.
+     */
+    fun uzdoom(
+        iwad: String,
+        mods: List<ModFile>,
+        config: String,
+        saveDir: String,
+        exec: String?,
+    ): List<String> {
+        val files = mods.filter { it.kind == FileKind.PWAD || it.kind == FileKind.PK3 }.map { it.path }
+        val patches = mods.filter { it.kind == FileKind.DEH }.map { it.path }
+        return buildList {
+            add("-iwad"); add(iwad)
+            if (files.isNotEmpty()) {
+                add("-file"); addAll(files)
+            }
+            if (patches.isNotEmpty()) {
+                add("-deh"); addAll(patches)
+            }
+            add("-config"); add(config)
+            add("-savedir"); add(saveDir)
+            if (exec != null) {
+                add("-exec"); add(exec)
+            }
+        }
+    }
+
+    /**
+     * Which engine runs a game with these mods.
+     *  - Heretic and Hexen always use UZDoom (Chocolate Doom in BoomDroid only plays Doom).
+     *  - A Doom game uses Chocolate Doom, for the original look and feel, unless a mod is a
+     *    PK3: only UZDoom can read those, so the whole profile switches to UZDoom.
+     */
+    fun engineFor(game: KnownGame, modKinds: Collection<FileKind>): Engine =
+        if (game.engine == Engine.UZDOOM || FileKind.PK3 in modKinds) Engine.UZDOOM
+        else Engine.CHOCOLATE_DOOM
 }
