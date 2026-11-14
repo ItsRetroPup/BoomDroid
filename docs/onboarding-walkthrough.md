@@ -135,6 +135,13 @@ folder" it does.
 - `onResume` doesn't scan while the wizard is open. Scanning a folder that's being moved, or
   one that can't be read, would wrongly decide every file had been deleted.
 
+### `ui/Components.kt` (changed)
+The first test on the Duo opened the wizard with nothing highlighted. Cards ask for focus as
+soon as they appear, but on the app's very first frame the window can't take focus yet, and
+the request is quietly ignored. The game list never hit this, because its rows appear a moment
+later. Now `selectable` keeps asking every 50 ms, for up to a second, until the card really
+has focus.
+
 ### `AndroidManifest.xml` (changed)
 `MANAGE_EXTERNAL_STORAGE`, the classic storage permissions limited to Android 10 and older
 (`maxSdkVersion="29"`), and `requestLegacyExternalStorage`, which makes the classic permission

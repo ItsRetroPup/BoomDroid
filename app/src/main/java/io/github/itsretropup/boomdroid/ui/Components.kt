@@ -33,6 +33,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
+import kotlinx.coroutines.delay
 
 /*
  * The building blocks every screen uses. They used to live inside GameListScreen.kt; now that
@@ -55,14 +56,31 @@ private fun Modifier.selectable(
     onSelect: () -> Unit,
 ): Modifier {
     val focusRequester = remember { FocusRequester() }
-    // On the first frame, put the cursor here. Without this, nothing is focused and the
+    var hasFocus by remember { mutableStateOf(false) }
+    // When the screen opens, put the cursor here. Without this, nothing is focused and the
     // first D-pad press is "wasted" just to get focus onto the screen.
+    //
+    // Why try more than once? On the app's very first frame the window may not be ready to
+    // take focus yet, and then a request is quietly ignored. That's what happened on the
+    // wizard's first screen: nothing was highlighted. (The game list got away with it because
+    // its rows appear a moment later.) So: ask, wait 50 ms, and ask again until it sticks,
+    // for at most a second.
     if (focusFirst) {
-        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+        LaunchedEffect(Unit) {
+            repeat(20) {
+                if (hasFocus) return@LaunchedEffect
+                // runCatching: a request before the item is fully attached throws; just retry.
+                runCatching { focusRequester.requestFocus() }
+                delay(50)
+            }
+        }
     }
     return this
         .focusRequester(focusRequester)            // lets the code above move focus here
-        .onFocusChanged { onFocus(it.isFocused) }  // must come BEFORE clickable to observe it
+        .onFocusChanged {                          // must come BEFORE clickable to observe it
+            hasFocus = it.isFocused
+            onFocus(it.isFocused)
+        }
         // Gamepad A button. Compose's clickable reacts to Enter and D-pad centre, but
         // handheld A buttons send their own key code (BUTTON_A), so we handle it ourselves.
         .onKeyEvent { event ->
