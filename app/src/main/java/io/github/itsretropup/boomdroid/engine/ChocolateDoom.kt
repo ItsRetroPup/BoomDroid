@@ -152,7 +152,7 @@ object ChocolateDoom {
         "joyb_nextweapon" to "6",
         "joyb_strafeleft" to "-1",
         "joyb_straferight" to "-1",
-        "joystick_physical_button0" to "22", // fire      = right trigger
+        "joystick_physical_button0" to "22", // fire      = right trigger (A too: see boomdroid_input.c)
         "joystick_physical_button1" to "1",  // use       = B
         "joystick_physical_button2" to "21", // run       = left trigger
         "joystick_physical_button3" to "6",  // menu      = Start

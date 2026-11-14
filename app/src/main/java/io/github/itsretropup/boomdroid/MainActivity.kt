@@ -1,6 +1,9 @@
 package io.github.itsretropup.boomdroid
 
 import android.os.Bundle
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +32,32 @@ class MainActivity : ComponentActivity() {
                 GameListScreen(onLaunch = ::launchGame)
             }
         }
+    }
+
+    /**
+     * Runs for every button press before any screen content sees it.
+     *
+     * The bug this fixes: right after the app opened, the first A press did nothing.
+     * Android starts every app in "touch mode", where nothing has *Android* focus. Compose
+     * had already highlighted the first card (that's Compose's own focus), but Android only
+     * delivers button presses to the view that has Android focus. So the first press was
+     * spent by Android moving its focus onto our Compose view, and only the second one
+     * reached the card.
+     *
+     * The fix: when a controller or keyboard button arrives and our Compose view doesn't
+     * have Android focus yet, give it focus first (`requestFocusFromTouch` also leaves
+     * touch mode, since the player is clearly using buttons), then deliver the press as
+     * normal. Now the very first A press reaches the highlighted card.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val fromButtons = event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
+            event.isFromSource(InputDevice.SOURCE_KEYBOARD)
+        if (fromButtons && event.action == KeyEvent.ACTION_DOWN) {
+            // android.R.id.content is the box our setContent { } UI lives in.
+            val composeView = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
+            if (composeView != null && !composeView.hasFocus()) composeView.requestFocusFromTouch()
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     /**

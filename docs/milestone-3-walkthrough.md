@@ -146,26 +146,61 @@ Everything the launcher does before the engine can start.
     |---|---|---|
     | Left stick | move / strafe | move the cursor |
     | Right stick | turn | |
-    | Right trigger | fire | confirm / "yes" |
+    | Right trigger or A | fire | confirm / "yes" |
     | Left trigger | run (hold) | |
     | B | use (doors, switches) | back / "no" |
     | Y | automap | |
     | LB / RB | previous / next weapon | |
     | Start | open menu | |
-    | A, X | free | |
+    | X | free | |
 
-    Why are A and X free? In Chocolate Doom's menus, whatever button *fires* is also the button
-    that *confirms*, and whatever button *uses* is also *back*. That can't be changed without
-    editing Chocolate Doom's code. With fire on the trigger, putting "use" on A would make A mean
-    "back" in menus, the opposite of the launcher. Keeping use on B keeps B as "back" everywhere.
-    A and X will get Heretic and Hexen's jump and inventory buttons with UZDoom in milestone 6,
-    which also brings fully remappable controls. This is the same layout as Chocolate Doom's own
-    "modern gamepad" preset, which is based on the official Unity port of Doom.
+    In Chocolate Doom's menus, whatever button *fires* is also the button that *confirms*, and
+    whatever button *uses* is also *back*. Chocolate Doom only allows one button per action,
+    so on its own it can't have fire on both the trigger and A. `boomdroid_input.c` (below) adds
+    that. Use stays on B, so B means "back" everywhere, as in the launcher. X will get an
+    inventory button for Heretic and Hexen with UZDoom in milestone 6, which also brings fully
+    remappable controls. Apart from A, this is Chocolate Doom's own "modern gamepad" preset,
+    which is based on the official Unity port of Doom.
   - `use_analog 1`: smooth stick turning instead of on/off.
   - `use_mouse 0`: on Android a screen touch is also reported as a mouse. Off, so a stray
     touch can't spin you around or fire.
   - `show_endoom 0`: skips the DOS-style text screen shown after quitting, which would need a
     second window.
+
+### `app/src/main/cpp/chocolate-doom/boomdroid_input.c` (new)
+Makes **A count as the right trigger** inside Chocolate Doom, so A fires in the game and
+confirms in menus, and the trigger still works too.
+
+To read the right trigger, Chocolate Doom asks SDL "how far is it pulled?" by calling
+`SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT)`. We answer that question
+ourselves, without editing Chocolate Doom:
+- CMake links the library with `-Wl,--wrap=SDL_GameControllerGetAxis`. That's an instruction to
+  the **linker** (the tool that joins compiled code into a `.so`): "in this library, send every
+  call to `SDL_GameControllerGetAxis` to `__wrap_SDL_GameControllerGetAxis` instead, and let
+  `__real_SDL_GameControllerGetAxis` mean the original".
+- Our `__wrap_` function says: if the question is about the right trigger and A is held, answer
+  "fully pulled" (`SDL_JOYSTICK_AXIS_MAX`). Otherwise, pass the question on to the real SDL.
+
+**Why not just edit Chocolate Doom?** Every change to upstream code has to be redone each time
+we upgrade to a new Chocolate Doom version. A wrapper lives in our own repo and keeps working.
+
+I checked this on Linux with a virtual gamepad made by SDL: right trigger reads 0 with nothing
+pressed, 32767 with A held, and the left trigger stays at 0 with A held.
+
+### `MainActivity.kt`: the first A press fix (changed)
+**The bug:** right after opening the app, the first A press on the game list did nothing and
+the second one worked.
+
+**Why (most likely; it only shows on a real device):** Android starts every app in **touch mode**, where no view has Android focus. Compose
+had already highlighted the first card, but that's *Compose's* focus, inside our one big Compose
+view. Android only delivers button presses to the view that has *Android* focus. So Android used
+the first press to move its focus onto our Compose view, and only the second press reached the card.
+
+**The fix:** `dispatchKeyEvent()` runs for every button press before any view sees it. If the
+press comes from a controller or keyboard and our Compose view doesn't have Android focus yet, we
+call `requestFocusFromTouch()` on it first. That gives it focus and leaves touch mode, which makes
+sense because the player is clearly using buttons. Then the press is delivered as normal. So the
+very first A press reaches the card.
 
 ### `engine/EngineActivity.kt` (changed)
 `getLibraries()` is now `SDL2, SDL2_mixer, SDL2_net, chocolate-doom`. A library has to be
@@ -221,12 +256,12 @@ bigger now because it contains both Freedoom WADs.
 **Done when**, on the Thor, Odin and Retroid Pocket Duo:
 1. *Freedoom: Phase 1* + A shows "Preparing..." briefly (first time), then the title screen
    with music.
-2. Start → New Game (right trigger) → pick an episode and skill → E1M1 loads.
-3. Left stick moves, right stick turns, right trigger fires, B opens the first door, left
-   trigger runs, Y shows the automap, LB/RB switch weapons once you have more than one.
-4. Start → Quit Game → right trigger (yes): you're back in the launcher, no crash. Launching
-   again works.
-5. *Freedoom: Phase 2* starts MAP01.
+2. Start → New Game (A or right trigger) → pick an episode and skill → E1M1 loads.
+3. Left stick moves, right stick turns, right trigger and A both fire, B opens the first door,
+   left trigger runs, Y shows the automap, LB/RB switch weapons once you have more than one.
+4. Start → Quit Game → A (yes): you're back in the launcher, no crash. Launching again works.
+5. Open BoomDroid and press A once: the first press starts the game.
+6. *Freedoom: Phase 2* starts MAP01.
 
 If something goes wrong:
 `adb logcat -s SDL SDL/APP AndroidRuntime DEBUG`. Chocolate Doom's startup messages

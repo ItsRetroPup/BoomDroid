@@ -58,7 +58,9 @@ add_library(chocolate-doom SHARED
     ${S}/w_wad.c ${S}/w_file.c ${S}/w_file_stdc.c ${S}/w_file_posix.c ${S}/w_file_win32.c
     ${S}/w_merge.c ${S}/z_zone.c
     # Dehacked: loads .deh patch files, which many classic mods use.
-    ${S}/deh_io.c ${S}/deh_main.c ${S}/deh_mapping.c ${S}/deh_text.c)
+    ${S}/deh_io.c ${S}/deh_main.c ${S}/deh_mapping.c ${S}/deh_text.c
+    # BoomDroid's own addition: A also counts as the right trigger (see the file).
+    boomdroid_input.c)
 
 # Where #include "..." looks: Chocolate Doom's src folder and our generated config.h.
 target_include_directories(chocolate-doom PRIVATE ${S} ${CHOCO_BIN})
@@ -72,3 +74,6 @@ target_link_libraries(chocolate-doom PRIVATE
     doom textscreen pcsound opl
     SDL2_mixer::SDL2_mixer SDL2_net::SDL2_net SDL2::SDL2
     m)
+
+# Redirect Chocolate Doom's trigger reads through boomdroid_input.c (explained there).
+target_link_options(chocolate-doom PRIVATE "-Wl,--wrap=SDL_GameControllerGetAxis")
