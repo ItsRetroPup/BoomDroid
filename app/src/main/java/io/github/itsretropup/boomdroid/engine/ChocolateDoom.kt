@@ -58,8 +58,7 @@ object ChocolateDoom {
         val dir = configDir(context)
         val mainConfig = File(dir, "default.cfg")
         val extraConfig = File(dir, "chocolate-doom.cfg")
-        writeIfMissing(mainConfig, DEFAULT_CFG)
-        writeIfMissing(extraConfig, CHOCOLATE_DOOM_CFG)
+        applyDefaults(dir, mainConfig, extraConfig)
         return listOf(
             "-iwad", iwad.absolutePath,
             "-config", mainConfig.absolutePath,
@@ -68,12 +67,42 @@ object ChocolateDoom {
     }
 
     /**
-     * Only writes our defaults the very first time. After that, Chocolate Doom saves its
-     * own copy when you quit (including anything you changed in its Options menu), and we
-     * must not overwrite the player's choices.
+     * Bump this whenever the defaults below change. Players who already have config files
+     * then get the new defaults once, on their next launch.
+     *   1 = milestone 3 first version (A fires)
+     *   2 = right trigger fires, left trigger runs
      */
-    private fun writeIfMissing(file: File, text: String) {
-        if (!file.exists()) file.writeText(text)
+    private const val DEFAULTS_VERSION = 2
+
+    /**
+     * Writes our default settings into Chocolate Doom's two config files, but only when
+     * they are new to this player: the first launch, or after [DEFAULTS_VERSION] goes up.
+     *
+     * Why not every launch? When you quit, Chocolate Doom saves its full settings back to
+     * these files, including anything you changed in its Options menu. Rewriting them every
+     * time would undo your choices.
+     *
+     * Why *merge* instead of replacing the file? A file that already exists holds every
+     * setting Chocolate Doom knows about (screen size, volume...). We only change the lines
+     * we have defaults for and keep the rest.
+     */
+    private fun applyDefaults(dir: File, mainConfig: File, extraConfig: File) {
+        val versionFile = File(dir, "boomdroid-defaults-version")
+        val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
+        if (applied >= DEFAULTS_VERSION) return
+
+        mergeSettings(mainConfig, DEFAULT_CFG)
+        mergeSettings(extraConfig, CHOCOLATE_DOOM_CFG)
+        versionFile.writeText(DEFAULTS_VERSION.toString())
+    }
+
+    /** Sets each "name value" in [settings] inside [file], keeping its other lines. */
+    private fun mergeSettings(file: File, settings: Map<String, String>) {
+        // Each line is "name value"; the name is everything before the first space.
+        val lines = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
+        val kept = lines.filter { line -> line.substringBefore(' ') !in settings }
+        val ours = settings.map { (name, value) -> "$name $value" }
+        file.writeText((kept + ours).joinToString("\n", postfix = "\n"))
     }
 
     // --- Default settings --------------------------------------------------------------
@@ -82,52 +111,53 @@ object ChocolateDoom {
     //
     // Controller buttons work in two steps:
     //   joyb_<action> N                 -> action uses "virtual button" N
-    //   joystick_physical_buttonN B     -> virtual button N is physical SDL button B
-    // SDL's button numbers (by position, Xbox-style names):
+    //   joystick_physical_buttonN B     -> virtual button N is physical button B
+    // Physical button numbers come from SDL (by position, Xbox-style names), plus two that
+    // Chocolate Doom adds for the triggers:
     //   0 A (bottom)  1 B (right)  2 X (left)  3 Y (top)  4 Select/Back  6 Start
-    //   9 left shoulder  10 right shoulder
+    //   9 left shoulder  10 right shoulder  21 left trigger  22 right trigger
     // SDL's stick axes: 0 left X, 1 left Y, 2 right X, 3 right Y
 
     /** default.cfg: settings that existed in the original 1993 Doom. */
-    private val DEFAULT_CFG = """
-        use_mouse 0
-        use_joystick 1
-        joyb_fire 0
-        joyb_use 1
-        joyb_speed 2
-        joyb_strafe -1
-        screenblocks 10
-
-    """.trimIndent()
+    private val DEFAULT_CFG = linkedMapOf(
+        "use_mouse" to "0",       // touches also count as a mouse on Android: off
+        "use_joystick" to "1",
+        "joyb_fire" to "0",       // virtual 0 -> right trigger
+        "joyb_use" to "1",        // virtual 1 -> B
+        "joyb_speed" to "2",      // virtual 2 -> left trigger (hold to run)
+        "joyb_strafe" to "-1",    // -1 = not on any button
+        "screenblocks" to "10",
+    )
 
     /** chocolate-doom.cfg: Chocolate Doom's own extra settings. */
-    private val CHOCOLATE_DOOM_CFG = """
-        fullscreen 1
-        show_endoom 0
-        use_gamepad 1
-        joystick_guid "00000000000000000000000000000000"
-        joystick_index 0
-        use_analog 1
-        joystick_x_axis 2
-        joystick_x_invert 0
-        joystick_y_axis 1
-        joystick_y_invert 0
-        joystick_strafe_axis 0
-        joystick_strafe_invert 0
-        joystick_look_axis -1
-        joyb_menu_activate 3
-        joyb_toggle_automap 4
-        joyb_prevweapon 5
-        joyb_nextweapon 6
-        joyb_strafeleft -1
-        joyb_straferight -1
-        joystick_physical_button0 0
-        joystick_physical_button1 1
-        joystick_physical_button2 2
-        joystick_physical_button3 6
-        joystick_physical_button4 3
-        joystick_physical_button5 9
-        joystick_physical_button6 10
-
-    """.trimIndent()
+    private val CHOCOLATE_DOOM_CFG = linkedMapOf(
+        "fullscreen" to "1",
+        "show_endoom" to "0",     // skip the DOS text screen after quitting
+        "use_gamepad" to "1",
+        // Must not be empty, or Chocolate Doom never looks for a controller. This dummy ID
+        // matches nothing, so it picks the first one (the built-in pad) and saves its real ID.
+        "joystick_guid" to "\"00000000000000000000000000000000\"",
+        "joystick_index" to "0",
+        "use_analog" to "1",      // smooth stick turning
+        "joystick_x_axis" to "2", // turn: right stick X
+        "joystick_x_invert" to "0",
+        "joystick_y_axis" to "1", // forward/back: left stick Y
+        "joystick_y_invert" to "0",
+        "joystick_strafe_axis" to "0", // strafe: left stick X
+        "joystick_strafe_invert" to "0",
+        "joystick_look_axis" to "-1",  // Doom has no looking up/down
+        "joyb_menu_activate" to "3",
+        "joyb_toggle_automap" to "4",
+        "joyb_prevweapon" to "5",
+        "joyb_nextweapon" to "6",
+        "joyb_strafeleft" to "-1",
+        "joyb_straferight" to "-1",
+        "joystick_physical_button0" to "22", // fire      = right trigger
+        "joystick_physical_button1" to "1",  // use       = B
+        "joystick_physical_button2" to "21", // run       = left trigger
+        "joystick_physical_button3" to "6",  // menu      = Start
+        "joystick_physical_button4" to "3",  // automap   = Y
+        "joystick_physical_button5" to "9",  // prev weapon = left shoulder
+        "joystick_physical_button6" to "10", // next weapon = right shoulder
+    )
 }

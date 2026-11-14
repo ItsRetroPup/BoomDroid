@@ -120,33 +120,47 @@ Everything the launcher does before the engine can start.
 - **`arguments()`** builds the `argv` list: `-iwad <path> -config <path> -extraconfig <path>`.
   These are Chocolate Doom's normal command-line options, the same ones you'd type on a PC.
 - **Default config files.** Chocolate Doom keeps settings in two files: `default.cfg` (the
-  original 1993 Doom settings) and `chocolate-doom.cfg` (its own additions). We write them
-  **only if they don't exist yet**. When you quit, Chocolate Doom saves its full settings back
-  to the same files, including anything you changed in its Options menu, so we must never
-  overwrite them. What our defaults change:
+  original 1993 Doom settings) and `chocolate-doom.cfg` (its own additions). When you quit, it
+  saves its full settings back to those files, including anything you changed in its Options
+  menu. So we must not overwrite them on every launch. Instead:
+  - `DEFAULTS_VERSION` is a number we bump whenever our defaults change. The version last
+    applied is stored in a small file, `boomdroid-defaults-version`.
+  - On launch, if the stored number is lower (or missing, on a first launch), `mergeSettings()`
+    applies our defaults *once*. It keeps every line in the file except the ones we have a
+    default for, then adds ours. Your other settings (volume, screen size...) survive.
+  - That's why your Duo picks up the new right-trigger layout without reinstalling: the build
+    you tested had no version file yet, so the next launch applies version 2.
+
+  What our defaults change:
   - `use_gamepad 1` + `use_joystick 1`: turn the controller on (it's off by default on PC).
   - `joystick_guid "000…"`: Chocolate Doom only looks for a controller if this isn't empty.
     A dummy ID makes it pick the first controller it finds (the built-in one), and it then
     saves the real ID.
   - Button mapping. Chocolate Doom does it in two steps:
-    `joyb_fire 0` means fire is *virtual button 0*, and `joystick_physical_button0 0` means
-    virtual button 0 is *SDL button 0* (A). The comments in the file list SDL's numbers.
+    `joyb_fire 0` means fire is *virtual button 0*, and `joystick_physical_button0 22` means
+    virtual button 0 is *physical button 22*, the right trigger. Numbers 0 to 20 are SDL's
+    buttons. Chocolate Doom adds 21 and 22 for the left and right triggers, because SDL treats
+    triggers as analogue axes rather than buttons. The comments in the file list the numbers.
 
-    | Control | Action | Also in menus |
+    | Control | In the game | In menus |
     |---|---|---|
     | Left stick | move / strafe | move the cursor |
     | Right stick | turn | |
-    | A | fire | confirm / "yes" |
+    | Right trigger | fire | confirm / "yes" |
+    | Left trigger | run (hold) | |
     | B | use (doors, switches) | back / "no" |
-    | X | run (hold) | |
     | Y | automap | |
     | LB / RB | previous / next weapon | |
     | Start | open menu | |
+    | A, X | free | |
 
-    Why A for fire and not the right trigger? Chocolate Doom uses the *fire* button to confirm
-    in menus and *use* to go back. With A on fire, A always means "yes" and B always means
-    "back", in the launcher, the menus and the game. Proper remappable controls arrive with
-    UZDoom in milestone 6.
+    Why are A and X free? In Chocolate Doom's menus, whatever button *fires* is also the button
+    that *confirms*, and whatever button *uses* is also *back*. That can't be changed without
+    editing Chocolate Doom's code. With fire on the trigger, putting "use" on A would make A mean
+    "back" in menus, the opposite of the launcher. Keeping use on B keeps B as "back" everywhere.
+    A and X will get Heretic and Hexen's jump and inventory buttons with UZDoom in milestone 6,
+    which also brings fully remappable controls. This is the same layout as Chocolate Doom's own
+    "modern gamepad" preset, which is based on the official Unity port of Doom.
   - `use_analog 1`: smooth stick turning instead of on/off.
   - `use_mouse 0`: on Android a screen touch is also reported as a mouse. Off, so a stray
     touch can't spin you around or fire.
@@ -207,10 +221,11 @@ bigger now because it contains both Freedoom WADs.
 **Done when**, on the Thor, Odin and Retroid Pocket Duo:
 1. *Freedoom: Phase 1* + A shows "Preparing..." briefly (first time), then the title screen
    with music.
-2. Start → New Game (A) → pick an episode and skill → E1M1 loads.
-3. Left stick moves, right stick turns, A fires, B opens the first door, X runs, Y shows the
-   automap, LB/RB switch weapons once you have more than one.
-4. Start → Quit Game → A (yes): you're back in the launcher, no crash. Launching again works.
+2. Start → New Game (right trigger) → pick an episode and skill → E1M1 loads.
+3. Left stick moves, right stick turns, right trigger fires, B opens the first door, left
+   trigger runs, Y shows the automap, LB/RB switch weapons once you have more than one.
+4. Start → Quit Game → right trigger (yes): you're back in the launcher, no crash. Launching
+   again works.
 5. *Freedoom: Phase 2* starts MAP01.
 
 If something goes wrong:
