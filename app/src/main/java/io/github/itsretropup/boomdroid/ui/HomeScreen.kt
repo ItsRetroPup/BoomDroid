@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.EntryState
+import kotlinx.coroutines.delay
 import io.github.itsretropup.boomdroid.library.LibraryEntry
 import io.github.itsretropup.boomdroid.library.db.Profile
 import io.github.itsretropup.boomdroid.settings.AccentChoice
@@ -53,9 +56,30 @@ fun HomeScreen(
     onImport: () -> Unit,
     onSettings: () -> Unit,
 ) {
+    // Each scrolling list's position, kept here so we can scroll it ourselves.
+    val page = rememberLazyListState()
+    val pinsRow = rememberLazyListState()
+    val cardsRow = rememberLazyListState()
+    // While the app starts, keep every list at its start until the player presses something,
+    // so the first tile is on screen (and built) to take the cursor (see `selectable`).
+    val openedAt = LocalScreenOpenedAt.current ?: 0L
+    LaunchedEffect(Unit) {
+        repeat(30) {
+            if (PlayerInput.lastPressAt > openedAt) return@LaunchedEffect
+            for (list in listOf(page, pinsRow, cardsRow)) {
+                if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) {
+                    PlayerInput.log("home: a list scrolled by itself; back to the start")
+                    list.scrollToItem(0)
+                }
+            }
+            delay(100)
+        }
+    }
+
     // LazyColumn only builds the rows that are on screen, and it scrolls by itself to keep the
     // focused item visible as you move. Each `item { }` below is one row of the page.
     LazyColumn(
+        state = page,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -66,6 +90,7 @@ fun HomeScreen(
                 // A row inside the page that scrolls sideways. contentPadding leaves room for
                 // the focused tile to grow and glow without being cut off at the edges.
                 LazyRow(
+                    state = pinsRow,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -110,6 +135,7 @@ fun HomeScreen(
 
             LibraryView.CARDS -> item(key = "cards") {
                 LazyRow(
+                    state = cardsRow,
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                 ) {

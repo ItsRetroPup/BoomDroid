@@ -109,6 +109,13 @@ colours", otherwise your colour. Box art will replace the plain tiles in phase 2
   itself as the app started. Now, if anything moves it before you've pressed a button, it comes
   back. It only counts presses since *this screen* opened (`LocalScreenOpenedAt`), so when a
   scrolling list rebuilds its first item as you scroll back, that item doesn't grab the cursor.
+- **Second fix, after round 2:** the cursor no longer wandered, but at launch nothing was
+  highlighted at all. Two levels of focus are involved: Android gives focus to one *view* (our
+  whole Compose screen is a single view), and Compose focuses one item inside it. If the view
+  doesn't have Android's focus, nothing is highlighted. So the first item now makes sure the
+  view has focus first (`requestFocusFromTouch`), keeps trying for three seconds instead of
+  one (a cold start can be slow), and the home page keeps its scrolling lists at the start
+  until you press something, so the first tile is built and on screen to take the cursor.
 - **`glow`** is always in place, with no height when not focused. Adding and removing it as
   the cursor moved changed the shape of each card's modifier list, which is slower and can
   disturb focus.

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -103,20 +104,33 @@ private fun Modifier.selectable(
     // When the screen opens, put the cursor here. Without this, nothing is focused and the
     // first D-pad press is "wasted" just to get focus onto the screen.
     //
-    // For the first second, keep it here until the player presses something:
-    //  - On the app's very first frame the window may not be ready to take focus yet, and a
-    //    request is quietly ignored, so we ask again every 50 ms.
-    //  - On the Duo, the cursor once wandered off to the fifth game tile by itself as the app
-    //    started. If anything moves it before the player has pressed a button, it comes back.
+    // For the first three seconds, keep it here until the player presses something:
+    //  - While the app is starting, the window may not be ready to take focus yet, and a
+    //    request is quietly ignored, so we ask again every 50 ms. A cold start on a handheld
+    //    can take a couple of seconds, hence three.
+    //  - Two levels of focus are involved. Android gives focus to one *view* (our whole
+    //    Compose screen is a single view), and Compose then focuses one item inside it. If the
+    //    view itself doesn't have Android's focus, the item's focus doesn't count, and nothing
+    //    is highlighted. So we make sure the view has it first. requestFocusFromTouch also
+    //    takes Android out of "touch mode", which a launcher driven by buttons wants anyway.
+    //  - On the Duo, the cursor wandered off by itself as the app started. If anything moves
+    //    it before the player has pressed a button, it comes back.
     // "Since the screen opened" matters for scrolling lists: they rebuild the first item when
     // you scroll back to it, and it mustn't grab the cursor from you then.
     val screenOpenedAt = LocalScreenOpenedAt.current ?: remember { SystemClock.uptimeMillis() }
+    val view = LocalView.current
     if (focusFirst) {
         LaunchedEffect(Unit) {
-            repeat(20) {
+            repeat(60) { attempt ->
                 if (PlayerInput.lastPressAt > screenOpenedAt) return@LaunchedEffect  // the player took over
-                // runCatching: a request before the item is fully attached throws; just retry.
-                if (!hasFocus) runCatching { focusRequester.requestFocus() }
+                if (!hasFocus || !view.hasFocus()) {
+                    if (!view.hasFocus()) view.requestFocusFromTouch()
+                    // runCatching: a request before the item is fully attached throws; just retry.
+                    val result = runCatching { focusRequester.requestFocus() }
+                    if (attempt % 10 == 0) {
+                        PlayerInput.log("first focus try ${attempt + 1} on $debugName: view focused=${view.hasFocus()}, ok=${result.isSuccess}")
+                    }
+                }
                 delay(50)
             }
         }
