@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid
 
+import android.net.Uri
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -7,13 +8,28 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import io.github.itsretropup.boomdroid.data.Game
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.EngineActivity
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import io.github.itsretropup.boomdroid.library.EntryState
+import io.github.itsretropup.boomdroid.library.FileKind
+import io.github.itsretropup.boomdroid.library.GameFilePicker
+import io.github.itsretropup.boomdroid.library.ImportResult
+import io.github.itsretropup.boomdroid.library.Importer
+import io.github.itsretropup.boomdroid.library.LibraryEntry
+import io.github.itsretropup.boomdroid.library.Storage
+import io.github.itsretropup.boomdroid.library.buildLibrary
+import io.github.itsretropup.boomdroid.library.db.LibraryDatabase
+import io.github.itsretropup.boomdroid.library.mods
 import io.github.itsretropup.boomdroid.ui.GameListScreen
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The app's entry point. Android creates this Activity when the player taps the icon.
@@ -22,16 +38,86 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
  * it just hands Android a Compose UI to draw. All the real UI lives in [GameListScreen].
  */
 class MainActivity : ComponentActivity() {
+
+    // `by lazy`: created the first time it's used, then reused.
+    private val database by lazy { LibraryDatabase.get(this) }
+    private val importer by lazy { Importer(this, database.gameFiles()) }
+
+    /** The message shown after an import. Compose redraws the status line when it changes. */
+    private var notice by mutableStateOf<String?>(null)
+
+    /**
+     * Android's file picker. We can't just open it and wait: Android may even close our app
+     * while the picker is open, to save memory. So we register *in advance* what to do with
+     * the result, and Android calls it when the player has picked files.
+     * OpenMultipleDocuments lets them pick several files at once.
+     */
+    private val pickFiles = registerForActivityResult(GameFilePicker()) { uris ->
+        if (uris.isNotEmpty()) importFiles(uris)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Draw behind the status and navigation bars; the Scaffold in GameListScreen
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
         setContent {
+            // Watch the database: every time a file is imported, `files` gets the new list
+            // and the screen is redrawn with it. `initial` is what to show until the first
+            // answer arrives (a fraction of a second).
+            val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
             BoomDroidTheme {
-                GameListScreen(onLaunch = ::launchGame)
+                GameListScreen(
+                    entries = buildLibrary(files),
+                    modCount = mods(files).size,
+                    notice = notice,
+                    onLaunch = ::launchGame,
+                    onImport = { pickFiles.launch(GameFilePicker.ALL_FILES) },
+                    onDismissNotice = { notice = null },
+                )
             }
         }
+    }
+
+    /**
+     * onResume runs every time this screen comes to the front: at start-up, and when you come
+     * back from a game or another app. A good moment to check the folders for files copied in
+     * over USB (see [Importer.syncFolders]).
+     */
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            val added = importer.syncFolders()
+            if (added > 0) notice = "Found $added new file${if (added == 1) "" else "s"} in BoomDroid's folders."
+        }
+    }
+
+    /** Imports each picked file in turn, then sums up what happened in the status line. */
+    private fun importFiles(uris: List<Uri>) {
+        // lifecycleScope: coroutines tied to this Activity, cancelled if it is destroyed.
+        lifecycleScope.launch {
+            val results = mutableListOf<ImportResult>()
+            for ((i, uri) in uris.withIndex()) {
+                notice = "Importing file ${i + 1} of ${uris.size}..."
+                results += importer.import(uri)
+            }
+            notice = results.joinToString("  ") { describe(it) }
+        }
+    }
+
+    private fun describe(result: ImportResult): String = when (result) {
+        is ImportResult.Imported -> {
+            val game = result.file.game
+            when {
+                game != null -> "${result.name}: ${game.title} unlocked."
+                result.file.kind == FileKind.IWAD -> "${result.name}: imported."
+                else -> "${result.name}: mod saved (used from milestone 5)."
+            }
+        }
+        is ImportResult.AlreadyImported -> "${result.name}: already imported."
+        is ImportResult.UnknownIwad -> "${result.name}: a game file BoomDroid doesn't recognise."
+        is ImportResult.NotAGameFile -> "${result.name}: not a WAD, PK3 or .deh file."
+        is ImportResult.Failed -> "${result.name}: import failed (${result.reason})."
     }
 
     /**
@@ -61,7 +147,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Gets [game]'s files ready and starts Chocolate Doom.
+     * Gets [entry]'s files ready and starts Chocolate Doom.
      *
      * `suspend` means this function can pause without freezing the screen. The slow part
      * (copying a 28 MB WAD) runs on [Dispatchers.IO], a pool of background threads meant
@@ -69,10 +155,19 @@ class MainActivity : ComponentActivity() {
      * start the next screen. If we copied on the main thread, the UI would freeze and
      * Android could show "BoomDroid isn't responding".
      */
-    private suspend fun launchGame(game: Game) {
+    private suspend fun launchGame(entry: LibraryEntry) {
         val args = withContext(Dispatchers.IO) {
-            val iwad = ChocolateDoom.installBundledIwad(this@MainActivity, game.iwadFile)
-            ChocolateDoom.arguments(this@MainActivity, iwad)
+            val storage = Storage(this@MainActivity)
+            val iwad = when (val state = entry.state) {
+                // Freedoom: copy it out of the APK (only the first time).
+                EntryState.Bundled ->
+                    ChocolateDoom.installBundledIwad(this@MainActivity, storage, entry.game.defaultFileName)
+                // An imported game: it's already a real file in our storage.
+                is EntryState.Ready -> java.io.File(state.file.path)
+                else -> error("${entry.game.title} can't be started yet")
+            }
+            if (!iwad.exists()) error("${iwad.name} is missing. Import it again.")
+            ChocolateDoom.arguments(storage, iwad, entry.game)
         }
         startActivity(EngineActivity.intent(this, args))
     }
