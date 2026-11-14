@@ -4,6 +4,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import io.github.itsretropup.boomdroid.data.Game
+import io.github.itsretropup.boomdroid.data.placeholderGames
+import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.ui.GameListScreen
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 
@@ -21,8 +24,21 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BoomDroidTheme {
-                GameListScreen()
+                GameListScreen(onLaunch = ::launchNativeTest)
             }
         }
+    }
+
+    /**
+     * Starts the native test screen for [game]. The list of strings becomes `argv` in the
+     * C `main()`. Each game gets a different start colour, so you can see the arguments
+     * really arrived on the C side.
+     */
+    private fun launchNativeTest(game: Game) {
+        val args = listOf(
+            "-game", game.id,
+            "-startcolour", placeholderGames.indexOf(game).toString(),
+        )
+        startActivity(EngineActivity.intent(this, args))
     }
 }

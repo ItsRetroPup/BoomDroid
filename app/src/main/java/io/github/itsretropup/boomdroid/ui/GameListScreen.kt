@@ -44,13 +44,18 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
 
 /**
- * The launcher's only screen in milestone 1: a list of games you move through with the D-pad.
+ * The launcher's main screen: a list of games you move through with the D-pad.
  *
- * Nothing launches yet. Pressing A shows what *will* happen, so we can prove that
- * controller navigation works before any engine exists.
+ * Pressing A on an included game calls [onLaunch]. In milestone 2 that opens the native
+ * test screen; in milestone 3 it will start Chocolate Doom. The screen itself doesn't know
+ * how launching works: it only reports *which* game was picked. Keeping UI and "what
+ * happens next" apart makes the screen easy to preview and to reuse.
  */
 @Composable
-fun GameListScreen(games: List<Game> = placeholderGames) {
+fun GameListScreen(
+    games: List<Game> = placeholderGames,
+    onLaunch: (Game) -> Unit = {},  // default does nothing, so the @Preview still works
+) {
     // `remember { mutableStateOf(...) }` is Compose's memory: when `selected` changes,
     // Compose redraws only the parts of the screen that read it.
     var selected by remember { mutableStateOf<Game?>(null) }
@@ -88,7 +93,11 @@ fun GameListScreen(games: List<Game> = placeholderGames) {
                     GameCard(
                         game = game,
                         focusFirst = index == 0,
-                        onSelect = { selected = game },
+                        onSelect = {
+                            selected = game
+                            // Only included games can start; the rest still need importing.
+                            if (game.availability == Availability.Bundled) onLaunch(game)
+                        },
                     )
                 }
             }
@@ -166,7 +175,7 @@ private fun StatusLine(selected: Game?) {
     val message = when {
         selected == null -> "Pick a game."
         selected.availability == Availability.Bundled ->
-            "${selected.title}: playable once the first engine is added (milestone 3)."
+            "${selected.title}: opened the native test screen. The real engine arrives in milestone 3."
         else ->
             "${selected.title}: import your own ${selected.iwadFile} to unlock (milestone 4)."
     }
