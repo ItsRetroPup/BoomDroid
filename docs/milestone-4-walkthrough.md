@@ -197,7 +197,8 @@ The first test build on the Duo opened the picker, but the WADs weren't in it. T
 ### `library/GameFilePicker.kt` (new)
 Our own version of the picker contract. It extends `OpenMultipleDocuments` and adds two
 extras to the Intent:
-- `EXTRA_INITIAL_URI` set to the top of the built-in storage. By default the picker opens on
+- `EXTRA_INITIAL_URI` set to the Download folder, where files copied onto a handheld usually
+  land (yours are in `Download/doom wads`). By default the picker opens on
   **Recent**, which only lists photos, videos and recent downloads, so a WAD never shows there.
   That makes it look as if your files are missing.
 - `android.content.extra.SHOW_ADVANCED`, which makes some versions of the picker show
@@ -231,8 +232,8 @@ forever. Now it forgets the stale row and imports the file again.
 
 1. Install over the milestone 3 build. Freedoom should still have your saves and controls.
 2. Copy `doom2.wad` onto the device (Downloads is fine).
-3. Highlight **Doom II** and press A. The picker should open on the storage's top folder
-   (not on Recent). Go into Download and pick the file. The status line says
+3. Highlight **Doom II** and press A. The picker should open in Download
+   (not on Recent). Open `doom wads` and pick the file. The status line says
    "doom2.wad: Doom II unlocked." and the card's badge changes to **Ready**.
 4. Press A on Doom II. MAP01 starts.
 5. Save a game, quit, start Freedoom: Phase 2 and open the load menu. Doom II's save shouldn't

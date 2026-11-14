@@ -11,8 +11,9 @@ import androidx.activity.result.contract.ActivityResultContracts
  *
  * The plain picker had two problems on handhelds:
  *  1. It opens on "Recent", which only lists photos, videos and recent downloads. WADs are
- *     never there, so it looks as if your files are missing. We ask it to open at the top
- *     of the device's storage instead ([DocumentsContract.EXTRA_INITIAL_URI]).
+ *     never there, so it looks as if your files are missing. We ask it to open in the
+ *     Download folder instead ([DocumentsContract.EXTRA_INITIAL_URI]), where files copied
+ *     or downloaded onto a handheld usually end up. You can still go anywhere from there.
  *  2. Some versions hide the device's own storage behind a "Show internal storage" menu
  *     option. The "SHOW_ADVANCED" extra turns that on. It isn't an official Android
  *     constant, but the system picker has read it for years; a picker that doesn't know
@@ -25,12 +26,16 @@ class GameFilePicker : ActivityResultContracts.OpenMultipleDocuments() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
         super.createIntent(context, input)
             .putExtra("android.content.extra.SHOW_ADVANCED", true)
-            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, STORAGE_ROOT)
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DOWNLOAD_FOLDER)
 
     companion object {
-        /** The top folder of the built-in storage (what a file manager calls "Internal storage"). */
-        private val STORAGE_ROOT: Uri = DocumentsContract.buildDocumentUri(
-            "com.android.externalstorage.documents", "primary:",
+        /**
+         * The Download folder of the built-in storage. A document Uri names a "provider" (here
+         * Android's own storage provider) and a document ID inside it: "primary:" is the top of
+         * the built-in storage, and "primary:Download" the Download folder in it.
+         */
+        private val DOWNLOAD_FOLDER: Uri = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents", "primary:Download",
         )
 
         // WADs have no official file type, so apps label them differently: usually
