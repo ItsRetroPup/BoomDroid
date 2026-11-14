@@ -9,8 +9,9 @@ import org.libsdl.app.SDLActivity
 import kotlin.system.exitProcess
 
 /**
- * The screen that runs a native (C/C++) game engine: Chocolate Doom (milestone 3) or
- * UZDoom (milestone 6). One screen serves both: the launcher says which in the Intent.
+ * The screen that runs a native (C/C++) game engine: Chocolate Doom (milestone 3), UZDoom
+ * (milestone 6) or Raze (the Build games). One screen serves all three: the launcher says
+ * which in the Intent.
  *
  * We don't write the Kotlin-to-C plumbing ourselves: SDL's own [SDLActivity] (Java, from
  * the SDL submodule) already does it. It creates the drawing surface, loads our .so files,
@@ -34,6 +35,7 @@ class EngineActivity : SDLActivity() {
     override fun getLibraries(): Array<String> = when (engine) {
         Engine.CHOCOLATE_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
         Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
+        Engine.RAZE -> arrayOf("SDL2", "raze")
     }
 
     /**

@@ -17,9 +17,10 @@ data class LibraryEntry(val game: KnownGame, val state: EntryState)
 /**
  * Turns the database rows into the game list: one entry per known game, in the order of
  * [KnownGame]. A plain function with no Android code in it, so it's easy to unit test.
+ * Add-ons (like Duke It Out in D.C.) are left out until you have them: see [KnownGame.addon].
  */
 fun buildLibrary(files: List<GameFile>): List<LibraryEntry> =
-    KnownGame.entries.map { game ->
+    KnownGame.entries.mapNotNull { game ->
         // If you imported two copies of a game (say, two versions of doom2.wad), use the newest.
         val file = files
             .filter { it.kind == FileKind.IWAD && it.game == game }
@@ -29,7 +30,7 @@ fun buildLibrary(files: List<GameFile>): List<LibraryEntry> =
             file == null -> EntryState.Locked
             else -> EntryState.Ready(file)
         }
-        LibraryEntry(game, state)
+        if (game.addon && state == EntryState.Locked) null else LibraryEntry(game, state)
     }
 
 /** The imported mods (anything that isn't an IWAD). */

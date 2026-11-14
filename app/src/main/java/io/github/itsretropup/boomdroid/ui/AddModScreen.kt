@@ -36,7 +36,7 @@ fun AddModScreen(
     ) {
         if (available.isEmpty()) {
             Text(
-                "No more mods to add. Import some WADs, PK3s or .deh patches first.",
+                "No more mods to add for this game. Import some first (WADs, PK3s and .deh patches for Doom games; .zip and .grp files in mods/ for Build games).",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

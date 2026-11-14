@@ -116,3 +116,51 @@ class CommandLineTest {
         assertEquals(Engine.UZDOOM, CommandLine.engineFor(KnownGame.HERETIC, emptyList(), chosen = Engine.CHOCOLATE_DOOM))
     }
 }
+
+/** Raze's command line: how the game is chosen, and which mods are passed. */
+class RazeCommandLineTest {
+
+    private fun build(game: KnownGame, file: String, vararg mods: ModFile) = CommandLine.raze(
+        game = game,
+        gameFile = file,
+        mods = mods.toList(),
+        config = "/c/raze.ini",
+        saveDir = "/s/blood",
+        exec = null,
+    )
+
+    private val settings = listOf("-config", "/c/raze.ini", "-savedir", "/s/blood")
+
+    /** The folder and file name only: Raze matches the end of the path it found itself. */
+    @Test fun gameIsFolderAndFileName() = assertEquals(
+        listOf("-iwad", "Blood/BLOOD.RFF") + settings,
+        build(KnownGame.BLOOD, "/storage/emulated/0/BoomDroid/iwads/Blood/BLOOD.RFF"),
+    )
+
+    @Test fun crypticPassageUsesItsSwitch() = assertEquals(
+        listOf("-cryptic") + settings,
+        build(KnownGame.BLOOD_CRYPTIC, "/d/iwads/Blood/CRYPTIC.INI"),
+    )
+
+    @Test fun onlyBuildModsArePassedInOrder() = assertEquals(
+        listOf("-iwad", "Duke/DUKE3D.GRP", "-file", "/m/b.zip", "/m/a.grp") + settings,
+        build(
+            KnownGame.DUKE3D, "/d/iwads/Duke/DUKE3D.GRP",
+            ModFile("/m/b.zip", FileKind.PK3),
+            ModFile("/m/doom.wad", FileKind.PWAD),
+            ModFile("/m/a.grp", FileKind.GRP),
+        ),
+    )
+
+    @Test fun buildGamesOnlyPlayInRaze() {
+        assertEquals(listOf(Engine.RAZE), CommandLine.compatibleEngines(KnownGame.SHADOW_WARRIOR, listOf(FileKind.PK3)))
+        assertEquals(Engine.RAZE, CommandLine.engineFor(KnownGame.DUKE3D, emptyList(), chosen = Engine.UZDOOM))
+    }
+
+    @Test fun modsSuitTheirGame() {
+        assertEquals(false, CommandLine.canLoad(KnownGame.DUKE3D, FileKind.PWAD))
+        assertEquals(true, CommandLine.canLoad(KnownGame.DUKE3D, FileKind.GRP))
+        assertEquals(false, CommandLine.canLoad(KnownGame.DOOM2, FileKind.GRP))
+        assertEquals(true, CommandLine.canLoad(KnownGame.DOOM2, FileKind.DEH))
+    }
+}

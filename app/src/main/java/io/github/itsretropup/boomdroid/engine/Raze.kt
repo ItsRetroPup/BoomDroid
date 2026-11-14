@@ -1,0 +1,158 @@
+package io.github.itsretropup.boomdroid.engine
+
+import android.content.Context
+import io.github.itsretropup.boomdroid.library.KnownGame
+import io.github.itsretropup.boomdroid.library.Storage
+import java.io.File
+
+/**
+ * Everything the launcher must do before Raze can start (the Raze twin of [UzDoom]):
+ *  1. copy Raze's own data files (raze.pk3 and its soundfont) out of the APK,
+ *  2. write our settings: where to find the games, Raze's files, and the controller layout,
+ *  3. build the command line and the environment variables.
+ *
+ * Call its functions from a background thread: they touch files.
+ */
+object Raze {
+
+    /**
+     * [gameFile] is the game's main file (BLOOD.RFF, DUKE3D.GRP...). [gameFolders] are the
+     * folders of *all* your Build games: an add-on like Duke It Out in D.C. also needs its
+     * main game, which may sit in another folder.
+     */
+    fun prepare(
+        context: Context,
+        storage: Storage,
+        gameFile: File,
+        game: KnownGame,
+        gameFolders: Collection<File>,
+        mods: List<ModFile>,
+        profileId: Long?,
+    ): UzDoom.Launch {
+        val engineDir = installEngineFiles(context)
+        val configDir = File(storage.configs, "raze").apply { mkdirs() }
+        val config = File(configDir, "raze.ini")
+
+        var text = if (config.exists()) config.readText() else ""
+        text = Ini.merge(text, "GlobalSettings", GLOBAL_SETTINGS)
+        // Where Raze looks for things. Each is a list of Path= lines, so we write the whole
+        // section every time (the folders can change between launches).
+        //  GameSearch      the game folders. Raze reads every file in them and works out which
+        //                  games they hold, like our own scan does.
+        //  FileSearch      Raze's own raze.pk3 (and mods given by name only).
+        //  SoundfontSearch the General MIDI soundfont, for music.
+        val folders = (gameFolders + gameFile.parentFile).filterNotNull()
+            .map { it.absolutePath }.distinct()
+        text = Ini.replaceSection(text, "GameSearch.Directories", folders.map { "Path=$it" })
+        text = Ini.replaceSection(text, "FileSearch.Directories", listOf("Path=${engineDir.absolutePath}"))
+        text = Ini.replaceSection(
+            text, "SoundfontSearch.Directories", listOf("Path=${File(engineDir, "soundfonts").absolutePath}"),
+        )
+        config.writeText(text)
+
+        val saveFolder = if (profileId == null) game.name.lowercase() else "profile-$profileId"
+        val saveDir = File(storage.saves, "raze/$saveFolder").apply { mkdirs() }
+
+        val args = CommandLine.raze(
+            game = game,
+            gameFile = gameFile.absolutePath,
+            mods = mods,
+            config = config.absolutePath,
+            saveDir = saveDir.absolutePath,
+            exec = controlsFile(configDir, game)?.absolutePath,
+        )
+        return UzDoom.Launch(args, environment(configDir))
+    }
+
+    /**
+     * Raze, like UZDoom, expects a Linux PC's environment variables. It doesn't use APPDIR
+     * (we tell it where raze.pk3 is in its settings instead), but it does build paths from
+     * HOME and the XDG folders, so we point them at a folder of ours.
+     */
+    private fun environment(configDir: File): Map<String, String> {
+        val home = File(configDir, "home").apply { mkdirs() }
+        return mapOf(
+            "HOME" to home.absolutePath,
+            "XDG_CONFIG_HOME" to File(home, ".config").apply { mkdirs() }.absolutePath,
+            "XDG_DATA_HOME" to File(home, ".local/share").apply { mkdirs() }.absolutePath,
+            "XDG_CACHE_HOME" to File(home, ".cache").apply { mkdirs() }.absolutePath,
+        )
+    }
+
+    /**
+     * Copies the APK's assets/raze/ folder (raze.pk3 and raze.sf2, about 9 MB) into the app's
+     * private storage, where C code can open the files. Only after the app was installed or
+     * updated, like [UzDoom].
+     */
+    private fun installEngineFiles(context: Context): File {
+        val target = File(context.filesDir, "raze")
+        val stamp = File(target, ".installed")
+        val appUpdatedAt = context.packageManager
+            .getPackageInfo(context.packageName, 0).lastUpdateTime
+        if (stamp.exists() && stamp.lastModified() >= appUpdatedAt) return target
+
+        target.deleteRecursively()
+        UzDoom.copyAssetFolder(context, "raze", target)
+        stamp.writeText("")
+        return target
+    }
+
+    /**
+     * Settings we put back on every launch, because Raze doesn't work on Android without
+     * them. The same as UZDoom's (Raze shares that code).
+     */
+    private val GLOBAL_SETTINGS = linkedMapOf(
+        "gl_es" to "true",              // OpenGL ES, the only OpenGL Android has
+        "vid_preferbackend" to "2",     // 2 = the OpenGL ES renderer
+        "vid_fullscreen" to "true",
+        "queryiwad" to "false",         // never show Raze's own game picker: BoomDroid already chose
+        "use_mouse" to "false",         // Android reports touches as a mouse; ignore them in game
+        "use_joystick" to "true",
+    )
+
+    /**
+     * Bump this when [CONTROLS] changes, so every game picks up the new layout once.
+     *   1 = first Raze version
+     */
+    private const val CONTROLS_VERSION = 1
+
+    /**
+     * The controller layout, as Raze console commands, matching the Doom engines':
+     *   A and RT fire, LT runs, B uses (opens doors, presses switches), Y automap,
+     *   LB/RB weapons, Start menu, X jumps.
+     * Raze's own controller defaults handle the rest: the left stick moves, the right stick
+     * turns and looks, the D-pad picks and uses inventory items (Duke's medkit and jetpack,
+     * Blood's and Shadow Warrior's items), and clicking the left stick crouches.
+     *
+     * Raze's names differ a little from UZDoom's: "+Fire" not "+attack", "+Open" not "+use",
+     * "+Run" not "+speed".
+     */
+    private val CONTROLS = listOf(
+        "bind pad_a +Fire",
+        "bind rtrigger +Fire",
+        "bind ltrigger +Run",
+        "bind pad_b +Open",
+        "bind pad_x +Jump",
+        "bind pad_y togglemap",
+        "bind lshoulder weapprev",
+        "bind rshoulder weapnext",
+        "bind pad_start menu_main",
+        "bind pad_back togglemap",
+    )
+
+    /**
+     * The file of [CONTROLS] commands to run with -exec, or null if this game already has
+     * them. Applied once per game (Raze keeps separate bindings for Duke, Blood and so on),
+     * so changes you make in Raze's own menu are kept. Same idea as [UzDoom].
+     */
+    private fun controlsFile(configDir: File, game: KnownGame): File? {
+        val versionFile = File(configDir, "boomdroid-controls-${game.name.lowercase()}")
+        val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
+        if (applied >= CONTROLS_VERSION) return null
+
+        versionFile.writeText(CONTROLS_VERSION.toString())
+        return File(configDir, "boomdroid-controls.cfg").apply {
+            writeText(CONTROLS.joinToString("\n", postfix = "\n"))
+        }
+    }
+}

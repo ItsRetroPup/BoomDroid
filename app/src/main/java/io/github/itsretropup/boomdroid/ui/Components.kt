@@ -500,4 +500,5 @@ fun ColorSwatch(
 fun engineName(engine: Engine): String = when (engine) {
     Engine.CHOCOLATE_DOOM -> "Chocolate Doom"
     Engine.UZDOOM -> "UZDoom"
+    Engine.RAZE -> "Raze"
 }

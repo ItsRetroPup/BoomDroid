@@ -70,8 +70,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 26        // Android 8.0: older than any AYN or Retroid handheld, so all of them are covered
         targetSdk = 35     // we have tested against Android 15 behaviour
-        versionCode = 6    // whole number Android uses to tell which build is newer
-        versionName = "0.8.0-ui"  // human-readable version shown to players
+        versionCode = 7    // whole number Android uses to tell which build is newer
+        versionName = "0.8.5-raze"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build C code for. The AYN Thor, AYN Odin and Retroid Pocket Duo
@@ -124,8 +124,8 @@ android {
 
     packaging {
         jniLibs {
-            // Both modules build libSDL2.so from the same SDL source with the same settings
-            // (the uzdoom module's engine links against it). Keep one copy.
+            // All three modules build libSDL2.so from the same SDL source with the same
+            // settings (the uzdoom and raze engines link against it). Keep one copy.
             pickFirsts += "**/libSDL2.so"
         }
     }
@@ -157,6 +157,7 @@ kotlin {
 
 dependencies {
     implementation(project(":uzdoom"))                // the UZDoom engine and its data files
+    implementation(project(":raze"))                  // the Raze engine (Build games) and its data files
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying WADs) off the UI thread
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)

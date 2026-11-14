@@ -181,6 +181,7 @@ private fun EngineChoice(profile: Profile, engine: Engine, engines: List<Engine>
 private fun engineAbout(engine: Engine): String = when (engine) {
     Engine.CHOCOLATE_DOOM -> "Plays exactly like the 1990s original. WAD mods and .deh patches."
     Engine.UZDOOM -> "Modern: smoother graphics, free look, and PK3 mods like Brutal Doom."
+    Engine.RAZE -> "Plays the Build engine games, with modern graphics options and .zip/.grp mods."
 }
 
 private fun modCount(n: Int) = when (n) {

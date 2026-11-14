@@ -19,6 +19,8 @@ sealed interface ImportResult {
     data class AlreadyImported(override val name: String, val existing: GameFile) : ImportResult
     data class UnknownIwad(override val name: String) : ImportResult
     data class NotAGameFile(override val name: String) : ImportResult
+    /** A Build game that's a whole folder of files (Blood), so one picked file isn't enough. */
+    data class NeedsFolder(override val name: String, val game: KnownGame) : ImportResult
     data class Failed(override val name: String, val reason: String) : ImportResult
 }
 
@@ -60,10 +62,17 @@ class Importer(private val context: Context, private val dao: GameFileDao) {
             }
 
             // 3. Look inside it.
-            val info = WadInspector.inspect(temp)
+            val info = WadInspector.inspect(temp, name)
+            // Blood needs its other files (SOUNDS.RFF, GUI.RFF, the TILES*.ART pictures...) next
+            // to BLOOD.RFF, and the file picker only hands us single files. The folder has to be
+            // copied in whole (see [KnownGame.needsFolder]).
+            if (info.game?.needsFolder == true) {
+                temp.delete()
+                return@withContext ImportResult.NeedsFolder(name, info.game)
+            }
             val folder = when (info.kind) {
                 FileKind.IWAD -> if (info.game != null) storage.iwads else null
-                FileKind.PWAD, FileKind.PK3, FileKind.DEH -> storage.mods
+                FileKind.PWAD, FileKind.PK3, FileKind.DEH, FileKind.GRP -> storage.mods
                 FileKind.UNKNOWN -> null
             }
             if (folder == null) {
@@ -129,6 +138,9 @@ class Importer(private val context: Context, private val dao: GameFileDao) {
             try {
                 val info = WadInspector.inspect(file)
                 if (info.kind == FileKind.UNKNOWN) continue
+                if (info.kind == FileKind.GRP &&
+                    !FolderPaths.isBuildModPlace(file.relativeTo(root).invariantSeparatorsPath)
+                ) continue
                 if (info.kind == FileKind.IWAD && info.game == null) continue
                 val sha1 = hash(file)
                 if (dao.findBySha1(sha1) != null) continue  // a second copy of a file we have

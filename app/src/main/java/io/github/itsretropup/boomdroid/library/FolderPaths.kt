@@ -61,14 +61,21 @@ object FolderPaths {
      * Should the scan look at this file? [relative] is its path inside the data folder.
      * Game and mod files by their extension; plain .zip files only inside mods/, because some
      * mods come as .zip but so do lots of things that aren't mods. Our own unfinished copies
-     * (".partial") are skipped.
+     * (".partial") are skipped. The Build games' main files (DUKE3D.GRP, BLOOD.RFF...) count
+     * too, wherever they are (see [BuildGames.isCandidateName]).
      */
     fun isScannedFile(relative: String): Boolean {
         val name = relative.substringAfterLast('/')
         val ext = name.substringAfterLast('.', missingDelimiterValue = "").lowercase()
         if (ext == "zip") return relative.startsWith("mods/")
-        return ext in GAME_EXTENSIONS
+        return ext in GAME_EXTENSIONS || BuildGames.isCandidateName(name)
     }
+
+    /**
+     * Should a Build mod (.grp) found at [relative] be added? Only inside mods/: the games'
+     * own folders hold other .grp files that are part of the game, not mods.
+     */
+    fun isBuildModPlace(relative: String): Boolean = relative.startsWith("mods/")
 
     /** The volume root of an app folder like /storage/1A2B-3C4D/Android/data/<app>/files. */
     fun volumeRootOf(appFolder: File): File? {

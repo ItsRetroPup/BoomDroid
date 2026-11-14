@@ -1,0 +1,186 @@
+# Raze walkthrough: the Build engine games
+
+**Goal:** play Duke Nukem 3D, Blood, Shadow Warrior and the other "Build engine" games from
+BoomDroid, with the same controller layout as the Doom games, and with mods.
+
+Ken Silverman's **Build engine** (1995) powered a second wave of 90s shooters after Doom.
+**Raze** is a modern engine for all of them, made by the same team as GZDoom. Because it's built
+on GZDoom's code, porting it works almost exactly like the UZDoom port in milestone 6. If
+something here is unclear, the [milestone 6 walkthrough](milestone-6-walkthrough.md) explains the
+same idea in more detail.
+
+No game data is included. You copy your own game folders (from GOG or Steam) into `iwads/`.
+
+## The big picture
+
+```
+ Gradle build
+ ├── app module       Chocolate Doom (as before)
+ ├── uzdoom module    UZDoom (as before)
+ └── raze module (new)
+      1. buildRazeHost      builds Raze's helper tools + raze.pk3 ON THE PC
+      2. prepareRazeAssets  copies raze.pk3 and raze.sf2 into assets/raze/
+      3. CMake (Android)    Raze's own CMakeLists.txt + our hook boomdroid.cmake
+                            → libraze.so (with OpenAL Soft and ZMusic inside)
+
+ Scan / import ─► WadInspector.inspect(file)
+                    BuildGames.identify(file)  size + CRC32 ─► KnownGame.BLOOD, DUKE3D...
+
+ Play ─► launchGame(entry, profile)
+           engineFor(Build game) = Raze ─► Raze.prepare(...)
+                                            copy raze.pk3 + soundfont (first run)
+                                            raze.ini: settings + search folders
+                                            controller layout (once per game)
+           EngineActivity(RAZE, args, env)
+             loads SDL2 + raze → SDL_main → Raze's main()
+```
+
+## New words
+
+- **GRP ("group file")**: the Build games' version of a WAD: one file holding many others.
+  It starts with the text `KenSilverman`. Duke's is `DUKE3D.GRP`, Shadow Warrior's `SW.GRP`.
+- **RFF**: Blood's own archive format (`BLOOD.RFF`, `SOUNDS.RFF`, `GUI.RFF`). Blood also keeps its
+  pictures in loose `TILES000.ART`... files, which is why Blood is a *folder*, not one file.
+- **CRC32**: a 32-bit fingerprint of a file's contents. Two different files almost never share
+  one, so "this size and this CRC32" names an exact release of a game.
+
+## Native build
+
+### `third_party/Raze` (new submodule, Raze 1.11.0)
+
+Raze's source, unchanged, pinned to its latest release.
+
+### `raze/build.gradle.kts`
+
+A copy of the uzdoom module's build file with the names changed. Three jobs:
+
+1. `buildRazeHost` runs `host-build.cmake` on the build PC first.
+2. `prepareRazeAssets` copies `raze.pk3` (Raze's menus, fonts and scripts) and `raze.sf2` (a
+   General MIDI soundfont, for music) into the APK's assets.
+3. The CMake build of `libraze.so`, pointed straight at Raze's `CMakeLists.txt`, with our hook
+   file `boomdroid.cmake` run right after Raze's `project()` line.
+
+### `raze/src/main/cpp/host-build.cmake`
+
+Raze's build uses three programs it compiles itself (lemon, re2c, zipdir). Compiled for
+Android, they couldn't run on the build PC, so we build them for the PC first. We then run
+zipdir ourselves to pack `raze.pk3`: Raze's own pk3 step also copies the file next to the
+finished game, which would mean compiling the whole game for the PC too.
+
+### `raze/src/main/cpp/boomdroid.cmake`
+
+The same steps as UZDoom's hook (OpenGL ES, no Vulkan, SDL2 shared, OpenAL Soft static, the
+sound file readers, the libvpx stand-in, a library instead of a program). Two things are new:
+
+- **ZMusic.** UZDoom keeps its music library inside its own source, but Raze expects one
+  installed on the PC. We build *UZDoom's* copy and answer Raze's `find_package(ZMusic)` with
+  it. Why reuse it rather than add another copy? One copy in the repo, and it's a version we
+  already know runs on Android. Before relying on it, I built all of Raze for Linux against it:
+  every ZMusic function Raze calls is still there, and it compiled and linked cleanly.
+- **One miniz.** miniz (a tiny zip library) comes with ZMusic *and* with Raze, the same version.
+  CMake refuses two libraries with one name, so we skip Raze's copy. We do it by replacing the
+  `add_subdirectory` command with our own *macro* that passes everything through except
+  `libraries/miniz`. Why a macro and not a function? A function gets its own "scope" for
+  variables, and some of Raze's folders hand settings back with `PARENT_SCOPE`, which would then
+  land in our function and be lost. A macro is pasted in place, so there's no extra scope.
+
+The shared files (the GLib and libvpx stand-ins, `audio-codecs.cmake`) are used from the uzdoom
+module's folder rather than copied.
+
+### `raze/src/main/cpp/boomdroid_raze.c`
+
+Raze's `main()` calls `seteuid()`, which Android kills apps for. `--wrap=seteuid` sends that call
+to our version, which just says "done". Same fix as UZDoom.
+
+## Recognising the games
+
+### `library/BuildGames.kt` (new)
+
+Decides whether a file is a Build game's main file, and which game. Not by name alone, because:
+
+- **Names are shared**: Redneck Rampage and Rides Again are *both* `REDNECK.GRP`.
+- **Names vary**: Twin Dragon is `TD.GRP` in one shop and `TWINDRAG.GRP` in another.
+
+So we copy what Raze does: a table of every release's exact **size** and **CRC32**, taken from
+Raze's own `grpinfo.txt`. The size check is free (no reading), so only files whose size matches
+are read to work out a CRC32. A main file whose release isn't in the table (a newer re-release,
+say) still counts by its usual name, like `BLOOD.RFF`. Raze double-checks it when it starts.
+
+Two add-ons are not their own file but extra files *in the main game's folder*: Blood: Cryptic
+Passage (`CRYPTIC.INI`) and Redneck Rampage: Route 66 (`GAME66.CON`). They count only when the
+main game's file sits next to them.
+
+### `library/KnownGame.kt`
+
+- `Engine.RAZE`, and `GameFamily` (`DOOM`, `BUILD`) for the list headings.
+- 18 Build games and add-ons. `addon = true` hides an add-on from the list until you have it,
+  so the list isn't full of locked expansions.
+- `needsFolder`: Blood and the two in-folder add-ons can't be imported as one file.
+
+### `library/WadInspector.kt`, `FolderPaths.kt`, `Importer.kt`
+
+- `inspect` asks `BuildGames` first. A `.grp` that isn't a game is a Build mod (`FileKind.GRP`).
+- During an import the file is a temporary copy called `import.partial`, so `inspect` now also
+  takes the *picked* file's name.
+- The folder scan also looks at `.grp`, `.rff` and the few other main-file names, anywhere.
+  `.grp` mods count only inside `mods/`: game folders hold other `.grp` files that belong to the
+  game.
+- Picking `BLOOD.RFF` in the file picker gives a message to copy the whole folder instead.
+
+## Launching
+
+### `engine/Raze.kt` (new)
+
+The twin of `UzDoom.kt`. Before each launch it:
+
+1. Copies `raze.pk3` and `raze.sf2` out of the APK (only after an install or update).
+2. Writes `configs/raze/raze.ini`: the same must-have settings as UZDoom (OpenGL ES, no game
+   picker...), and three lists of folders. `GameSearch.Directories` lists *every* Build game's
+   folder, because an add-on like Duke It Out in D.C. also needs Duke Nukem 3D's files.
+3. Applies the controller layout once per game with `-exec` (see below).
+
+### `engine/Ini.kt`: `replaceSection`
+
+Raze's folder lists repeat one name (`Path=`) once per folder. `Ini.merge` assumes each name
+appears once, so `replaceSection` writes a whole section at once instead.
+
+### `engine/CommandLine.kt`: `raze(...)`
+
+- `-iwad Blood/BLOOD.RFF`: the folder and file name, not the whole path. Raze finds the games
+  itself, then picks the one whose path *ends* with this, so the folder name is what tells the two
+  `REDNECK.GRP`s apart. (A whole path wouldn't match: Raze adds a `/` in front before comparing.)
+- `-cryptic` / `-route66` for the two in-folder add-ons: Raze's own switches for them.
+- `-file` with the profile's `.zip`/`.pk3`/`.grp` mods in load order. `canLoad` keeps Doom WADs
+  out of Duke profiles (and Build files out of Doom ones), and the add-mod screen uses it too.
+
+## Controls
+
+The same layout as the Doom games, in Raze's command names:
+
+| Button | Action | Raze command |
+|---|---|---|
+| A, RT | fire | `+Fire` |
+| LT | run | `+Run` |
+| B | use / open | `+Open` |
+| X | jump | `+Jump` |
+| Y, Select | automap | `togglemap` |
+| LB / RB | previous / next weapon | `weapprev` / `weapnext` |
+| Start | menu | `menu_main` |
+
+Raze's own defaults do the rest: sticks move and look, the D-pad picks and uses inventory items
+(medkit, jetpack, night vision...), and clicking the left stick crouches. One thing Raze's
+default had that ours replaces: LT was alt-fire (Blood's weapons have one). Tell me if you'd
+rather have alt-fire on LT and run somewhere else.
+
+## UI
+
+- The game list now has a heading per family: **Doom**, then **Build**, in all three views.
+- Each Build game has its own accent colour, starting from the colours Raze uses for it.
+- A locked Blood says "Copy your Blood folder into iwads/" instead of offering the file picker.
+
+## Tests
+
+`BuildGamesTest` (new) makes empty files of the right *size* (they take no disk space) and gives
+`identify` a pretend CRC, so it can check the Redneck pair, renamed add-ons, unknown releases,
+the in-folder add-ons and imports without any real game files. `RazeCommandLineTest` checks the
+command line; `IniTest` checks `replaceSection`.
