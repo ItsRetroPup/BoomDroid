@@ -95,4 +95,24 @@ class CommandLineTest {
         assertEquals(Engine.UZDOOM, CommandLine.engineFor(KnownGame.HERETIC, emptyList()))
         assertEquals(Engine.UZDOOM, CommandLine.engineFor(KnownGame.HEXEN, listOf(FileKind.PWAD)))
     }
+
+    @Test fun doomCanChooseEitherEngine() = assertEquals(
+        listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM),
+        CommandLine.compatibleEngines(KnownGame.DOOM2, listOf(FileKind.PWAD)),
+    )
+
+    @Test fun chosenUzdoomIsUsed() = assertEquals(
+        Engine.UZDOOM,
+        CommandLine.engineFor(KnownGame.DOOM2, listOf(FileKind.PWAD), chosen = Engine.UZDOOM),
+    )
+
+    @Test fun chosenChocolateDoomGivesWayToAPk3() = assertEquals(
+        Engine.UZDOOM,
+        CommandLine.engineFor(KnownGame.DOOM2, listOf(FileKind.PK3), chosen = Engine.CHOCOLATE_DOOM),
+    )
+
+    @Test fun hereticCantChooseChocolateDoom() {
+        assertEquals(listOf(Engine.UZDOOM), CommandLine.compatibleEngines(KnownGame.HERETIC, emptyList()))
+        assertEquals(Engine.UZDOOM, CommandLine.engineFor(KnownGame.HERETIC, emptyList(), chosen = Engine.CHOCOLATE_DOOM))
+    }
 }

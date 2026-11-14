@@ -11,6 +11,7 @@ import java.io.File
  *   mods/      PWADs, PK3s and DeHackEd patches you import
  *   saves/     saved games, one folder per engine and game or profile
  *   configs/   engine settings files
+ *   art/       your own pictures for games and profiles (see ArtLoader)
  *
  * Until the wizard has run (and for anyone who picks it), it's BoomDroid's own folder,
  * Android/data/io.github.itsretropup.boomdroid/files/, which needs no permission but is
@@ -25,6 +26,7 @@ class Storage(context: Context, val root: File = DataFolder.chosen(context) ?: D
     val mods = dir("mods")
     val saves = dir("saves")
     val configs = dir("configs")
+    val art = dir("art")
 
     private fun dir(name: String) = File(root, name).apply { mkdirs() }
 

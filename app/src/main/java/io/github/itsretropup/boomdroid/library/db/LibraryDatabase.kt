@@ -11,15 +11,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * The database file itself (library.db in the app's private storage).
  *
- * `version = 2`: milestone 5 added the profiles table. Phones that already have a version 1
- * database (everyone who used milestone 4) are upgraded by [MIGRATION_1_2], so nobody loses
- * their imported files.
+ * `version = 3`: milestone 5 added the profiles table (version 2), and the UI polish added
+ * each profile's engine choice (version 3). Phones with an older database are upgraded step by
+ * step ([MIGRATION_1_2], then [MIGRATION_2_3]), so nobody loses their files or profiles.
  * `exportSchema = true`: when the app is built, Room writes a JSON description of the tables
  * to app/schemas/. It's a record of each version, and our unit test uses it to check the
  * migration's SQL.
  * `@TypeConverters`: tells Room where to find [Converters], for the profile's list of mods.
  */
-@Database(entities = [GameFile::class, Profile::class], version = 2, exportSchema = true)
+@Database(entities = [GameFile::class, Profile::class], version = 3, exportSchema = true)
 @TypeConverters(Converters::class)
 abstract class LibraryDatabase : RoomDatabase() {
 
@@ -37,6 +37,13 @@ abstract class LibraryDatabase : RoomDatabase() {
             }
         }
 
+        /** Version 2 -> 3: each profile can choose its engine. Existing profiles stay "Automatic". */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(Schema.ADD_PROFILE_ENGINE)
+            }
+        }
+
         // Opening a database is slow, so the whole app shares one instance.
         // @Volatile makes every thread see the newest value of `instance` immediately.
         @Volatile
@@ -48,7 +55,7 @@ abstract class LibraryDatabase : RoomDatabase() {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext, LibraryDatabase::class.java, "library.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }

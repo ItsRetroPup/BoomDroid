@@ -12,6 +12,8 @@
     <uses-feature android:glEsVersion="0x00020000" />
     <!-- SDL can rumble controllers. Harmless now, used by the engines later. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The internet, only for fetching artwork from SteamGridDB when you ask for it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Storage, for a data folder outside BoomDroid's own app folder (the onboarding wizard).
          The engines open files by path, like on a PC, so they need real file access:

@@ -9,7 +9,8 @@
 # What's done here, in order:
 #   1. Point UZDoom at the build-machine tools from host-build.cmake.
 #   2. Choose features: OpenGL ES renderer, no Vulkan, OpenAL linked in.
-#   3. Add SDL2 (shared, the same library the game screen loads), OpenAL Soft and the vpx stand-in.
+#   3. Add SDL2 (shared, the same library the game screen loads), OpenAL Soft, the sound file
+#      readers (audio-codecs.cmake) and the vpx stand-in.
 #   4. Turn UZDoom's program into a shared library, which is what Android apps load.
 #   5. After everything is defined: Android-specific fixes on the finished target.
 
@@ -109,6 +110,9 @@ add_subdirectory(${THIRD_PARTY}/openal-soft ${CMAKE_BINARY_DIR}/openal-soft EXCL
 # Answer UZDoom's find_package(OpenAL). UZDoom includes "al.h", so point at the AL folder.
 set(OPENAL_INCLUDE_DIR ${THIRD_PARTY}/openal-soft/include/AL CACHE PATH "" FORCE)
 set(OPENAL_LIBRARY OpenAL CACHE STRING "" FORCE)
+
+# Sound file readers (WAV, OGG, FLAC, Opus, MP3) for mods' sounds and music; see that file.
+include(${BOOMDROID_CPP}/audio-codecs.cmake)
 
 # The libvpx stand-in (see vpx-stub/vpx_stub.c for why).
 add_library(vpx STATIC ${BOOMDROID_CPP}/vpx-stub/vpx_stub.c)

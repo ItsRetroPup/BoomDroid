@@ -6,9 +6,13 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Checks that the migration's hand-written CREATE TABLE ([Schema.CREATE_PROFILES]) is exactly
- * what Room expects. If they differ, Room refuses to open an upgraded database and the app
- * crashes for everyone updating from milestone 4, so this is worth a test.
+ * Checks that the migrations' hand-written SQL builds exactly the table Room expects. If they
+ * differ, Room refuses to open an upgraded database and the app crashes for everyone updating,
+ * so this is worth a test.
+ *
+ * The upgrade path is: [Schema.CREATE_PROFILES] (version 2), then [Schema.ADD_PROFILE_ENGINE]
+ * (version 3), which adds `engine` TEXT at the end of the column list. So the table after both
+ * steps must be Room's version 3 table.
  *
  * When the app is built, Room writes its own description of every table to
  * app/schemas/<database class>/<version>.json, including the SQL it would use to create each
@@ -18,7 +22,7 @@ import java.io.File
 class ProfileSchemaTest {
 
     @Test fun migrationMatchesRoom() {
-        val file = File("schemas/io.github.itsretropup.boomdroid.library.db.LibraryDatabase/2.json")
+        val file = File("schemas/io.github.itsretropup.boomdroid.library.db.LibraryDatabase/3.json")
         assertTrue("Room's schema file is missing: build the app first", file.exists())
         val json = file.readText()
 
@@ -30,6 +34,9 @@ class ProfileSchemaTest {
             ?: error("No profiles table in ${file.path}")
         val expected = roomSql.replace("\${TABLE_NAME}", "profiles")
 
-        assertEquals(expected, Schema.CREATE_PROFILES)
+        // What our two steps build: the version 2 table, plus the column ALTER TABLE adds.
+        val ours = Schema.CREATE_PROFILES.removeSuffix(")") + ", `engine` TEXT)"
+        assertEquals(expected, ours)
+        assertTrue(Schema.ADD_PROFILE_ENGINE.endsWith("ADD COLUMN `engine` TEXT"))
     }
 }

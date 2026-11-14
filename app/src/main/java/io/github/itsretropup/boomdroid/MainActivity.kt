@@ -11,8 +11,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -21,6 +23,7 @@ import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.ModFile
 import io.github.itsretropup.boomdroid.engine.UzDoom
+import io.github.itsretropup.boomdroid.library.ArtLoader
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.EntryState
@@ -31,14 +34,23 @@ import io.github.itsretropup.boomdroid.library.ImportResult
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.LibraryEntry
+import io.github.itsretropup.boomdroid.library.SteamGridKey
 import io.github.itsretropup.boomdroid.library.Storage
 import io.github.itsretropup.boomdroid.library.db.LibraryDatabase
 import io.github.itsretropup.boomdroid.library.db.Profile
+import io.github.itsretropup.boomdroid.settings.SettingsStore
+import io.github.itsretropup.boomdroid.settings.UiSettings
 import io.github.itsretropup.boomdroid.ui.AppActions
+import io.github.itsretropup.boomdroid.ui.LocalArtLoader
+import io.github.itsretropup.boomdroid.ui.LocalArtVersion
+import io.github.itsretropup.boomdroid.ui.LocalMenuSounds
+import io.github.itsretropup.boomdroid.ui.MenuSounds
+import io.github.itsretropup.boomdroid.ui.PlayerInput
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.OnboardingScreen
 import io.github.itsretropup.boomdroid.ui.SetupStep
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
+import io.github.itsretropup.boomdroid.ui.theme.baseAccent
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -59,6 +71,20 @@ class MainActivity : ComponentActivity() {
 
     /** The message shown after an import. Compose redraws the status line when it changes. */
     private var notice by mutableStateOf<String?>(null)
+
+    /** Colours, view, sounds and pins (see SettingsStore). Loaded in onCreate. */
+    private var ui by mutableStateOf(UiSettings())
+
+    /** The menu sound effects. Created in onCreate, freed in onDestroy. */
+    private lateinit var sounds: MenuSounds
+
+    /** Your SteamGridDB API key, or "" (see SteamGridKey). Loaded in onCreate. */
+    private var steamGridKey by mutableStateOf("")
+
+    /** Finds the pictures for game and profile tiles (see ArtLoader). */
+    private val art by lazy { ArtLoader(this) }
+    /** Bumped in onResume when art/ changed, so tiles pick up your new pictures (see LocalArtVersion). */
+    private var artVersion by mutableIntStateOf(0)
 
     /**
      * Android's file picker. We can't just open it and wait: Android may even close our app
@@ -98,6 +124,11 @@ class MainActivity : ComponentActivity() {
         // Draw behind the status and navigation bars; the Scaffold in BoomDroidApp
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
+        PlayerInput.start(this)
+        PlayerInput.log("BoomDroid started")   // proves the focus log is working
+        ui = SettingsStore.load(this)
+        steamGridKey = SteamGridKey.load(this)
+        sounds = MenuSounds(this).also { it.enabled = ui.sounds }
         // First launch (no folder chosen yet), or the chosen folder can't be used any more
         // (SD card removed, permission taken away): show the wizard instead of the game list.
         val chosen = DataFolder.chosen(this)
@@ -111,43 +142,95 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             // Watch the database: every time a file is imported, `files` gets the new list
-            // and the screen is redrawn with it. `initial` is what to show until the first
-            // answer arrives (a fraction of a second).
-            val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
-            val profiles by database.profiles().observeAll().collectAsState(initial = emptyList())
-            BoomDroidTheme {
-                // The wizard when it's running, otherwise the launcher.
-                val step = setup
-                if (step != null) {
-                    OnboardingScreen(
-                        step = step,
-                        current = DataFolder.chosen(this),
-                        suggestions = DataFolder.suggestions(this),
-                        isFirstRun = firstRun,
-                        onPick = ::chooseFolder,
-                        onPickOther = { pickFolder.launch(null) },
-                        onKeepInApp = { chooseFolder(DataFolder.appFolder(this)) },
-                        onGrant = ::askForPermission,
-                        onFinish = { setup = null; firstRun = false },
-                        onCancel = { setup = null },
+            // and the screen is redrawn with it. `initial` is what we have until the first
+            // answer arrives (a fraction of a second): null, meaning "not loaded yet". We wait
+            // for both before drawing the launcher, so it doesn't appear with no pins and then
+            // jump (and move the cursor) when they arrive.
+            val loadedFiles by database.gameFiles().observeAll().collectAsState(initial = null)
+            val loadedProfiles by database.profiles().observeAll().collectAsState(initial = null)
+            // Copies in plain vals, so Kotlin can tell they stay non-null after the check below.
+            val files = loadedFiles
+            val profiles = loadedProfiles
+            // Hand the sounds and the art loader to every card and tile inside.
+            CompositionLocalProvider(
+                LocalMenuSounds provides sounds,
+                LocalArtLoader provides art,
+                LocalArtVersion provides artVersion,
+            ) {
+                BoomDroidTheme(accent = baseAccent(ui.accent)) {
+                    // The wizard when it's running, otherwise the launcher.
+                    val step = setup
+                    if (step != null) {
+                        OnboardingScreen(
+                            step = step,
+                            current = DataFolder.chosen(this),
+                            suggestions = DataFolder.suggestions(this),
+                            isFirstRun = firstRun,
+                            onPick = ::chooseFolder,
+                            onPickOther = { pickFolder.launch(null) },
+                            onKeepInApp = { chooseFolder(DataFolder.appFolder(this)) },
+                            onGrant = ::askForPermission,
+                            onSetUpArtwork = if (steamGridKey.isBlank()) ({ setup = SetupStep.ArtworkKey }) else null,
+                            onSaveKey = { key ->
+                                saveSteamGridKey(key)
+                                setup = null
+                                firstRun = false
+                            },
+                            onFinish = { setup = null; firstRun = false },
+                            onCancel = { setup = null },
+                        )
+                    } else if (files != null && profiles != null) BoomDroidApp(
+                        files = files,
+                        profiles = profiles,
+                        settings = ui,
+                        steamGridKey = steamGridKey,
+                        dataFolder = (DataFolder.chosen(this) ?: DataFolder.appFolder(this)).absolutePath,
+                        notice = notice,
+                        onDismissNotice = { notice = null },
+                        actions = AppActions(
+                            launch = ::launchGame,
+                            import = { pickFiles.launch(GameFilePicker.ALL_FILES) },
+                            createProfile = ::createProfile,
+                            duplicateProfile = ::duplicateProfile,
+                            saveProfile = { database.profiles().update(it) },
+                            deleteProfile = { profile ->
+                                database.profiles().delete(profile)
+                                if (ui.isPinned(profile.id)) updateSettings(ui.togglePin(profile.id))
+                            },
+                            changeFolder = { setup = SetupStep.Choose() },
+                            updateSettings = ::updateSettings,
+                            saveSteamGridKey = ::saveSteamGridKey,
+                            hasCustomArt = { name -> art.hasCustom(name) },
+                            saveArt = { name, bytes, extension ->
+                                withContext(Dispatchers.IO) { art.save(name, bytes, extension) }
+                                artVersion++   // every tile looks for its picture again
+                            },
+                            removeArt = { name ->
+                                art.remove(name)
+                                artVersion++
+                            },
+                        ),
                     )
-                } else BoomDroidApp(
-                    files = files,
-                    profiles = profiles,
-                    notice = notice,
-                    onDismissNotice = { notice = null },
-                    actions = AppActions(
-                        launch = ::launchGame,
-                        import = { pickFiles.launch(GameFilePicker.ALL_FILES) },
-                        createProfile = ::createProfile,
-                        duplicateProfile = ::duplicateProfile,
-                        saveProfile = { database.profiles().update(it) },
-                        deleteProfile = { database.profiles().delete(it) },
-                        changeFolder = { setup = SetupStep.Choose() },
-                    ),
-                )
+                }
             }
         }
+    }
+
+    /** Saves a settings change and uses it straight away (the screen redraws with it). */
+    private fun updateSettings(changed: UiSettings) {
+        ui = changed
+        sounds.enabled = changed.sounds
+        SettingsStore.save(this, changed)
+    }
+
+    private fun saveSteamGridKey(key: String) {
+        SteamGridKey.save(this, key)
+        steamGridKey = key.trim()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        sounds.release()
     }
 
     /** A new, empty profile for [game], named "Profile 1", "Profile 2"... Returns its id. */
@@ -190,6 +273,8 @@ class MainActivity : ComponentActivity() {
         // Don't scan while the wizard is open: it may be moving files around, or the folder
         // may not be usable (and scanning it would wrongly think every file was deleted).
         if (setup != null) return
+        // You may have copied pictures into art/ while we were away: if so, load them.
+        if (art.refresh()) artVersion++
         lifecycleScope.launch {
             val added = importer.syncFolders()
             if (added > 0) notice = "Found $added new file${if (added == 1) "" else "s"} in BoomDroid's folders."
@@ -294,6 +379,10 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val fromButtons = event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
             event.isFromSource(InputDevice.SOURCE_KEYBOARD)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            // Note every press for the cursor logic and the focus log (see PlayerInput).
+            PlayerInput.pressed("${KeyEvent.keyCodeToString(event.keyCode)} from ${event.device?.name ?: "?"}")
+        }
         if (fromButtons && event.action == KeyEvent.ACTION_DOWN) {
             // android.R.id.content is the box our setContent { } UI lives in.
             val composeView = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
@@ -304,7 +393,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Gets [entry]'s files ready and starts its engine: Chocolate Doom, or UZDoom for Heretic,
-     * Hexen and any profile with a PK3 mod (see [CommandLine.engineFor]).
+     * Hexen and any profile with a PK3 mod, or the engine the profile chose (see
+     * [CommandLine.engineFor]).
      *
      * `suspend` means this function can pause without freezing the screen. The slow part
      * (copying a 28 MB WAD) runs on [Dispatchers.IO], a pool of background threads meant
@@ -331,7 +421,7 @@ class MainActivity : ComponentActivity() {
             val mods = profile?.modIds.orEmpty().mapNotNull { id ->
                 files[id]?.takeIf { File(it.path).exists() }?.let { ModFile(it.path, it.kind) }
             }
-            when (val engine = CommandLine.engineFor(entry.game, mods.map { it.kind })) {
+            when (val engine = CommandLine.engineFor(entry.game, mods.map { it.kind }, profile?.engine)) {
                 Engine.CHOCOLATE_DOOM -> EngineActivity.intent(
                     this@MainActivity, engine,
                     ChocolateDoom.arguments(storage, iwad, entry.game, mods, profile?.id),

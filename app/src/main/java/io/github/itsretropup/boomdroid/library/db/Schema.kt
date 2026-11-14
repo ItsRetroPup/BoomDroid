@@ -20,4 +20,11 @@ object Schema {
             "`game` TEXT NOT NULL, " +
             "`modIds` TEXT NOT NULL, " +
             "`createdAt` INTEGER NOT NULL)"
+
+    /**
+     * Version 3 adds the profile's chosen engine. ALTER TABLE ... ADD COLUMN adds a column to
+     * every existing row. It's plain TEXT with no NOT NULL, because [Profile.engine] can be null
+     * ("Automatic"), and that's what old profiles get.
+     */
+    const val ADD_PROFILE_ENGINE = "ALTER TABLE `profiles` ADD COLUMN `engine` TEXT"
 }
