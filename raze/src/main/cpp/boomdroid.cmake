@@ -142,6 +142,10 @@ endfunction()
 
 # --- 6. Finishing touches --------------------------------------------------------------------
 function(boomdroid_finish_raze)
+    # ZWidget (Raze's small windowing toolkit, for its start-up window) includes <SDL2/SDL.h>
+    # but never asks CMake for SDL: on a Linux PC the header is simply installed. Give it our
+    # SDL headers (both spellings, see section 3). PRIVATE: only zwidget's own files need them.
+    target_include_directories(zwidget PRIVATE ${CMAKE_BINARY_DIR}/sdl-include ${THIRD_PARTY}/SDL/include)
     # Our fixes for running Linux code in an Android app (explained in the file).
     target_sources(raze PRIVATE ${BOOMDROID_CPP}/boomdroid_raze.c)
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_raze.c TARGET_DIRECTORY raze
