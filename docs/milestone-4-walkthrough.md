@@ -228,6 +228,25 @@ the folder check could grab a file the import had just moved into place.
 If you re-import a file whose earlier copy was deleted, it used to say "already imported"
 forever. Now it forgets the stale row and imports the file again.
 
+## Fix: no music
+
+Doom II played, but silently. The cause is a one-liner in Chocolate Doom's `M_TempFile`:
+before playing a song, the engine converts it to a standard MIDI file, writes it to a temporary
+file called `doom.mid`, and reads it back. It puts that file in the folder named by the
+`TMPDIR` **environment variable**, or in `/tmp` if `TMPDIR` isn't set. On a PC `/tmp` always
+exists. Android has no `/tmp` that apps can write to, so writing the song failed and nothing
+played. (Freedoom's songs go through the same path, so they were silent too.)
+
+### `engine/EngineActivity.kt` (changed)
+`onCreate` now calls `Os.setenv("TMPDIR", cacheDir.absolutePath, true)` before
+`super.onCreate`.
+- An environment variable is a `name=value` setting that every piece of code in a process can
+  read. C reads one with `getenv("TMPDIR")`.
+- Kotlin and the C engine run in the same process, so a variable Kotlin sets is one C sees.
+- It must happen *before* `super.onCreate`, because that's where SDL starts the C code.
+- `cacheDir` is the app's private scratch folder. It's always writable, and Android may empty
+  it when storage is low, which is fine for a file rewritten for every song.
+
 ## How to test it on the Duo
 
 1. Install over the milestone 3 build. Freedoom should still have your saves and controls.
@@ -241,3 +260,5 @@ forever. Now it forgets the stale row and imports the file again.
 6. Import `doom2.wad` again. It says "already imported."
 7. Over USB, copy a WAD into `Android/data/io.github.itsretropup.boomdroid/files/iwads/`, then
    come back to BoomDroid. It says "Found 1 new file" and that game unlocks.
+8. Music plays in Doom II (and in Freedoom). It's Chocolate Doom's built-in OPL synthesizer,
+   so it sounds like a 1993 Sound Blaster card.

@@ -2,6 +2,8 @@ package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
+import android.system.Os
 import org.libsdl.app.SDLActivity
 import kotlin.system.exitProcess
 
@@ -32,6 +34,21 @@ class EngineActivity : SDLActivity() {
      */
     override fun getArguments(): Array<String> =
         intent.getStringArrayExtra(EXTRA_ARGS) ?: emptyArray()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Music fix. Before playing a song, Chocolate Doom writes it to a temporary file
+        // ("doom.mid") and reads it back. On Linux and macOS that file goes in the folder named
+        // by the TMPDIR environment variable, or /tmp if it isn't set. Android has no /tmp
+        // that apps can write to, so the write failed and every song was silent.
+        //
+        // An environment variable is a name=value setting every program in a process can read;
+        // C reads it with getenv(). Os.setenv sets it for this whole process, which includes the
+        // C engine, so it must happen before super.onCreate, where SDL starts the C code.
+        // cacheDir is the app's own scratch folder: always writable, and Android may empty it
+        // when storage runs low, which is fine for a file we rewrite for every song.
+        Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+        super.onCreate(savedInstanceState)
+    }
 
     override fun onDestroy() {
         super.onDestroy()
