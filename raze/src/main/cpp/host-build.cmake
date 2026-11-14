@@ -35,6 +35,12 @@ execute_process(
         -DNO_OPENAL=ON
         -DNO_GTK=ON
         -DFORCE_NO_LTO=ON
+        # Raze's lemon tool is old-style C: it declares functions as "void f();" and defines
+        # them later with parameters. Newer compilers (GCC 15, on GitHub's machines) use the
+        # 2023 C standard by default, where "()" means "no parameters", so that's an error.
+        # gnu17 is the previous standard, where it's still allowed.
+        -DCMAKE_C_STANDARD=17
+        -DCMAKE_C_FLAGS=-std=gnu17
         -DSDL2_INCLUDE_DIR=${SDL_INCLUDE_DIR}
         -DSDL2_LIBRARY=SDL2
         -DZMUSIC_INCLUDE_DIR=${RAZE_DIR}/../UZDoom/libraries/ZMusic/include   # UZDoom's copy (see boomdroid.cmake)
