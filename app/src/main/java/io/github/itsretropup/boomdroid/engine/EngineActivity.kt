@@ -4,29 +4,37 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.system.Os
+import io.github.itsretropup.boomdroid.library.Engine
 import org.libsdl.app.SDLActivity
 import kotlin.system.exitProcess
 
 /**
- * The screen that runs the native (C) game engine: Chocolate Doom, from milestone 3.
+ * The screen that runs a native (C/C++) game engine: Chocolate Doom (milestone 3) or
+ * UZDoom (milestone 6). One screen serves both: the launcher says which in the Intent.
  *
  * We don't write the Kotlin-to-C plumbing ourselves: SDL's own [SDLActivity] (Java, from
  * the SDL submodule) already does it. It creates the drawing surface, loads our .so files,
  * forwards touch and controller input to C, and calls the C `main()` on a background thread.
- * We only override the three hooks that say *which* library to run and *with what arguments*.
+ * We only override the hooks that say *which* library to run and *with what arguments*.
  *
  * It runs in its own process (`android:process=":engine"` in the manifest), so when the C
  * code exits or crashes, the launcher keeps running.
  */
 class EngineActivity : SDLActivity() {
 
+    private val engine: Engine
+        get() = Engine.valueOf(intent.getStringExtra(EXTRA_ENGINE) ?: Engine.CHOCOLATE_DOOM.name)
+
     /**
      * The .so files to load, in order. A library must be loaded after the ones it needs,
      * so SDL2 comes first and the engine last. The LAST name is the library whose `main()`
-     * SDL calls. CMake builds all four (see app/src/main/cpp/CMakeLists.txt).
+     * SDL calls. Chocolate Doom's libraries come from the app module's CMake build; UZDoom
+     * is one big libuzdoom.so from the uzdoom module (it has its own sound and music code).
      */
-    override fun getLibraries(): Array<String> =
-        arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
+    override fun getLibraries(): Array<String> = when (engine) {
+        Engine.CHOCOLATE_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
+        Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
+    }
 
     /**
      * The arguments C receives in `main(argc, argv)`. This is how the launcher talks to the
@@ -47,6 +55,11 @@ class EngineActivity : SDLActivity() {
         // cacheDir is the app's own scratch folder: always writable, and Android may empty it
         // when storage runs low, which is fine for a file we rewrite for every song.
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+        // Any other variables the launcher asked for (UZDoom needs several: see UzDoom.environment).
+        // They come as "NAME=value" strings, because an Intent can carry a list of strings easily.
+        for (entry in intent.getStringArrayExtra(EXTRA_ENV).orEmpty()) {
+            Os.setenv(entry.substringBefore('='), entry.substringAfter('='), true)
+        }
         super.onCreate(savedInstanceState)
     }
 
@@ -60,12 +73,21 @@ class EngineActivity : SDLActivity() {
     }
 
     companion object {
-        /** Intent key for the argument list. Prefixed with our package so it can't clash. */
+        // Intent keys. Prefixed with our package so they can't clash.
         private const val EXTRA_ARGS = "io.github.itsretropup.boomdroid.extra.ENGINE_ARGS"
+        private const val EXTRA_ENGINE = "io.github.itsretropup.boomdroid.extra.ENGINE"
+        private const val EXTRA_ENV = "io.github.itsretropup.boomdroid.extra.ENGINE_ENV"
 
-        /** Builds the Intent the launcher uses to start this screen with [args]. */
-        fun intent(context: Context, args: List<String>): Intent =
+        /** Builds the Intent the launcher uses to start [engine] with [args] and [environment]. */
+        fun intent(
+            context: Context,
+            engine: Engine,
+            args: List<String>,
+            environment: Map<String, String> = emptyMap(),
+        ): Intent =
             Intent(context, EngineActivity::class.java)
+                .putExtra(EXTRA_ENGINE, engine.name)
                 .putExtra(EXTRA_ARGS, args.toTypedArray())
+                .putExtra(EXTRA_ENV, environment.map { (name, value) -> "$name=$value" }.toTypedArray())
     }
 }

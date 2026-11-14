@@ -39,9 +39,10 @@ jobs:
           validate-wrappers: false   # already done, with the exception, in the step above
 
       # The build machine has an Android SDK but maybe not our exact NDK and CMake,
-      # so install them (quick if they're already there).
+      # so install them (quick if they're already there). Two CMakes: 3.22.1 for the app
+      # module, 3.31.6 for the uzdoom module (see uzdoom/build.gradle.kts).
       - name: Install NDK and CMake
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724" "cmake;3.22.1" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724" "cmake;3.22.1" "cmake;3.31.6" > /dev/null
 
       # Fast checks first: the WAD detection tests run on the build machine, no phone needed.
       - name: Run unit tests

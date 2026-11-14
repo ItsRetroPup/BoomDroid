@@ -70,7 +70,6 @@ private fun describe(entry: LibraryEntry, profileCount: Int): Pair<String, Strin
     return when (val state = entry.state) {
         EntryState.Bundled -> "Freedoom, free to play$profiles" to "Included"
         is EntryState.Ready -> state.file.displayName + profiles to "Ready"
-        is EntryState.NeedsEngine -> state.file.displayName to "Imported"
         EntryState.Locked -> "Press A to import your ${entry.game.defaultFileName}" to "Import to unlock"
     }
 }

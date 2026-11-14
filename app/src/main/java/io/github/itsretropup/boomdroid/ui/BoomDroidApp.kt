@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.engine.CommandLine
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.EntryState
 import io.github.itsretropup.boomdroid.library.FileKind
 import io.github.itsretropup.boomdroid.library.KnownGame
@@ -117,14 +118,16 @@ fun BoomDroidApp(
             EntryState.Bundled, is EntryState.Ready -> open(Screen.Game(entry.game))
             // A locked game: open the file picker so the player can import it.
             EntryState.Locked -> actions.import()
-            is EntryState.NeedsEngine -> message =
-                "${entry.game.title} is imported. It needs UZDoom, which arrives in milestone 6."
         }
     }
 
     // The profile a screen is about, looked up fresh from the database list each time.
     // If it's gone (just deleted), go back instead of showing nothing.
     fun profileFor(id: Long): Profile? = profiles.firstOrNull { it.id == id }
+
+    // The kinds of file in a profile (to work out which engine it plays in).
+    fun modKinds(profile: Profile): List<FileKind> =
+        profile.modIds.mapNotNull { id -> files.firstOrNull { it.id == id }?.kind }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         Column(
@@ -162,6 +165,7 @@ fun BoomDroidApp(
                             entry = entry,
                             profiles = profiles.filter { it.game == screen.game },
                             modName = { id -> files.firstOrNull { it.id == id }?.displayName },
+                            engineOf = { profile -> CommandLine.engineFor(screen.game, profile?.let(::modKinds).orEmpty()) },
                             onPlay = { profile -> play(entry, profile) },
                             onEdit = { profile -> open(Screen.EditProfile(profile.id)) },
                             onNewProfile = {
@@ -180,6 +184,7 @@ fun BoomDroidApp(
                             val entry = library.first { it.game == profile.game }
                             ProfileScreen(
                                 profile = profile,
+                                engine = CommandLine.engineFor(profile.game, modKinds(profile)),
                                 // The profile's mods, in load order, skipping any whose file is gone.
                                 mods = profile.modIds.mapNotNull { id -> files.firstOrNull { it.id == id } },
                                 onPlay = { play(entry, profile) },
@@ -209,13 +214,21 @@ fun BoomDroidApp(
                         if (profile != null) {
                             val candidates = mods(files).filter { it.id !in profile.modIds }
                             AddModScreen(
-                                available = candidates.filter { it.kind in CommandLine.CHOCOLATE_DOOM_MODS },
-                                unsupportedCount = candidates.count { it.kind == FileKind.PK3 },
+                                available = candidates,
+                                // Adding a PK3 to a Doom profile moves it to UZDoom; say so.
+                                switchesEngine = { file ->
+                                    file.kind == FileKind.PK3 &&
+                                        CommandLine.engineFor(profile.game, modKinds(profile)) == Engine.CHOCOLATE_DOOM
+                                },
                                 onPick = { file ->
                                     scope.launch {
-                                        actions.saveProfile(profile.withMod(file.id))
+                                        val before = CommandLine.engineFor(profile.game, modKinds(profile))
+                                        val changed = profile.withMod(file.id)
+                                        actions.saveProfile(changed)
                                         back()
-                                        message = "Added ${file.displayName}. It loads last."
+                                        message = if (CommandLine.engineFor(changed.game, modKinds(changed)) != before)
+                                            "Added ${file.displayName}. PK3 mods need UZDoom, so this profile now plays in UZDoom."
+                                        else "Added ${file.displayName}. It loads last."
                                     }
                                 },
                                 onImport = actions.import,

@@ -1,6 +1,8 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.FileKind
+import io.github.itsretropup.boomdroid.library.KnownGame
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -45,4 +47,52 @@ class CommandLineTest {
         listOf("-iwad", "/g/doom2.wad") + settings,
         build(ModFile("/m/brutal.pk3", FileKind.PK3)),
     )
+
+    // --- UZDoom ------------------------------------------------------------------------------
+
+    private fun uzdoom(vararg mods: ModFile, exec: String? = null) = CommandLine.uzdoom(
+        iwad = "/g/heretic.wad",
+        mods = mods.toList(),
+        config = "/c/uzdoom.ini",
+        saveDir = "/s/profile-2",
+        exec = exec,
+    )
+
+    private val uzSettings = listOf("-config", "/c/uzdoom.ini", "-savedir", "/s/profile-2")
+
+    @Test fun uzdoomNoMods() = assertEquals(listOf("-iwad", "/g/heretic.wad") + uzSettings, uzdoom())
+
+    /** PK3s and WADs share one -file list, so their order between each other is kept too. */
+    @Test fun uzdoomKeepsPk3AndWadOrder() = assertEquals(
+        listOf("-iwad", "/g/heretic.wad", "-file", "/m/gameplay.pk3", "/m/maps.wad", "/m/hud.pk3",
+            "-deh", "/m/fix.deh") + uzSettings,
+        uzdoom(
+            ModFile("/m/gameplay.pk3", FileKind.PK3),
+            ModFile("/m/maps.wad", FileKind.PWAD),
+            ModFile("/m/fix.deh", FileKind.DEH),
+            ModFile("/m/hud.pk3", FileKind.PK3),
+        ),
+    )
+
+    @Test fun uzdoomRunsControlsFileWhenGiven() = assertEquals(
+        listOf("-iwad", "/g/heretic.wad") + uzSettings + listOf("-exec", "/c/controls.cfg"),
+        uzdoom(exec = "/c/controls.cfg"),
+    )
+
+    // --- Which engine ----------------------------------------------------------------------
+
+    @Test fun doomWithWadsUsesChocolateDoom() = assertEquals(
+        Engine.CHOCOLATE_DOOM,
+        CommandLine.engineFor(KnownGame.DOOM2, listOf(FileKind.PWAD, FileKind.DEH)),
+    )
+
+    @Test fun aPk3MovesDoomToUzdoom() = assertEquals(
+        Engine.UZDOOM,
+        CommandLine.engineFor(KnownGame.DOOM2, listOf(FileKind.PWAD, FileKind.PK3)),
+    )
+
+    @Test fun hereticAndHexenAlwaysUseUzdoom() {
+        assertEquals(Engine.UZDOOM, CommandLine.engineFor(KnownGame.HERETIC, emptyList()))
+        assertEquals(Engine.UZDOOM, CommandLine.engineFor(KnownGame.HEXEN, listOf(FileKind.PWAD)))
+    }
 }

@@ -6,10 +6,8 @@ import io.github.itsretropup.boomdroid.library.db.GameFile
 sealed interface EntryState {
     /** Freedoom: ships inside the APK. */
     data object Bundled : EntryState
-    /** You imported this game's IWAD and its engine is ready. */
+    /** You imported this game's IWAD, so it's ready to play. */
     data class Ready(val file: GameFile) : EntryState
-    /** Imported, but its engine arrives in a later milestone (Heretic and Hexen). */
-    data class NeedsEngine(val file: GameFile) : EntryState
     /** Not imported yet. */
     data object Locked : EntryState
 }
@@ -29,7 +27,6 @@ fun buildLibrary(files: List<GameFile>): List<LibraryEntry> =
         val state = when {
             game.bundled -> EntryState.Bundled
             file == null -> EntryState.Locked
-            game.engine == Engine.UZDOOM -> EntryState.NeedsEngine(file)
             else -> EntryState.Ready(file)
         }
         LibraryEntry(game, state)

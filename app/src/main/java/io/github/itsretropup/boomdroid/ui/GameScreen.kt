@@ -12,6 +12,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.LibraryEntry
 import io.github.itsretropup.boomdroid.library.db.Profile
 
@@ -30,6 +31,8 @@ fun GameScreen(
     entry: LibraryEntry,
     profiles: List<Profile>,
     modName: (Long) -> String?,
+    /** Which engine plays a profile (null = the game with no mods). */
+    engineOf: (Profile?) -> Engine,
     onPlay: (Profile?) -> Unit,
     onEdit: (Profile) -> Unit,
     onNewProfile: () -> Unit,
@@ -44,7 +47,7 @@ fun GameScreen(
     ) {
         ListCard(
             title = "Play ${entry.game.title}",
-            subtitle = "No mods",
+            subtitle = "No mods, in ${engineName(engineOf(null))}",
             badge = "Play",
             focusFirst = true,
             onSelect = { onPlay(null) },
@@ -60,7 +63,7 @@ fun GameScreen(
                 ) {
                     ListCard(
                         title = profile.name,
-                        subtitle = summary(profile, modName),
+                        subtitle = summary(profile, modName) + ", in ${engineName(engineOf(profile))}",
                         badge = "Play",
                         modifier = Modifier.weight(1f),
                         onSelect = { onPlay(profile) },

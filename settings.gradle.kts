@@ -22,3 +22,5 @@ rootProject.name = "BoomDroid"
 
 // ":app" is the launcher. Later milestones add native engine modules next to it.
 include(":app")
+// UZDoom, the second engine (milestone 6): its own module because it has its own native build.
+include(":uzdoom")
