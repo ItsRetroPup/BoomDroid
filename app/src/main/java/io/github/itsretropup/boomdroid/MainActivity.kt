@@ -8,7 +8,6 @@ import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +17,7 @@ import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.library.EntryState
 import io.github.itsretropup.boomdroid.library.FileKind
+import io.github.itsretropup.boomdroid.library.GameFilePicker
 import io.github.itsretropup.boomdroid.library.ImportResult
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.LibraryEntry
@@ -52,9 +52,9 @@ class MainActivity : ComponentActivity() {
      * the result, and Android calls it when the player has picked files.
      * OpenMultipleDocuments lets them pick several files at once.
      */
-    private val pickFiles = registerForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments(),
-    ) { uris -> if (uris.isNotEmpty()) importFiles(uris) }
+    private val pickFiles = registerForActivityResult(GameFilePicker()) { uris ->
+        if (uris.isNotEmpty()) importFiles(uris)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,12 +72,23 @@ class MainActivity : ComponentActivity() {
                     modCount = mods(files).size,
                     notice = notice,
                     onLaunch = ::launchGame,
-                    // WADs have no official file type, so we can't ask the picker for "WAD
-                    // files"; "*/*" shows everything and the Importer checks what each file is.
-                    onImport = { pickFiles.launch(arrayOf("*/*")) },
+                    onImport = { pickFiles.launch(GameFilePicker.ALL_FILES) },
                     onDismissNotice = { notice = null },
                 )
             }
+        }
+    }
+
+    /**
+     * onResume runs every time this screen comes to the front: at start-up, and when you come
+     * back from a game or another app. A good moment to check the folders for files copied in
+     * over USB (see [Importer.syncFolders]).
+     */
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            val added = importer.syncFolders()
+            if (added > 0) notice = "Found $added new file${if (added == 1) "" else "s"} in BoomDroid's folders."
         }
     }
 

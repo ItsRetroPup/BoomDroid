@@ -1,6 +1,7 @@
 package io.github.itsretropup.boomdroid.library.db
 
 import androidx.room.Dao
+import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,13 @@ interface GameFileDao {
     @Query("SELECT * FROM game_files WHERE sha1 = :sha1 LIMIT 1")
     suspend fun findBySha1(sha1: String): GameFile?
 
+    /** Every row, once (not a Flow). Used when checking the folders for added or removed files. */
+    @Query("SELECT * FROM game_files")
+    suspend fun all(): List<GameFile>
+
     @Insert
     suspend fun insert(file: GameFile): Long
+
+    @Delete
+    suspend fun delete(file: GameFile)
 }

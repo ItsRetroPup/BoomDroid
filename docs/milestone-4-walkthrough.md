@@ -190,13 +190,53 @@ Run them with `./gradlew testDebugUnitTest`. GitHub Actions runs them before bui
 ### `.github/workflows/build.yml` (changed)
 A new "Run unit tests" step before the APK build.
 
+## Fix: "the file picker isn't showing my WAD files"
+
+The first test build on the Duo opened the picker, but the WADs weren't in it. Three changes:
+
+### `library/GameFilePicker.kt` (new)
+Our own version of the picker contract. It extends `OpenMultipleDocuments` and adds two
+extras to the Intent:
+- `EXTRA_INITIAL_URI` set to the top of the built-in storage. By default the picker opens on
+  **Recent**, which only lists photos, videos and recent downloads, so a WAD never shows there.
+  That makes it look as if your files are missing.
+- `android.content.extra.SHOW_ADVANCED`, which makes some versions of the picker show
+  "Internal storage" without you having to switch it on in its menu first.
+
+**Teaching moment:** in Kotlin, as in Java, `/** ... */` is a comment, and the comment ends at
+the first `*/`. The text `"*/*"` contains `*/`, so writing it inside a `/** */` comment would end
+the comment halfway and the compiler would complain about strange code. That's why the comment
+next to `ALL_FILES` uses `//` lines.
+
+### `Importer.syncFolders()` (new)
+Android hides every app's `Android/data` folder from the picker (since Android 11). If your
+WADs live inside another Doom app's folder, no picker can ever show them. The way around this
+is to copy them with a computer over USB into **BoomDroid's own** folder:
+`Android/data/io.github.itsretropup.boomdroid/files/iwads/` (or `mods/`).
+
+`syncFolders` runs every time the launcher comes to the front (`onResume`). It:
+- lists the files in `iwads/` and `mods/`,
+- skips the ones the database already knows (by path, so it's quick),
+- inspects and fingerprints new ones and adds them, the same way an import does,
+- removes rows whose file has been deleted.
+
+A **Mutex** makes sure an import and a folder check never run at the same time, otherwise
+the folder check could grab a file the import had just moved into place.
+
+### `Importer.import` (changed)
+If you re-import a file whose earlier copy was deleted, it used to say "already imported"
+forever. Now it forgets the stale row and imports the file again.
+
 ## How to test it on the Duo
 
 1. Install over the milestone 3 build. Freedoom should still have your saves and controls.
 2. Copy `doom2.wad` onto the device (Downloads is fine).
-3. Highlight **Doom II**, press A, and pick the file. The status line says
+3. Highlight **Doom II** and press A. The picker should open on the storage's top folder
+   (not on Recent). Go into Download and pick the file. The status line says
    "doom2.wad: Doom II unlocked." and the card's badge changes to **Ready**.
 4. Press A on Doom II. MAP01 starts.
 5. Save a game, quit, start Freedoom: Phase 2 and open the load menu. Doom II's save shouldn't
    be there, because each game has its own save folder.
 6. Import `doom2.wad` again. It says "already imported."
+7. Over USB, copy a WAD into `Android/data/io.github.itsretropup.boomdroid/files/iwads/`, then
+   come back to BoomDroid. It says "Found 1 new file" and that game unlocks.

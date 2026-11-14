@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import io.github.itsretropup.boomdroid.library.db.GameFile
 import io.github.itsretropup.boomdroid.library.db.GameFileDao
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
@@ -31,7 +33,14 @@ sealed interface ImportResult {
  */
 class Importer(private val context: Context, private val dao: GameFileDao) {
 
-    suspend fun import(uri: Uri): ImportResult = withContext(Dispatchers.IO) {
+    /**
+     * Only one import or folder check at a time. Without it, a folder check could spot a file
+     * an import has just moved into place and add it first; the import would then fail on the
+     * duplicate. A Mutex ("mutual exclusion") makes the second one wait for the first.
+     */
+    private val lock = Mutex()
+
+    suspend fun import(uri: Uri): ImportResult = lock.withLock { withContext(Dispatchers.IO) {
         val name = displayName(uri) ?: "imported-file"
         try {
             val storage = Storage(context)
@@ -40,9 +49,14 @@ class Importer(private val context: Context, private val dao: GameFileDao) {
             val sha1 = copyAndHash(uri, temp)
 
             // 2. Already have exactly this file (maybe under another name)? Skip it.
+            //    Unless its copy was deleted (say, over USB): then forget the old row and
+            //    import it again, or the game could never be fixed.
             dao.findBySha1(sha1)?.let { existing ->
-                temp.delete()
-                return@withContext ImportResult.AlreadyImported(name, existing)
+                if (File(existing.path).exists()) {
+                    temp.delete()
+                    return@withContext ImportResult.AlreadyImported(name, existing)
+                }
+                dao.delete(existing)
             }
 
             // 3. Look inside it.
@@ -77,6 +91,70 @@ class Importer(private val context: Context, private val dao: GameFileDao) {
         } catch (e: Exception) {
             ImportResult.Failed(name, e.message ?: e.toString())
         }
+    } }
+
+    /**
+     * Brings the database in line with what's really in the iwads/ and mods/ folders.
+     *
+     * Why? You can also copy files in with a computer over USB, into
+     * Android/data/io.github.itsretropup.boomdroid/files/iwads (or mods). That's the only way
+     * to bring in files the picker can't reach, such as ones inside another app's
+     * Android/data folder, which Android hides from every picker. This finds such files
+     * and adds them. It also removes rows whose file was deleted. Returns how many files it added.
+     *
+     * Files already in the database are skipped by path, so this is quick: only new files
+     * are read and fingerprinted.
+     */
+    suspend fun syncFolders(): Int = lock.withLock { withContext(Dispatchers.IO) {
+        val storage = Storage(context)
+        val rows = dao.all()
+        // Forget files that are gone.
+        rows.filter { !File(it.path).exists() }.forEach { dao.delete(it) }
+
+        val known = rows.map { it.path }.toSet()
+        // The Freedoom copies the launcher itself makes (from the APK) aren't imports.
+        val bundled = KnownGame.entries.filter { it.bundled }.map { it.defaultFileName }.toSet()
+        val loose = storage.iwads.listFiles().orEmpty().filter { it.name !in bundled } +
+            storage.mods.listFiles().orEmpty()
+        var added = 0
+        for (file in loose) {
+            if (!file.isFile || file.absolutePath in known || file.name.endsWith(".partial")) continue
+            try {
+                val info = WadInspector.inspect(file)
+                if (info.kind == FileKind.UNKNOWN) continue
+                if (info.kind == FileKind.IWAD && info.game == null) continue
+                val sha1 = hash(file)
+                if (dao.findBySha1(sha1) != null) continue  // a second copy of a file we have
+                dao.insert(
+                    GameFile(
+                        displayName = file.name,
+                        path = file.absolutePath,
+                        kind = info.kind,
+                        game = info.game,
+                        sizeBytes = file.length(),
+                        sha1 = sha1,
+                        importedAt = file.lastModified(),
+                    ),
+                )
+                added++
+            } catch (e: Exception) {
+                // One unreadable file shouldn't stop the others from being found.
+            }
+        }
+        added
+    } }
+
+    private fun hash(file: File): String {
+        val sha1 = MessageDigest.getInstance("SHA-1")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                sha1.update(buffer, 0, count)
+            }
+        }
+        return sha1.digest().joinToString("") { "%02x".format(it) }
     }
 
     /** Asks the ContentResolver for the file's name, e.g. "DOOM2.WAD". */
