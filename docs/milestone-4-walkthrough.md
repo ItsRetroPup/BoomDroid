@@ -247,6 +247,26 @@ played. (Freedoom's songs go through the same path, so they were silent too.)
 - `cacheDir` is the app's private scratch folder. It's always writable, and Android may empty
   it when storage is low, which is fine for a file rewritten for every song.
 
+## Fix: Y opened the automap at "press y to quit"
+
+Doom asks some questions with a message that wants the keyboard key **Y**. Chocolate Doom
+already lets the fire button (A or RT) mean yes and use (B) mean no, but on a handheld the
+natural thing is to press **Y**, and Y is our automap button. So the automap opened behind
+the question.
+
+### `cpp/chocolate-doom/boomdroid_input.c` and `CMakeLists.txt` (changed)
+The same linker trick as milestone 3's "A fires too", this time on Chocolate Doom's own
+function `M_Responder`: the menu's "here's an input event, do you want it?". The link option
+`-Wl,--wrap=M_Responder` sends the game loop's calls to our `__wrap_M_Responder` first.
+- While a yes/no message is showing (`messageToPrint && messageNeedsInput`, two of Chocolate
+  Doom's own variables) and Y goes down, we hand the menu a pretend keyboard "y" instead.
+- Then, until you let go of Y, we clear Y's bit from the controller events. Otherwise the
+  still-held button would open the automap the moment the question closed.
+- `ev->data1` is a **bitfield**: one bit per button, `1 << n` is button n's bit, `&` tests it,
+  and `&= ~bit` clears it.
+
+I checked on a PC build that the game loop's call now goes to `__wrap_M_Responder`.
+
 ## How to test it on the Duo
 
 1. Install over the milestone 3 build. Freedoom should still have your saves and controls.
@@ -262,3 +282,5 @@ played. (Freedoom's songs go through the same path, so they were silent too.)
    come back to BoomDroid. It says "Found 1 new file" and that game unlocks.
 8. Music plays in Doom II (and in Freedoom). It's Chocolate Doom's built-in OPL synthesizer,
    so it sounds like a 1993 Sound Blaster card.
+9. In a game, press Start, choose Quit Game, and press **Y**: you're back at the launcher.
+   Try again with **B**: the question closes and you keep playing.
