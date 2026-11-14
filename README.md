@@ -8,7 +8,7 @@ Final Doom, Heretic, Hexen) are never included: import your own copies of the ga
 
 ## Status
 
-**Data folder wizard.** Freedoom: Phase 1 and Phase 2 are playable out of the box. Import your
+**UI polish.** Freedoom: Phase 1 and Phase 2 are playable out of the box. Import your
 own Doom, Doom II, Final Doom, Heretic or Hexen game files to play them too. Doom games run in
 [Chocolate Doom](https://www.chocolate-doom.org/), and Heretic, Hexen and anything with a PK3 mod
 run in [UZDoom](https://github.com/UZDoom/UZDoom). Make profiles for a game: pick mods (WADs,
@@ -18,10 +18,16 @@ On first launch a wizard asks where to keep everything: one BoomDroid folder (in
 or an SD card) with `iwads`, `mods`, `saves` and `configs` inside. BoomDroid adds any games and
 mods it finds in that folder, including ones you copy there over USB.
 
+The home page shows pinned profiles (one press to play) and your games as a list, console-style
+cards or a grid, each game in its own accent colour. Settings change the colours, the view and
+the menu sounds. The logo and headings use New Rocker and everything else Barlow, both under the
+SIL Open Font License.
+
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
 [milestone 4](docs/milestone-4-walkthrough.md), [milestone 5](docs/milestone-5-walkthrough.md),
-[milestone 6](docs/milestone-6-walkthrough.md), [data folder wizard](docs/onboarding-walkthrough.md).
+[milestone 6](docs/milestone-6-walkthrough.md), [data folder wizard](docs/onboarding-walkthrough.md),
+[UI polish](docs/ui-polish-walkthrough.md).
 
 | # | Milestone | State |
 |---|-----------|-------|
@@ -31,8 +37,8 @@ Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-wal
 | 4 | Library and WAD import | done |
 | 5 | Profiles and mod load order | done |
 | 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | done |
-| 7a | Onboarding wizard: one data folder | in progress |
-| 7b | UI polish (Doom-style logo font) | |
+| 7a | Onboarding wizard: one data folder | done |
+| 7b | UI polish: fonts, colours, views, pins, sounds, icon | in progress |
 | 7c | v0.9 beta on GitHub releases | |
 
 ## Building
