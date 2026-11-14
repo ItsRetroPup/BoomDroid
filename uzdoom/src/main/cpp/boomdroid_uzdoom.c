@@ -17,3 +17,14 @@ int __wrap_seteuid(uid_t uid)
     (void)uid;
     return 0;
 }
+
+/* See boomdroid_compat.h. errno = ENOSYS means "this system can't do that". */
+#include <errno.h>
+#include "boomdroid_compat.h"
+
+int boomdroid_fexecve(int fd, char *const argv[], char *const envp[])
+{
+    (void)fd; (void)argv; (void)envp;
+    errno = ENOSYS;
+    return -1;
+}

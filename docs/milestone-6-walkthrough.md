@@ -136,6 +136,14 @@ the app would be killed on the spot. `-Wl,--wrap=seteuid` sends the call to our
 `__wrap_seteuid`, which does nothing and reports success. We are already a normal unprivileged
 app, which is what the call was trying to ensure.
 
+### `uzdoom/src/main/cpp/boomdroid_compat.h` (new)
+Android's C library gains functions with each Android version, and we build for Android 8
+(API 26), the app's minimum. UZDoom uses one function that only arrived in Android 9:
+`fexecve`, which restarts the program after some video settings change. This header is read
+before every UZDoom file (the compiler's `-include` option) and renames it to our
+`boomdroid_fexecve` in `boomdroid_uzdoom.c`. Ours always fails: an Android app can't replace
+its own process, so UZDoom just quits instead of restarting.
+
 ### `uzdoom/src/main/cpp/glib-stub/` (new): a GLib stand-in
 UZDoom plays MIDI music with **FluidSynth** (inside its ZMusic library). On Linux, FluidSynth
 uses **GLib** for threads, locks and a few helpers, and UZDoom's build insists on finding it.

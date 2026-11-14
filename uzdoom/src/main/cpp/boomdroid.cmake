@@ -145,6 +145,9 @@ function(boomdroid_finish_uzdoom)
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_uzdoom.c TARGET_DIRECTORY zdoom
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_link_options(zdoom PRIVATE "-Wl,--wrap=seteuid")
+    # Read boomdroid_compat.h before every source file (Linux functions Android 8 lacks).
+    # "SHELL:" keeps "-include <file>" together as one option with two parts.
+    target_compile_options(zdoom PRIVATE "SHELL:-include ${BOOMDROID_CPP}/boomdroid_compat.h")
     # Android's logging library (for crash messages in logcat).
     # (UZDoom's own file uses the older form without PRIVATE for this target, and CMake
     # doesn't allow mixing the two forms on one target.)
