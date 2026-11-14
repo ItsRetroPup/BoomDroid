@@ -34,6 +34,7 @@ import io.github.itsretropup.boomdroid.library.ImportResult
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.LibraryEntry
+import io.github.itsretropup.boomdroid.library.SteamGridKey
 import io.github.itsretropup.boomdroid.library.Storage
 import io.github.itsretropup.boomdroid.library.db.LibraryDatabase
 import io.github.itsretropup.boomdroid.library.db.Profile
@@ -76,6 +77,9 @@ class MainActivity : ComponentActivity() {
 
     /** The menu sound effects. Created in onCreate, freed in onDestroy. */
     private lateinit var sounds: MenuSounds
+
+    /** Your SteamGridDB API key, or "" (see SteamGridKey). Loaded in onCreate. */
+    private var steamGridKey by mutableStateOf("")
 
     /** Finds the pictures for game and profile tiles (see ArtLoader). */
     private val art by lazy { ArtLoader(this) }
@@ -121,6 +125,7 @@ class MainActivity : ComponentActivity() {
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
         ui = SettingsStore.load(this)
+        steamGridKey = SteamGridKey.load(this)
         sounds = MenuSounds(this).also { it.enabled = ui.sounds }
         // First launch (no folder chosen yet), or the chosen folder can't be used any more
         // (SD card removed, permission taken away): show the wizard instead of the game list.
@@ -158,6 +163,12 @@ class MainActivity : ComponentActivity() {
                             onPickOther = { pickFolder.launch(null) },
                             onKeepInApp = { chooseFolder(DataFolder.appFolder(this)) },
                             onGrant = ::askForPermission,
+                            onSetUpArtwork = if (steamGridKey.isBlank()) ({ setup = SetupStep.ArtworkKey }) else null,
+                            onSaveKey = { key ->
+                                saveSteamGridKey(key)
+                                setup = null
+                                firstRun = false
+                            },
                             onFinish = { setup = null; firstRun = false },
                             onCancel = { setup = null },
                         )
@@ -165,6 +176,7 @@ class MainActivity : ComponentActivity() {
                         files = files,
                         profiles = profiles,
                         settings = ui,
+                        steamGridKey = steamGridKey,
                         dataFolder = (DataFolder.chosen(this) ?: DataFolder.appFolder(this)).absolutePath,
                         notice = notice,
                         onDismissNotice = { notice = null },
@@ -180,6 +192,16 @@ class MainActivity : ComponentActivity() {
                             },
                             changeFolder = { setup = SetupStep.Choose() },
                             updateSettings = ::updateSettings,
+                            saveSteamGridKey = ::saveSteamGridKey,
+                            hasCustomArt = { name -> art.hasCustom(name) },
+                            saveArt = { name, bytes, extension ->
+                                withContext(Dispatchers.IO) { art.save(name, bytes, extension) }
+                                artVersion++   // every tile looks for its picture again
+                            },
+                            removeArt = { name ->
+                                art.remove(name)
+                                artVersion++
+                            },
                         ),
                     )
                 }
@@ -192,6 +214,11 @@ class MainActivity : ComponentActivity() {
         ui = changed
         sounds.enabled = changed.sounds
         SettingsStore.save(this, changed)
+    }
+
+    private fun saveSteamGridKey(key: String) {
+        SteamGridKey.save(this, key)
+        steamGridKey = key.trim()
     }
 
     override fun onDestroy() {

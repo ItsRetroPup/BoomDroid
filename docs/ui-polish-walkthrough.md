@@ -256,6 +256,69 @@ readable. `ListCard` shows a small thumbnail on the left.
 - `ProfileScreen`: an **Engine** row: [Automatic] [Chocolate Doom] [UZDoom], showing only
   the engines that fit, with a line about what each one is like.
 
+## Round 3: artwork from SteamGridDB
+
+Alex asked to fetch artwork from [SteamGridDB](https://www.steamgriddb.com), the community
+artwork site that Daijishō, ES-DE and Steam Rom Manager use. It has pictures for Doom,
+Heretic and Hexen, and for many Doom mods and megawads (Brutal Doom, Sigil...), which suits
+pinned profiles.
+
+**Why each player brings their own API key:** an API key is a password for programs. It tells
+SteamGridDB who is asking, so they can limit misuse. If BoomDroid shipped one shared key in
+its public source code, anyone could copy it, and one misbehaving copy could get it blocked
+for everyone. A free account and a key take a minute to make.
+
+**Where the key is kept:** in a small file in Android's "no backup" folder. Android backs up
+most app settings to your Google account, but never that folder, so the key stays on the
+handheld. It's only ever sent to SteamGridDB.
+
+### `library/SteamGridDb.kt` (new)
+- `search(term)`: `/search/autocomplete/<term>` finds games and mods by name.
+- `pictures(game, kind)`: `/grids/game/<id>` for box-art-style pictures (wide or tall, chosen
+  by size), or `/heroes/game/<id>` for wide banners. The filters ask for still pictures only
+  (PNG and JPEG) and nothing marked adult or flashing.
+- `download(url)`: fetches a picture. Pictures are public, so no key is sent with these.
+- The key goes in an `Authorization: Bearer <key>` header, the standard way to send one.
+- Answers are JSON: `{"success": true, "data": [...]}`. `parseGames` and `parsePictures` read
+  them with `org.json`, which Android has built in. `SteamGridDbTest` (4 tests) checks them
+  with sample answers. On a PC, Android's copy is only an empty stand-in, so the tests add the
+  real library (`testImplementation(libs.org.json)` in `build.gradle.kts`).
+- Errors become messages for the player: a rejected key says to check it in Settings, and no
+  connection says so.
+
+### `library/SteamGridKey.kt` (new)
+Loads and saves the key in `noBackupFilesDir`, and shows it as `••••1a2b`.
+
+### `ui/ChooseArtScreen.kt` (new)
+Opened with **Artwork** on a game's page or in a profile's editor:
+1. It searches straight away for the game's name, or the profile's name (so a "Brutal Doom"
+   profile finds Brutal Doom). **Search** lets you type something else.
+2. Pick a result, then a shape: **Wide** (best for BoomDroid's tiles), **Box** or **Banner**.
+3. Press A on a picture. It's downloaded and saved as `art/doom2.png` or `art/Brutal Doom.png`,
+   exactly like a picture you copied there yourself, so it keeps working offline.
+4. **Use the title screen instead** removes your picture again.
+
+B on the pictures goes back to the results. `Fetch` (loading, failed or loaded) is a small
+sealed interface, so the screen always knows which of the three to show. Network work runs on
+`Dispatchers.IO` inside `LaunchedEffect`, which cancels an old search when you start a new one.
+
+### `ui/Artwork.kt` (changed)
+`rememberWebPicture(url)` downloads a preview in the background and keeps the last 60 in
+memory, so moving around the picker doesn't download them again.
+
+### `ui/TextEntry.kt` (new)
+The profile editor's rename box, now shared: it's also the search box and the key box.
+
+### `library/ArtLoader.kt` (changed)
+`save` writes a downloaded picture (to a `.partial` name first, then renames it), replacing
+any picture of yours with that name. `remove` deletes it. `fileName` swaps characters that file
+systems don't allow (`/ \ : * ? " < > |`) for `_`, so any profile name works.
+
+### Wizard, Settings, manifest
+- The wizard's last screen has an optional **Artwork from SteamGridDB** step to enter the key.
+- Settings has a **SteamGridDB** row to add, change or remove it.
+- `INTERNET` permission in the manifest: BoomDroid only goes online when you open the picker.
+
 ## How to test it on the Duo
 
 1. Install over the wizard build. The app icon is now "BD" in fiery letters.
@@ -270,3 +333,7 @@ readable. `ListCard` shows a small thumbnail on the left.
    Copy a picture to `BoomDroid/art/doom2.png`, come back to BoomDroid: Doom II's tile uses it.
 7. Open a Doom II profile: under **Engine**, pick UZDoom and play, then Chocolate Doom. A
    Heretic profile only offers Automatic and UZDoom.
+8. Settings, SteamGridDB: enter your key (make one at steamgriddb.com/profile/preferences/api).
+   Open Doom II, **Artwork**, pick DOOM II, then a Wide picture. The tile changes.
+9. In a profile (say Brutal Doom), **Artwork**: search finds the mod by the profile's name. Pin
+   the profile to see its picture on the home page.

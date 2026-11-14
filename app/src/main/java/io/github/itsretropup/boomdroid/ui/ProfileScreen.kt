@@ -4,17 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -22,10 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.db.GameFile
@@ -58,6 +49,7 @@ fun ProfileScreen(
     onPlay: () -> Unit,
     onChange: (Profile) -> Unit,
     onAddMod: () -> Unit,
+    onArtwork: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -80,8 +72,9 @@ fun ProfileScreen(
         )
 
         if (renaming) {
-            RenameField(
-                current = profile.name,
+            TextEntry(
+                label = "Profile name",
+                initial = profile.name,
                 onDone = { newName ->
                     renaming = false
                     if (newName.isNotBlank()) onChange(profile.copy(name = newName.trim()))
@@ -133,6 +126,12 @@ fun ProfileScreen(
         EngineChoice(profile, engine, engines, onChange)
 
         SectionLabel("Profile")
+        ListCard(
+            title = "Artwork",
+            subtitle = "A picture for this profile's pinned tile, from SteamGridDB",
+            badge = "Pick",
+            onSelect = onArtwork,
+        )
         ListCard(
             title = "Duplicate profile",
             subtitle = "A copy to try a different mod order",
@@ -188,34 +187,4 @@ private fun modCount(n: Int) = when (n) {
     0 -> "no mods"
     1 -> "1 mod"
     else -> "$n mods"
-}
-
-/**
- * A text box for the new name. It takes focus and opens the on-screen keyboard as soon as it
- * appears, so on a handheld you can type straight away; the keyboard's Done key saves.
- */
-@Composable
-private fun RenameField(current: String, onDone: (String) -> Unit) {
-    var text by remember { mutableStateOf(current) }
-    val focusRequester = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-        keyboard?.show()
-    }
-    OutlinedTextField(
-        value = text,
-        onValueChange = { text = it },
-        label = { Text("Profile name") },
-        singleLine = true,
-        // Show "Done" on the keyboard's enter key, and treat pressing it as "save".
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = {
-            keyboard?.hide()
-            onDone(text)
-        }),
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester),
-    )
 }

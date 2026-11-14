@@ -20,7 +20,8 @@ mods it finds in that folder, including ones you copy there over USB.
 
 The home page shows pinned profiles (one press to play) and your games as a list, console-style
 cards or a grid, each game in its own accent colour and with its own title screen as artwork
-(read from your game files; your own pictures can go in `art/`). Each profile can choose its engine. Settings change the colours, the view and
+(read from your game files). Pick other artwork from SteamGridDB with your own free API key,
+or put your own pictures in `art/`. Each profile can choose its engine. Settings change the colours, the view and
 the menu sounds. The logo and headings use New Rocker and everything else Barlow, both under the
 SIL Open Font License.
 

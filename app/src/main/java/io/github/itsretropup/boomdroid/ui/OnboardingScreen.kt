@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.theme.Accent
 import java.io.File
 
@@ -31,6 +32,8 @@ sealed interface SetupStep {
     /** Moving files and scanning. [fraction] is 0 to 1, or null while just scanning. */
     data class Working(val line: String, val fraction: Float?) : SetupStep
     data class Done(val folder: File, val moved: Int, val found: Int) : SetupStep
+    /** Optional last step: enter a SteamGridDB API key for artwork. */
+    data object ArtworkKey : SetupStep
 }
 
 /**
@@ -56,6 +59,10 @@ fun OnboardingScreen(
     onPickOther: () -> Unit,
     onKeepInApp: () -> Unit,
     onGrant: () -> Unit,
+    /** Opens the optional SteamGridDB step; null hides it (a key is already set). */
+    onSetUpArtwork: (() -> Unit)?,
+    /** Saves the key from that step and finishes. */
+    onSaveKey: (String) -> Unit,
     onFinish: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -75,7 +82,8 @@ fun OnboardingScreen(
                 is SetupStep.Choose -> ChooseStep(step, current, suggestions, isFirstRun, onPick, onPickOther, onKeepInApp)
                 is SetupStep.NeedsPermission -> PermissionStep(step, onGrant)
                 is SetupStep.Working -> WorkingStep(step)
-                is SetupStep.Done -> DoneStep(step, onFinish)
+                is SetupStep.Done -> DoneStep(step, onSetUpArtwork, onFinish)
+                SetupStep.ArtworkKey -> ArtworkKeyStep(onSaveKey, onFinish)
             }
         }
     }
@@ -155,11 +163,35 @@ private fun WorkingStep(step: SetupStep.Working) {
 }
 
 @Composable
-private fun DoneStep(step: SetupStep.Done, onFinish: () -> Unit) {
+private fun DoneStep(step: SetupStep.Done, onSetUpArtwork: (() -> Unit)?, onFinish: () -> Unit) {
     val moved = if (step.moved == 0) "" else "Moved ${plural(step.moved, "file")} there. "
     val found = if (step.found == 0) "No new games or mods found." else "Found ${plural(step.found, "new game or mod", "new games and mods")}."
     Body("All set. BoomDroid's files live in ${step.folder.absolutePath}.\n$moved$found")
     ListCard(title = "Start", badge = "Go", focusFirst = true, onSelect = onFinish)
+    if (onSetUpArtwork != null) {
+        ListCard(
+            title = "Artwork from SteamGridDB (optional)",
+            subtitle = "Enter your free SteamGridDB API key to pick box art for games and profiles",
+            badge = "Set up",
+            onSelect = onSetUpArtwork,
+        )
+    }
+}
+
+/**
+ * The optional SteamGridDB step: type (or paste) the key, press Done. Skip leaves it for
+ * later; it's in Settings too.
+ */
+@Composable
+private fun ArtworkKeyStep(onSaveKey: (String) -> Unit, onFinish: () -> Unit) {
+    Body(
+        "SteamGridDB is a free community site of game artwork, with pictures for Doom, Heretic, " +
+            "Hexen and many Doom mods. Make a free account and an API key at " +
+            "${SteamGridDb.KEY_PAGE}, then enter the key here. It stays on this device. " +
+            "Without one, tiles show each game's own title screen.",
+    )
+    TextEntry("SteamGridDB API key", "") { key -> onSaveKey(key) }
+    ListCard(title = "Skip for now", subtitle = "You can add it later in Settings", onSelect = onFinish)
 }
 
 @Composable

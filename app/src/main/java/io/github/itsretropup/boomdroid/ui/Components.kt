@@ -403,7 +403,8 @@ fun GameTile(
                         color = Color.White.copy(alpha = 0.75f),
                     )
                 }
-                WithAccent(accent) { BoomTitle(name, size = nameSize) }
+                // An empty name (a picture choice in the artwork picker) shows the picture only.
+                if (name.isNotEmpty()) WithAccent(accent) { BoomTitle(name, size = nameSize) }
                 if (footer != null) {
                     Text(
                         footer,

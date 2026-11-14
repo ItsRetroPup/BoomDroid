@@ -12,6 +12,7 @@ ksp = "2.2.0-2.0.2"            # Kotlin Symbol Processing: runs Room's code gene
 room = "2.7.2"                 # Room: a friendly layer over Android's built-in SQLite database
 lifecycle = "2.8.7"            # lifecycleScope: coroutines that stop when a screen closes
 junit = "4.13.2"               # unit tests that run on your computer, no phone needed
+orgJson = "20240303"           # the real org.json, for unit tests (Android has its own copy built in)
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -27,6 +28,7 @@ androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = 
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+org-json = { group = "org.json", name = "json", version.ref = "orgJson" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

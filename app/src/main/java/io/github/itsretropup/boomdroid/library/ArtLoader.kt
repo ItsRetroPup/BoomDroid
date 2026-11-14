@@ -56,7 +56,7 @@ class ArtLoader(private val context: Context) {
         memory.get(key)?.let { return it }
         val art = Storage(context).art
         val bitmap = profile?.let { custom(art, it.name) }
-            ?: custom(art, entry.game.defaultFileName.substringBeforeLast('.'))
+            ?: custom(art, gameArtName(entry.game))
             ?: titleScreen(entry)
             ?: return null
         memory.put(key, bitmap)
@@ -69,12 +69,45 @@ class ArtLoader(private val context: Context) {
         return "${entry.game.name}/$source/${profile?.name.orEmpty()}"
     }
 
+    /** Forgets everything loaded, so every tile loads its picture again. */
+    fun invalidate() {
+        memory.evictAll()
+        artFolderChangedAt = -1L
+    }
+
+    /** Your pictures in art/ called [name] (any picture extension). */
+    private fun customFiles(folder: File, name: String): List<File> =
+        folder.listFiles().orEmpty().filter {
+            it.isFile && it.nameWithoutExtension.equals(fileName(name), ignoreCase = true) &&
+                it.extension.lowercase() in PICTURE_EXTENSIONS
+        }
+
+    /** Whether you've set your own picture called [name]. */
+    fun hasCustom(name: String): Boolean = customFiles(Storage(context).art, name).isNotEmpty()
+
+    /**
+     * Saves a picture (from SteamGridDB) as art/<name>.<extension>, replacing any picture of
+     * yours with that name. Written to a temporary name first, then renamed, so a failed
+     * download never leaves half a picture behind.
+     */
+    fun save(name: String, bytes: ByteArray, extension: String) {
+        val folder = Storage(context).art
+        val partial = File(folder, "${fileName(name)}.$extension.partial")
+        partial.writeBytes(bytes)
+        customFiles(folder, name).forEach { it.delete() }
+        if (!partial.renameTo(File(folder, "${fileName(name)}.$extension"))) error("couldn't save the picture")
+        invalidate()
+    }
+
+    /** Removes your picture called [name], so the title screen shows again. */
+    fun remove(name: String) {
+        customFiles(Storage(context).art, name).forEach { it.delete() }
+        invalidate()
+    }
+
     /** A picture of yours called [name] in art/, if there is one. */
     private fun custom(folder: File, name: String): Bitmap? {
-        val file = folder.listFiles()?.firstOrNull {
-            it.isFile && it.nameWithoutExtension.equals(name, ignoreCase = true) &&
-                it.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp")
-        } ?: return null
+        val file = customFiles(folder, name).firstOrNull() ?: return null
         // Photos can be huge (4000 pixels wide). First read only the size ("bounds"), then
         // load a smaller copy: inSampleSize = 2 keeps every 2nd pixel, 4 every 4th, and so on.
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -143,5 +176,19 @@ class ArtLoader(private val context: Context) {
             }
             bytes
         }
+    }
+
+    companion object {
+        private val PICTURE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp")
+
+        /** The picture name for a game: its IWAD's name without ".wad" (doom2, tnt, heretic...). */
+        fun gameArtName(game: KnownGame): String = game.defaultFileName.substringBeforeLast('.')
+
+        /**
+         * [name] made safe as a file name: characters that file systems don't allow
+         * (/ \ : * ? " < > |) become "_". So a profile called "Doom: Brutal" uses
+         * art/Doom_ Brutal.png.
+         */
+        fun fileName(name: String): String = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").trim()
     }
 }

@@ -176,4 +176,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     testImplementation(libs.junit)                    // app/src/test: tests that run on the build machine
+    // Android has a JSON reader (org.json) built in, but in tests on a PC it's only an empty
+    // stand-in. This adds the real one, for SteamGridDbTest.
+    testImplementation(libs.org.json)
 }

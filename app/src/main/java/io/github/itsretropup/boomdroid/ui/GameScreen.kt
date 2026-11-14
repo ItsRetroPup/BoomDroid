@@ -38,6 +38,7 @@ fun GameScreen(
     isPinned: (Profile) -> Boolean,
     onTogglePin: (Profile) -> Unit,
     onNewProfile: () -> Unit,
+    onArtwork: () -> Unit,
 ) {
     Column(
         // Short list, so a plain scrolling Column is enough (no need for LazyColumn).
@@ -82,6 +83,12 @@ fun GameScreen(
             subtitle = "Pick mods and the order they load in",
             badge = "+",
             onSelect = onNewProfile,
+        )
+        ListCard(
+            title = "Artwork",
+            subtitle = "Choose this game's picture from SteamGridDB",
+            badge = "Pick",
+            onSelect = onArtwork,
         )
     }
 }

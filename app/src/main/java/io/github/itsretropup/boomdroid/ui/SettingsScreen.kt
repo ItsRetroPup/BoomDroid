@@ -17,6 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import io.github.itsretropup.boomdroid.library.SteamGridDb
+import io.github.itsretropup.boomdroid.library.SteamGridKey
 import io.github.itsretropup.boomdroid.settings.AccentChoice
 import io.github.itsretropup.boomdroid.settings.LibraryView
 import io.github.itsretropup.boomdroid.settings.UiSettings
@@ -37,9 +43,12 @@ import io.github.itsretropup.boomdroid.ui.theme.Accent
 fun SettingsScreen(
     settings: UiSettings,
     dataFolder: String,
+    steamGridKey: String,
     onChange: (UiSettings) -> Unit,
     onChangeFolder: () -> Unit,
+    onSaveKey: (String) -> Unit,
 ) {
+    var editingKey by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -110,6 +119,26 @@ fun SettingsScreen(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        SectionLabel("SteamGridDB")
+        if (editingKey) {
+            TextEntry("SteamGridDB API key", steamGridKey) { key ->
+                editingKey = false
+                onSaveKey(key)
+            }
+        } else {
+            ListCard(
+                title = "API key",
+                subtitle = if (steamGridKey.isBlank()) {
+                    "Not set. Make a free one at ${SteamGridDb.KEY_PAGE}, then enter it here " +
+                        "to choose artwork from a game's or profile's page."
+                } else {
+                    "${SteamGridKey.masked(steamGridKey)}, kept on this device only. Save it empty to remove it."
+                },
+                badge = if (steamGridKey.isBlank()) "Add" else "Change",
+                onSelect = { editingKey = true },
+            )
+        }
 
         SectionLabel("About")
         val context = LocalContext.current

@@ -1,5 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
+import android.graphics.BitmapFactory
+import android.util.LruCache
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -7,6 +9,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.itsretropup.boomdroid.library.ArtLoader
 import io.github.itsretropup.boomdroid.library.LibraryEntry
+import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.db.Profile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -44,4 +47,28 @@ fun rememberArt(entry: LibraryEntry, profile: Profile? = null): ImageBitmap? {
         }?.asImageBitmap()
     }
     return art.value
+}
+
+/**
+ * Small pictures from the internet (SteamGridDB previews), kept in memory once loaded so the
+ * picker doesn't download them again as you move around. Up to 60 at a time.
+ */
+private val previews = LruCache<String, ImageBitmap>(60)
+
+/**
+ * A picture from the internet at [url], or null while it downloads (or if it can't). Like
+ * [rememberArt], it loads in the background and redraws when ready.
+ */
+@Composable
+fun rememberWebPicture(url: String): ImageBitmap? {
+    val picture = produceState(initialValue = previews.get(url), url) {
+        if (value != null) return@produceState
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val bytes = SteamGridDb.download(url)
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            }.getOrNull()
+        }?.also { previews.put(url, it) }
+    }
+    return picture.value
 }

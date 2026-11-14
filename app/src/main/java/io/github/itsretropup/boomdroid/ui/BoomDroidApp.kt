@@ -30,6 +30,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.engine.CommandLine
+import io.github.itsretropup.boomdroid.library.ArtLoader
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.EntryState
 import io.github.itsretropup.boomdroid.library.FileKind
@@ -55,6 +56,8 @@ sealed interface Screen {
     data class Game(val game: KnownGame) : Screen
     data class EditProfile(val profileId: Long) : Screen
     data class AddMod(val profileId: Long) : Screen
+    /** Choose artwork for a game, or for one of its profiles ([profileId] set). */
+    data class ChooseArt(val game: KnownGame, val profileId: Long? = null) : Screen
 }
 
 /**
@@ -72,6 +75,14 @@ class AppActions(
     val changeFolder: () -> Unit = {},
     /** Saves a change to the look-and-feel settings (colours, view, sounds, pins). */
     val updateSettings: (UiSettings) -> Unit = {},
+    /** Saves the SteamGridDB API key ("" removes it). */
+    val saveSteamGridKey: (String) -> Unit = {},
+    /** Whether there's a picture of yours called this in art/ (see ArtLoader). */
+    val hasCustomArt: (String) -> Boolean = { false },
+    /** Saves a downloaded picture as art/<name>.<extension>. */
+    val saveArt: suspend (name: String, bytes: ByteArray, extension: String) -> Unit = { _, _, _ -> },
+    /** Removes your picture called this, so the title screen shows again. */
+    val removeArt: (String) -> Unit = {},
 )
 
 /**
@@ -93,6 +104,8 @@ fun BoomDroidApp(
     files: List<GameFile>,
     profiles: List<Profile>,
     settings: UiSettings,
+    /** Your SteamGridDB API key, or "" (see SteamGridKey). */
+    steamGridKey: String,
     /** Where BoomDroid keeps its files, shown in Settings. */
     dataFolder: String,
     notice: String?,
@@ -175,6 +188,7 @@ fun BoomDroidApp(
         is Screen.Game -> screen.game
         is Screen.EditProfile -> profileFor(screen.profileId)?.game
         is Screen.AddMod -> profileFor(screen.profileId)?.game
+        is Screen.ChooseArt -> screen.game
     }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
@@ -236,9 +250,38 @@ fun BoomDroidApp(
                                 Screen.Settings -> SettingsScreen(
                                     settings = settings,
                                     dataFolder = dataFolder,
+                                    steamGridKey = steamGridKey,
                                     onChange = actions.updateSettings,
                                     onChangeFolder = actions.changeFolder,
+                                    onSaveKey = { key ->
+                                        actions.saveSteamGridKey(key)
+                                        message = if (key.isBlank()) "Removed the SteamGridDB key." else "Saved your SteamGridDB key."
+                                    },
                                 )
+
+                                is Screen.ChooseArt -> {
+                                    // A profile's own picture, or the game's.
+                                    val profile = shown.profileId?.let(::profileFor)
+                                    val artName = profile?.name ?: ArtLoader.gameArtName(shown.game)
+                                    val displayName = profile?.name ?: shown.game.title
+                                    ChooseArtScreen(
+                                        searchFor = profile?.name ?: searchName(shown.game),
+                                        displayName = displayName,
+                                        steamGridKey = steamGridKey,
+                                        hasCustom = actions.hasCustomArt(artName),
+                                        onSave = { bytes, extension -> actions.saveArt(artName, bytes, extension) },
+                                        onUseTitleScreen = {
+                                            actions.removeArt(artName)
+                                            back()
+                                            message = "$displayName shows its title screen again."
+                                        },
+                                        onOpenSettings = { open(Screen.Settings) },
+                                        onDone = { done ->
+                                            back()
+                                            message = done
+                                        },
+                                    )
+                                }
 
                                 is Screen.Game -> {
                                     val entry = library.first { it.game == shown.game }
@@ -251,6 +294,7 @@ fun BoomDroidApp(
                                         onEdit = { profile -> open(Screen.EditProfile(profile.id)) },
                                         isPinned = { settings.isPinned(it.id) },
                                         onTogglePin = ::togglePin,
+                                        onArtwork = { open(Screen.ChooseArt(shown.game)) },
                                         onNewProfile = {
                                             scope.launch { open(Screen.EditProfile(actions.createProfile(shown.game))) }
                                         },
@@ -275,6 +319,7 @@ fun BoomDroidApp(
                                             onPlay = { play(entry, profile) },
                                             onChange = { changed -> scope.launch { actions.saveProfile(changed) } },
                                             onAddMod = { open(Screen.AddMod(profile.id)) },
+                                            onArtwork = { open(Screen.ChooseArt(profile.game, profile.id)) },
                                             onDuplicate = {
                                                 scope.launch {
                                                     val copyId = actions.duplicateProfile(profile)
@@ -343,6 +388,7 @@ private fun title(screen: Screen, profiles: List<Profile>): String = when (scree
     is Screen.Game -> screen.game.title
     is Screen.EditProfile -> profiles.firstOrNull { it.id == screen.profileId }?.name ?: "Profile"
     is Screen.AddMod -> "Add a mod"
+    is Screen.ChooseArt -> "Artwork"
 }
 
 /** What the launcher is doing right now, shown in the status line. */
@@ -366,6 +412,7 @@ private fun statusLine(status: LaunchStatus, message: String?, screen: Screen): 
         is Screen.Game -> "Pin a profile to put it on the home page. In game, Start opens the menu."
         is Screen.EditProfile -> "Use ▲ and ▼ to change the order. Changes save by themselves."
         is Screen.AddMod -> "The mod you pick loads after the ones already in the profile."
+        is Screen.ChooseArt -> "Artwork from SteamGridDB, made by its community."
     }
 }
 
@@ -375,7 +422,7 @@ private fun statusLine(status: LaunchStatus, message: String?, screen: Screen): 
 private fun BoomDroidAppPreview() {
     BoomDroidTheme {
         BoomDroidApp(
-            files = emptyList(), profiles = emptyList(), settings = UiSettings(), dataFolder = "/storage/emulated/0/BoomDroid",
+            files = emptyList(), profiles = emptyList(), settings = UiSettings(), steamGridKey = "", dataFolder = "/storage/emulated/0/BoomDroid",
             notice = null, onDismissNotice = {}, actions = AppActions(),
         )
     }
