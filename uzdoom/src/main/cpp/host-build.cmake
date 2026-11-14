@@ -22,6 +22,21 @@ if(NINJA)
     set(generator_args -G Ninja -DCMAKE_MAKE_PROGRAM=${NINJA})
 endif()
 
+# The MIDI synth (FluidSynth) asks pkg-config for GLib even here, and build machines like
+# GitHub's don't have it installed. Answer with our stand-in (see glib-stub/include/glib.h),
+# the same way boomdroid.cmake does for the Android build. Nothing here compiles FluidSynth,
+# so this only has to get past the check. Setting ENV{...} in a script also sets it for the
+# programs the script runs with execute_process.
+file(WRITE ${HOST_DIR}/pkgconfig/glib-2.0.pc
+"Name: glib-2.0
+Description: BoomDroid's POSIX stand-in for GLib
+Version: 2.56.0
+Cflags: -I${CMAKE_CURRENT_LIST_DIR}/glib-stub/include
+Libs:
+")
+set(ENV{PKG_CONFIG_LIBDIR} ${HOST_DIR}/pkgconfig)
+set(ENV{PKG_CONFIG_PATH} "")
+
 # Configure UZDoom for the build machine. We never compile the game itself here, so the
 # libraries it would need (SDL, libvpx) only have to be *found*, not built: pointing at
 # header folders and a library name is enough for this step.
