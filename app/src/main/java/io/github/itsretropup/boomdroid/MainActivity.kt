@@ -40,6 +40,7 @@ import io.github.itsretropup.boomdroid.settings.UiSettings
 import io.github.itsretropup.boomdroid.ui.AppActions
 import io.github.itsretropup.boomdroid.ui.LocalMenuSounds
 import io.github.itsretropup.boomdroid.ui.MenuSounds
+import io.github.itsretropup.boomdroid.ui.PlayerInput
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.OnboardingScreen
 import io.github.itsretropup.boomdroid.ui.SetupStep
@@ -329,6 +330,10 @@ class MainActivity : ComponentActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val fromButtons = event.isFromSource(InputDevice.SOURCE_GAMEPAD) ||
             event.isFromSource(InputDevice.SOURCE_KEYBOARD)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            // Note every press for the cursor logic and the focus log (see PlayerInput).
+            PlayerInput.pressed("${KeyEvent.keyCodeToString(event.keyCode)} from ${event.device?.name ?: "?"}")
+        }
         if (fromButtons && event.action == KeyEvent.ACTION_DOWN) {
             // android.R.id.content is the box our setContent { } UI lives in.
             val composeView = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)

@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -16,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -206,111 +208,115 @@ fun BoomDroidApp(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     label = "screen",
                 ) { shown ->
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        when (shown) {
-                            Screen.Home -> HomeScreen(
-                                entries = library,
-                                profiles = profiles,
-                                pinned = pinned,
-                                view = settings.view,
-                                accent = settings.accent,
-                                modCount = mods(files).size,
-                                modSummary = ::modSummary,
-                                onOpen = { openEntry(it) },
-                                onPlayPinned = { profile ->
-                                    library.firstOrNull { it.game == profile.game }?.let { entry ->
-                                        if (entry.state is EntryState.Locked) {
-                                            message = "Import ${entry.game.defaultFileName} to play ${profile.name}."
-                                        } else play(entry, profile)
-                                    }
-                                },
-                                onImport = actions.import,
-                                onSettings = { open(Screen.Settings) },
-                            )
-
-                            Screen.Settings -> SettingsScreen(
-                                settings = settings,
-                                dataFolder = dataFolder,
-                                onChange = actions.updateSettings,
-                                onChangeFolder = actions.changeFolder,
-                            )
-
-                            is Screen.Game -> {
-                                val entry = library.first { it.game == shown.game }
-                                GameScreen(
-                                    entry = entry,
-                                    profiles = profiles.filter { it.game == shown.game },
-                                    modName = { id -> files.firstOrNull { it.id == id }?.displayName },
-                                    engineOf = { profile -> CommandLine.engineFor(shown.game, profile?.let(::modKinds).orEmpty()) },
-                                    onPlay = { profile -> play(entry, profile) },
-                                    onEdit = { profile -> open(Screen.EditProfile(profile.id)) },
-                                    isPinned = { settings.isPinned(it.id) },
-                                    onTogglePin = ::togglePin,
-                                    onNewProfile = {
-                                        scope.launch { open(Screen.EditProfile(actions.createProfile(shown.game))) }
+                    // Each screen remembers when it opened (see LocalScreenOpenedAt).
+                    val openedAt = remember { SystemClock.uptimeMillis() }
+                    CompositionLocalProvider(LocalScreenOpenedAt provides openedAt) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            when (shown) {
+                                Screen.Home -> HomeScreen(
+                                    entries = library,
+                                    profiles = profiles,
+                                    pinned = pinned,
+                                    view = settings.view,
+                                    accent = settings.accent,
+                                    modCount = mods(files).size,
+                                    modSummary = ::modSummary,
+                                    onOpen = { openEntry(it) },
+                                    onPlayPinned = { profile ->
+                                        library.firstOrNull { it.game == profile.game }?.let { entry ->
+                                            if (entry.state is EntryState.Locked) {
+                                                message = "Import ${entry.game.defaultFileName} to play ${profile.name}."
+                                            } else play(entry, profile)
+                                        }
                                     },
+                                    onImport = actions.import,
+                                    onSettings = { open(Screen.Settings) },
                                 )
-                            }
 
-                            is Screen.EditProfile -> {
-                                val profile = profileFor(shown.profileId)
-                                if (profile == null) {
-                                    // The database list may not include a brand-new profile for a
-                                    // split second; it appears on the next update.
-                                    Text("Loading...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                } else {
-                                    val entry = library.first { it.game == profile.game }
-                                    ProfileScreen(
-                                        profile = profile,
-                                        engine = CommandLine.engineFor(profile.game, modKinds(profile)),
-                                        // The profile's mods, in load order, skipping any whose file is gone.
-                                        mods = profile.modIds.mapNotNull { id -> files.firstOrNull { it.id == id } },
-                                        onPlay = { play(entry, profile) },
-                                        onChange = { changed -> scope.launch { actions.saveProfile(changed) } },
-                                        onAddMod = { open(Screen.AddMod(profile.id)) },
-                                        onDuplicate = {
-                                            scope.launch {
-                                                val copyId = actions.duplicateProfile(profile)
-                                                // Replace the editor with the copy's editor.
-                                                stack[stack.lastIndex] = Screen.EditProfile(copyId)
-                                                message = "Made a copy. You're now editing the copy."
-                                            }
-                                        },
-                                        onDelete = {
-                                            scope.launch {
-                                                actions.deleteProfile(profile)
-                                                back()
-                                                message = "Deleted ${profile.name}."
-                                            }
+                                Screen.Settings -> SettingsScreen(
+                                    settings = settings,
+                                    dataFolder = dataFolder,
+                                    onChange = actions.updateSettings,
+                                    onChangeFolder = actions.changeFolder,
+                                )
+
+                                is Screen.Game -> {
+                                    val entry = library.first { it.game == shown.game }
+                                    GameScreen(
+                                        entry = entry,
+                                        profiles = profiles.filter { it.game == shown.game },
+                                        modName = { id -> files.firstOrNull { it.id == id }?.displayName },
+                                        engineOf = { profile -> CommandLine.engineFor(shown.game, profile?.let(::modKinds).orEmpty()) },
+                                        onPlay = { profile -> play(entry, profile) },
+                                        onEdit = { profile -> open(Screen.EditProfile(profile.id)) },
+                                        isPinned = { settings.isPinned(it.id) },
+                                        onTogglePin = ::togglePin,
+                                        onNewProfile = {
+                                            scope.launch { open(Screen.EditProfile(actions.createProfile(shown.game))) }
                                         },
                                     )
                                 }
-                            }
 
-                            is Screen.AddMod -> {
-                                val profile = profileFor(shown.profileId)
-                                if (profile != null) {
-                                    val candidates = mods(files).filter { it.id !in profile.modIds }
-                                    AddModScreen(
-                                        available = candidates,
-                                        // Adding a PK3 to a Doom profile moves it to UZDoom; say so.
-                                        switchesEngine = { file ->
-                                            file.kind == FileKind.PK3 &&
-                                                CommandLine.engineFor(profile.game, modKinds(profile)) == Engine.CHOCOLATE_DOOM
-                                        },
-                                        onPick = { file ->
-                                            scope.launch {
-                                                val before = CommandLine.engineFor(profile.game, modKinds(profile))
-                                                val changed = profile.withMod(file.id)
-                                                actions.saveProfile(changed)
-                                                back()
-                                                message = if (CommandLine.engineFor(changed.game, modKinds(changed)) != before)
-                                                    "Added ${file.displayName}. PK3 mods need UZDoom, so this profile now plays in UZDoom."
-                                                else "Added ${file.displayName}. It loads last."
-                                            }
-                                        },
-                                        onImport = actions.import,
-                                    )
+                                is Screen.EditProfile -> {
+                                    val profile = profileFor(shown.profileId)
+                                    if (profile == null) {
+                                        // The database list may not include a brand-new profile for a
+                                        // split second; it appears on the next update.
+                                        Text("Loading...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    } else {
+                                        val entry = library.first { it.game == profile.game }
+                                        ProfileScreen(
+                                            profile = profile,
+                                            engine = CommandLine.engineFor(profile.game, modKinds(profile)),
+                                            // The profile's mods, in load order, skipping any whose file is gone.
+                                            mods = profile.modIds.mapNotNull { id -> files.firstOrNull { it.id == id } },
+                                            onPlay = { play(entry, profile) },
+                                            onChange = { changed -> scope.launch { actions.saveProfile(changed) } },
+                                            onAddMod = { open(Screen.AddMod(profile.id)) },
+                                            onDuplicate = {
+                                                scope.launch {
+                                                    val copyId = actions.duplicateProfile(profile)
+                                                    // Replace the editor with the copy's editor.
+                                                    stack[stack.lastIndex] = Screen.EditProfile(copyId)
+                                                    message = "Made a copy. You're now editing the copy."
+                                                }
+                                            },
+                                            onDelete = {
+                                                scope.launch {
+                                                    actions.deleteProfile(profile)
+                                                    back()
+                                                    message = "Deleted ${profile.name}."
+                                                }
+                                            },
+                                        )
+                                    }
+                                }
+
+                                is Screen.AddMod -> {
+                                    val profile = profileFor(shown.profileId)
+                                    if (profile != null) {
+                                        val candidates = mods(files).filter { it.id !in profile.modIds }
+                                        AddModScreen(
+                                            available = candidates,
+                                            // Adding a PK3 to a Doom profile moves it to UZDoom; say so.
+                                            switchesEngine = { file ->
+                                                file.kind == FileKind.PK3 &&
+                                                    CommandLine.engineFor(profile.game, modKinds(profile)) == Engine.CHOCOLATE_DOOM
+                                            },
+                                            onPick = { file ->
+                                                scope.launch {
+                                                    val before = CommandLine.engineFor(profile.game, modKinds(profile))
+                                                    val changed = profile.withMod(file.id)
+                                                    actions.saveProfile(changed)
+                                                    back()
+                                                    message = if (CommandLine.engineFor(changed.game, modKinds(changed)) != before)
+                                                        "Added ${file.displayName}. PK3 mods need UZDoom, so this profile now plays in UZDoom."
+                                                    else "Added ${file.displayName}. It loads last."
+                                                }
+                                            },
+                                            onImport = actions.import,
+                                        )
+                                    }
                                 }
                             }
                         }

@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.os.SystemClock
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.ui.theme.Accent
 import io.github.itsretropup.boomdroid.ui.theme.DoomFont
@@ -83,6 +84,8 @@ val Grey = Color(0xFF8A817A)
 @Composable
 private fun Modifier.selectable(
     focusFirst: Boolean,
+    /** What the item says, for the focus log (see [PlayerInput.log]). */
+    debugName: String,
     onFocus: (Boolean) -> Unit,
     onSelect: () -> Unit,
 ): Modifier {
@@ -96,15 +99,20 @@ private fun Modifier.selectable(
     // When the screen opens, put the cursor here. Without this, nothing is focused and the
     // first D-pad press is "wasted" just to get focus onto the screen.
     //
-    // Why try more than once? On the app's very first frame the window may not be ready to
-    // take focus yet, and then a request is quietly ignored. So: ask, wait 50 ms, and ask
-    // again until it sticks, for at most a second.
+    // For the first second, keep it here until the player presses something:
+    //  - On the app's very first frame the window may not be ready to take focus yet, and a
+    //    request is quietly ignored, so we ask again every 50 ms.
+    //  - On the Duo, the cursor once wandered off to the fifth game tile by itself as the app
+    //    started. If anything moves it before the player has pressed a button, it comes back.
+    // "Since the screen opened" matters for scrolling lists: they rebuild the first item when
+    // you scroll back to it, and it mustn't grab the cursor from you then.
+    val screenOpenedAt = LocalScreenOpenedAt.current ?: remember { SystemClock.uptimeMillis() }
     if (focusFirst) {
         LaunchedEffect(Unit) {
             repeat(20) {
-                if (hasFocus) return@LaunchedEffect
+                if (PlayerInput.lastPressAt > screenOpenedAt) return@LaunchedEffect  // the player took over
                 // runCatching: a request before the item is fully attached throws; just retry.
-                runCatching { focusRequester.requestFocus() }
+                if (!hasFocus) runCatching { focusRequester.requestFocus() }
                 delay(50)
             }
         }
@@ -112,7 +120,10 @@ private fun Modifier.selectable(
     return this
         .focusRequester(focusRequester)            // lets the code above move focus here
         .onFocusChanged {                          // must come BEFORE clickable to observe it
-            if (it.isFocused && !hasFocus) sounds?.move()
+            if (it.isFocused && !hasFocus) {
+                sounds?.move()
+                PlayerInput.log("focus -> $debugName")
+            }
             hasFocus = it.isFocused
             onFocus(it.isFocused)
         }
@@ -167,9 +178,13 @@ private fun highlight(focused: Boolean, grow: Float = 1.03f): Highlight {
     return Highlight(scale, background, accent.copy(alpha = pulse))
 }
 
-/** A soft glow in the accent colour under the focused item (Android 9+ colours shadows). */
+/**
+ * A soft glow in the accent colour under the focused item (Android 9+ colours shadows).
+ * Always there, at height 0 when not focused, so focusing an item doesn't change the shape of
+ * its modifier list (adding and removing pieces of it is slower and can disturb focus).
+ */
 private fun Modifier.glow(focused: Boolean, color: Color, shape: Shape): Modifier =
-    if (focused) shadow(16.dp, shape, ambientColor = color, spotColor = color) else this
+    shadow(if (focused) 16.dp else 0.dp, shape, ambientColor = color, spotColor = color)
 
 /** One row in a list: a title, an optional grey line under it, and an optional badge. */
 @Composable
@@ -190,7 +205,7 @@ fun ListCard(
             .fillMaxWidth()
             .scale(look.scale)
             .glow(focused, Accent, shape)
-            .selectable(focusFirst, { focused = it }, onSelect),
+            .selectable(focusFirst, title, { focused = it }, onSelect),
         shape = shape,
         border = BorderStroke(3.dp, look.border),
         colors = CardDefaults.cardColors(containerColor = look.background),
@@ -237,7 +252,7 @@ fun SmallButton(
         modifier = modifier
             .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)  // at least a thumb-sized square
             .scale(look.scale)
-            .selectable(focusFirst, { focused = it }, onSelect),
+            .selectable(focusFirst, label, { focused = it }, onSelect),
         border = when {
             focused -> BorderStroke(3.dp, accent)
             selected -> BorderStroke(2.dp, accent.copy(alpha = 0.7f))
@@ -336,7 +351,7 @@ fun GameTile(
             .clip(shape)
             .background(art)
             .border(BorderStroke(3.dp, if (focused) look.border else accent.copy(alpha = 0.25f)), shape)
-            .selectable(focusFirst, { focused = it }, onSelect)
+            .selectable(focusFirst, name, { focused = it }, onSelect)
             .padding(14.dp),
     ) {
         Column(modifier = Modifier.align(Alignment.BottomStart)) {
@@ -400,7 +415,7 @@ fun ColorSwatch(
                 color = if (focused) Color.White else if (selected) Color.White.copy(alpha = 0.6f) else Color.Transparent,
                 shape = CircleShape,
             )
-            .selectable(focusFirst, { focused = it }, onSelect),
+            .selectable(focusFirst, "colour " + (color?.toString() ?: "game"), { focused = it }, onSelect),
         contentAlignment = Alignment.Center,
     ) {
         if (selected) Text("✓", style = MaterialTheme.typography.titleLarge, color = Color.Black, fontWeight = FontWeight.Bold)

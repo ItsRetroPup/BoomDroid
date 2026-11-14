@@ -104,6 +104,14 @@ colours", otherwise your colour. Box art will replace the plain tiles in phase 2
   doesn't animate every row.
 - **`glow`**: a coloured shadow under the focused item (Android 9 and newer can colour shadows).
 - **`selectable`** now plays the sounds: a tick when the cursor arrives, a chirp on A.
+- **The first item keeps the cursor** for the first second after a screen opens, until you
+  press something. On the Duo's first test the cursor wandered off to the fifth game tile by
+  itself as the app started. Now, if anything moves it before you've pressed a button, it comes
+  back. It only counts presses since *this screen* opened (`LocalScreenOpenedAt`), so when a
+  scrolling list rebuilds its first item as you scroll back, that item doesn't grab the cursor.
+- **`glow`** is always in place, with no height when not focused. Adding and removing it as
+  the cursor moved changed the shape of each card's modifier list, which is slower and can
+  disturb focus.
 - **`BoomTitle`**: text in the Doom font with the fire gradient and a hard shadow.
 - **`GameTile`**: a box-art-style tile: a gradient of the accent colour fading to black, the
   name in `BoomTitle`, and a small badge ("FREE", "LOCKED", "PLAY"). Locked games are drawn
@@ -164,6 +172,12 @@ flips them (font units go *up* from the baseline, screen units go *down*), and w
 ### `ui/GameScreen.kt` (changed)
 Each profile row gets a **Pin** button next to Edit (press Right twice). It's outlined while
 the profile is pinned, and reads "Unpin".
+
+### `ui/PlayerInput.kt` (new)
+Remembers when you last pressed a button (MainActivity tells it about every press), and writes
+each press and each cursor move to Android's log under the tag `BoomDroidFocus`. With the
+handheld plugged in, `adb logcat -s BoomDroidFocus` shows exactly what moved the cursor and
+why, which is how we'd track down a cursor problem on a real device.
 
 ### `MainActivity.kt` (changed)
 Loads the settings and creates the sounds in `onCreate`, frees the sounds in `onDestroy`,
