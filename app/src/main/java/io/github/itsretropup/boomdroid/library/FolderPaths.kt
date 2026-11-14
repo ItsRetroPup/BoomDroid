@@ -9,10 +9,10 @@ import java.io.File
 object FolderPaths {
 
     /** The subfolders BoomDroid keeps inside its data folder. */
-    val SUBFOLDERS = listOf("iwads", "mods", "saves", "configs")
+    val SUBFOLDERS = listOf("iwads", "mods", "saves", "configs", "art")
 
-    /** Folders the scan skips: our own saves and settings, which are never game files. */
-    private val NOT_SCANNED = setOf("saves", "configs")
+    /** Folders the scan skips: our own saves, settings and artwork, which are never game files. */
+    private val NOT_SCANNED = setOf("saves", "configs", "art")
 
     /**
      * Turns the folder Android's folder picker returns into a real path the engines can open.

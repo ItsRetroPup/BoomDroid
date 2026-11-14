@@ -102,6 +102,15 @@ fun SettingsScreen(
             onSelect = onChangeFolder,
         )
 
+        SectionLabel("Artwork")
+        Text(
+            "Tiles show each game's own title screen. To use your own picture, put it in " +
+                "$dataFolder/art, named after the game's file (doom2.png, tnt.jpg, heretic.png) " +
+                "or after a profile (Brutal Doom.png).",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
         SectionLabel("About")
         val context = LocalContext.current
         // The version from build.gradle.kts (versionName), as Android installed it.

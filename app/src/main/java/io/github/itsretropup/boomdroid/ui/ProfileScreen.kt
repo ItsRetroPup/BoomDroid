@@ -40,6 +40,7 @@ import io.github.itsretropup.boomdroid.library.db.Profile
  *     1  maps.wad        [▲] [▼] [✕]
  *     2  music.wad       [▲] [▼] [✕]
  *   + Add mod
+ *   Engine: [Automatic] [Chocolate Doom] [UZDoom]
  *   Duplicate profile
  *   Delete profile
  *
@@ -49,8 +50,10 @@ import io.github.itsretropup.boomdroid.library.db.Profile
 @Composable
 fun ProfileScreen(
     profile: Profile,
-    /** Which engine this profile plays in (UZDoom once it has a PK3 mod). */
+    /** Which engine this profile plays in: the player's choice, if it can play these mods. */
     engine: Engine,
+    /** The engines that can play this profile's game and mods (see CommandLine.compatibleEngines). */
+    engines: List<Engine>,
     mods: List<GameFile>,
     onPlay: () -> Unit,
     onChange: (Profile) -> Unit,
@@ -127,6 +130,8 @@ fun ProfileScreen(
         }
         ListCard(title = "Add mod", badge = "+", onSelect = onAddMod)
 
+        EngineChoice(profile, engine, engines, onChange)
+
         SectionLabel("Profile")
         ListCard(
             title = "Duplicate profile",
@@ -140,6 +145,43 @@ fun ProfileScreen(
             onSelect = { if (confirmDelete) onDelete() else confirmDelete = true },
         )
     }
+}
+
+/**
+ * Which engine plays this profile: "Automatic" (BoomDroid picks), or one of the engines that
+ * can play its game and mods. Heretic and Hexen, and profiles with a PK3 mod, only have UZDoom,
+ * so the Chocolate Doom button isn't shown for them.
+ */
+@Composable
+private fun EngineChoice(profile: Profile, engine: Engine, engines: List<Engine>, onChange: (Profile) -> Unit) {
+    SectionLabel("Engine")
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        SmallButton("Automatic", selected = profile.engine == null) { onChange(profile.copy(engine = null)) }
+        for (choice in engines) {
+            SmallButton(engineName(choice), selected = profile.engine == choice) {
+                onChange(profile.copy(engine = choice))
+            }
+        }
+    }
+    val chosen = profile.engine
+    Text(
+        text = when {
+            // You picked Chocolate Doom, then added a PK3: say why it's UZDoom for now.
+            chosen != null && chosen != engine ->
+                "${engineName(chosen)} can't play these mods (a PK3 needs UZDoom), so this profile " +
+                    "plays in ${engineName(engine)} until that mod is removed."
+            chosen == null -> "Automatic: ${engineName(engine)}. " + engineAbout(engine)
+            else -> engineAbout(engine)
+        },
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** One line about what each engine is like. */
+private fun engineAbout(engine: Engine): String = when (engine) {
+    Engine.CHOCOLATE_DOOM -> "Plays exactly like the 1990s original. WAD mods and .deh patches."
+    Engine.UZDOOM -> "Modern: smoother graphics, free look, and PK3 mods like Brutal Doom."
 }
 
 private fun modCount(n: Int) = when (n) {

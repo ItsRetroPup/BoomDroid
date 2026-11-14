@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +23,7 @@ import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.ModFile
 import io.github.itsretropup.boomdroid.engine.UzDoom
+import io.github.itsretropup.boomdroid.library.ArtLoader
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.EntryState
@@ -38,6 +40,8 @@ import io.github.itsretropup.boomdroid.library.db.Profile
 import io.github.itsretropup.boomdroid.settings.SettingsStore
 import io.github.itsretropup.boomdroid.settings.UiSettings
 import io.github.itsretropup.boomdroid.ui.AppActions
+import io.github.itsretropup.boomdroid.ui.LocalArtLoader
+import io.github.itsretropup.boomdroid.ui.LocalArtVersion
 import io.github.itsretropup.boomdroid.ui.LocalMenuSounds
 import io.github.itsretropup.boomdroid.ui.MenuSounds
 import io.github.itsretropup.boomdroid.ui.PlayerInput
@@ -72,6 +76,11 @@ class MainActivity : ComponentActivity() {
 
     /** The menu sound effects. Created in onCreate, freed in onDestroy. */
     private lateinit var sounds: MenuSounds
+
+    /** Finds the pictures for game and profile tiles (see ArtLoader). */
+    private val art by lazy { ArtLoader(this) }
+    /** Bumped in onResume when art/ changed, so tiles pick up your new pictures (see LocalArtVersion). */
+    private var artVersion by mutableIntStateOf(0)
 
     /**
      * Android's file picker. We can't just open it and wait: Android may even close our app
@@ -130,8 +139,12 @@ class MainActivity : ComponentActivity() {
             // answer arrives (a fraction of a second).
             val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
             val profiles by database.profiles().observeAll().collectAsState(initial = emptyList())
-            // LocalMenuSounds hands the sounds to every card and button inside.
-            CompositionLocalProvider(LocalMenuSounds provides sounds) {
+            // Hand the sounds and the art loader to every card and tile inside.
+            CompositionLocalProvider(
+                LocalMenuSounds provides sounds,
+                LocalArtLoader provides art,
+                LocalArtVersion provides artVersion,
+            ) {
                 BoomDroidTheme(accent = baseAccent(ui.accent)) {
                     // The wizard when it's running, otherwise the launcher.
                     val step = setup
@@ -226,6 +239,8 @@ class MainActivity : ComponentActivity() {
         // Don't scan while the wizard is open: it may be moving files around, or the folder
         // may not be usable (and scanning it would wrongly think every file was deleted).
         if (setup != null) return
+        // You may have copied pictures into art/ while we were away: if so, load them.
+        if (art.refresh()) artVersion++
         lifecycleScope.launch {
             val added = importer.syncFolders()
             if (added > 0) notice = "Found $added new file${if (added == 1) "" else "s"} in BoomDroid's folders."
@@ -344,7 +359,8 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Gets [entry]'s files ready and starts its engine: Chocolate Doom, or UZDoom for Heretic,
-     * Hexen and any profile with a PK3 mod (see [CommandLine.engineFor]).
+     * Hexen and any profile with a PK3 mod, or the engine the profile chose (see
+     * [CommandLine.engineFor]).
      *
      * `suspend` means this function can pause without freezing the screen. The slow part
      * (copying a 28 MB WAD) runs on [Dispatchers.IO], a pool of background threads meant
@@ -371,7 +387,7 @@ class MainActivity : ComponentActivity() {
             val mods = profile?.modIds.orEmpty().mapNotNull { id ->
                 files[id]?.takeIf { File(it.path).exists() }?.let { ModFile(it.path, it.kind) }
             }
-            when (val engine = CommandLine.engineFor(entry.game, mods.map { it.kind })) {
+            when (val engine = CommandLine.engineFor(entry.game, mods.map { it.kind }, profile?.engine)) {
                 Engine.CHOCOLATE_DOOM -> EngineActivity.intent(
                     this@MainActivity, engine,
                     ChocolateDoom.arguments(storage, iwad, entry.game, mods, profile?.id),

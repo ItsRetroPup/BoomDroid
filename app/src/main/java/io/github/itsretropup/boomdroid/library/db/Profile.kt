@@ -2,6 +2,7 @@ package io.github.itsretropup.boomdroid.library.db
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.KnownGame
 
 /**
@@ -24,6 +25,12 @@ data class Profile(
     /** [GameFile.id]s of the mods, in load order. */
     val modIds: List<Long>,
     val createdAt: Long,
+    /**
+     * The engine the player chose for this profile, or null for "Automatic" (see
+     * [io.github.itsretropup.boomdroid.engine.CommandLine.engineFor]). Room saves an enum as
+     * its name, like "UZDOOM". Added in database version 3; older profiles get null.
+     */
+    val engine: Engine? = null,
 ) {
     // The functions below never change this profile: data classes are best kept read-only.
     // Each returns a changed *copy*, which the caller then saves.

@@ -85,12 +85,22 @@ object CommandLine {
     }
 
     /**
-     * Which engine runs a game with these mods.
-     *  - Heretic and Hexen always use UZDoom (Chocolate Doom in BoomDroid only plays Doom).
-     *  - A Doom game uses Chocolate Doom, for the original look and feel, unless a mod is a
-     *    PK3: only UZDoom can read those, so the whole profile switches to UZDoom.
+     * The engines that can play a game with these mods, best first ("Automatic" picks the first).
+     *  - Heretic and Hexen: only UZDoom (Chocolate Doom in BoomDroid only plays Doom).
+     *  - A Doom game with a PK3 mod: only UZDoom, because Chocolate Doom can't read PK3s.
+     *  - Any other Doom game: Chocolate Doom first, for the original look and feel, or UZDoom.
      */
-    fun engineFor(game: KnownGame, modKinds: Collection<FileKind>): Engine =
-        if (game.engine == Engine.UZDOOM || FileKind.PK3 in modKinds) Engine.UZDOOM
-        else Engine.CHOCOLATE_DOOM
+    fun compatibleEngines(game: KnownGame, modKinds: Collection<FileKind>): List<Engine> =
+        if (game.engine == Engine.UZDOOM || FileKind.PK3 in modKinds) listOf(Engine.UZDOOM)
+        else listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM)
+
+    /**
+     * Which engine runs a game with these mods: the player's [chosen] engine if it can, or
+     * otherwise the best one. If you chose Chocolate Doom and later add a PK3 mod, the profile
+     * plays in UZDoom until the PK3 is removed again, then it's back to your choice.
+     */
+    fun engineFor(game: KnownGame, modKinds: Collection<FileKind>, chosen: Engine? = null): Engine {
+        val engines = compatibleEngines(game, modKinds)
+        return if (chosen != null && chosen in engines) chosen else engines.first()
+    }
 }

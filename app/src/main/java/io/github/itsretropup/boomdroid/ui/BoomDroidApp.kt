@@ -246,7 +246,7 @@ fun BoomDroidApp(
                                         entry = entry,
                                         profiles = profiles.filter { it.game == shown.game },
                                         modName = { id -> files.firstOrNull { it.id == id }?.displayName },
-                                        engineOf = { profile -> CommandLine.engineFor(shown.game, profile?.let(::modKinds).orEmpty()) },
+                                        engineOf = { profile -> CommandLine.engineFor(shown.game, profile?.let(::modKinds).orEmpty(), profile?.engine) },
                                         onPlay = { profile -> play(entry, profile) },
                                         onEdit = { profile -> open(Screen.EditProfile(profile.id)) },
                                         isPinned = { settings.isPinned(it.id) },
@@ -267,7 +267,9 @@ fun BoomDroidApp(
                                         val entry = library.first { it.game == profile.game }
                                         ProfileScreen(
                                             profile = profile,
-                                            engine = CommandLine.engineFor(profile.game, modKinds(profile)),
+                                            engine = CommandLine.engineFor(profile.game, modKinds(profile), profile.engine),
+                                        // The engines this profile could use, for the engine choice.
+                                        engines = CommandLine.compatibleEngines(profile.game, modKinds(profile)),
                                             // The profile's mods, in load order, skipping any whose file is gone.
                                             mods = profile.modIds.mapNotNull { id -> files.firstOrNull { it.id == id } },
                                             onPlay = { play(entry, profile) },
@@ -301,15 +303,15 @@ fun BoomDroidApp(
                                             // Adding a PK3 to a Doom profile moves it to UZDoom; say so.
                                             switchesEngine = { file ->
                                                 file.kind == FileKind.PK3 &&
-                                                    CommandLine.engineFor(profile.game, modKinds(profile)) == Engine.CHOCOLATE_DOOM
+                                                    CommandLine.engineFor(profile.game, modKinds(profile), profile.engine) == Engine.CHOCOLATE_DOOM
                                             },
                                             onPick = { file ->
                                                 scope.launch {
-                                                    val before = CommandLine.engineFor(profile.game, modKinds(profile))
+                                                    val before = CommandLine.engineFor(profile.game, modKinds(profile), profile.engine)
                                                     val changed = profile.withMod(file.id)
                                                     actions.saveProfile(changed)
                                                     back()
-                                                    message = if (CommandLine.engineFor(changed.game, modKinds(changed)) != before)
+                                                    message = if (CommandLine.engineFor(changed.game, modKinds(changed), changed.engine) != before)
                                                         "Added ${file.displayName}. PK3 mods need UZDoom, so this profile now plays in UZDoom."
                                                     else "Added ${file.displayName}. It loads last."
                                                 }

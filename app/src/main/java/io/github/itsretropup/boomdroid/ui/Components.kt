@@ -9,9 +9,11 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,10 +43,12 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -194,6 +198,8 @@ fun ListCard(
     subtitle: String? = null,
     badge: String? = null,
     badgeColor: Color = Accent,
+    /** A small picture on the left (a game's title screen), or none. */
+    picture: ImageBitmap? = null,
     focusFirst: Boolean = false,
     onSelect: () -> Unit,
 ) {
@@ -213,7 +219,16 @@ fun ListCard(
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            if (picture != null) {
+                Image(
+                    bitmap = picture,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(width = 80.dp, height = 60.dp).clip(RoundedCornerShape(8.dp)),
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
@@ -322,6 +337,8 @@ fun BoomTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.s
 fun GameTile(
     name: String,
     modifier: Modifier = Modifier,
+    /** The game's picture (see rememberArt), or null for the plain colour. */
+    picture: ImageBitmap? = null,
     over: String? = null,
     footer: String? = null,
     badge: String? = null,
@@ -334,8 +351,8 @@ fun GameTile(
     val look = highlight(focused, grow = 1.06f)
     val accent = if (dimmed) Grey else Accent
     val shape = RoundedCornerShape(14.dp)
-    // The "art": the accent colour at the top fading to near-black, like a lit wall.
-    val art = Brush.verticalGradient(
+    // With no picture: the accent colour at the top fading to near-black, like a lit wall.
+    val plain = Brush.verticalGradient(
         listOf(
             lerp(accent, Color.Black, 0.35f),
             lerp(accent, Color.Black, 0.75f),
@@ -349,41 +366,66 @@ fun GameTile(
             .graphicsLayer { alpha = if (dimmed && !focused) 0.6f else 1f }
             .glow(focused, accent, shape)
             .clip(shape)
-            .background(art)
+            .background(plain)
             .border(BorderStroke(3.dp, if (focused) look.border else accent.copy(alpha = 0.25f)), shape)
-            .selectable(focusFirst, name, { focused = it }, onSelect)
-            .padding(14.dp),
+            .selectable(focusFirst, name, { focused = it }, onSelect),
     ) {
-        Column(modifier = Modifier.align(Alignment.BottomStart)) {
-            if (over != null) {
-                Text(
-                    over.uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
-                    color = Color.White.copy(alpha = 0.75f),
-                )
-            }
-            WithAccent(accent) { BoomTitle(name, size = nameSize) }
-            if (footer != null) {
-                Text(
-                    footer,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.8f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (badge != null) {
-            Text(
-                badge.uppercase(),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (dimmed) Color.White else lerp(accent, Color.White, 0.3f),
+        if (picture != null) {
+            // The picture fills the tile. Crop: scale it to cover the whole tile and cut off
+            // what sticks out, so there are no empty bars.
+            Image(
+                bitmap = picture,
+                contentDescription = null,   // decoration: the name is written on the tile
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize(),
             )
+            // A "scrim": a see-through dark gradient over the bottom of the picture, so the
+            // name stays readable on any picture, light or dark.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.45f to Color.Black.copy(alpha = 0.15f),
+                            1f to Color.Black.copy(alpha = 0.9f),
+                        ),
+                    ),
+            )
+        }
+        // The writing, inset from the edges. matchParentSize: the same size as the tile.
+        Box(Modifier.matchParentSize().padding(14.dp)) {
+            Column(modifier = Modifier.align(Alignment.BottomStart)) {
+                if (over != null) {
+                    Text(
+                        over.uppercase(),
+                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+                        color = Color.White.copy(alpha = 0.75f),
+                    )
+                }
+                WithAccent(accent) { BoomTitle(name, size = nameSize) }
+                if (footer != null) {
+                    Text(
+                        footer,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.8f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (badge != null) {
+                Text(
+                    badge.uppercase(),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (dimmed) Color.White else lerp(accent, Color.White, 0.3f),
+                )
+            }
         }
     }
 }

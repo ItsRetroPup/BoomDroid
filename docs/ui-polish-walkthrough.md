@@ -186,6 +186,76 @@ provides both to the UI, and saves every settings change. Deleting a profile als
 ### `ui/OnboardingScreen.kt` (changed)
 The wizard's heading uses `BoomTitle`, and its colours follow the accent.
 
+## Round 2: artwork and an engine per profile
+
+After trying the first build, Alex asked for game artwork on the tiles, and for each profile
+to choose its engine.
+
+### Where the artwork comes from, and why
+
+Official box art belongs to the games' publishers, and BoomDroid is shared publicly under the
+GPL, so we can't ship it in the app. But every game file already contains its own title
+screen, and you own that file. So BoomDroid reads the picture straight out of your IWAD:
+Doom II shows the Doom II title screen, Heretic shows Heretic's, and Freedoom (free to
+share) shows its own. Nothing is copied into the app or the repository.
+
+If you'd rather have box art, or a picture for a profile, put your own in the data folder's
+`art/` folder:
+- named after the game's file for a game: `doom2.png`, `tnt.jpg`, `heretic.webp`;
+- named after a profile for that profile's pinned tile: `Brutal Doom.png`.
+
+### `library/TitleArt.kt` (new)
+Plain Kotlin, tested by `TitleArtTest` (5 tests, using tiny WADs built in memory). Checked
+against the real Freedoom WADs too.
+- **PLAYPAL** is the palette: 256 colours, 3 bytes each. Pictures store one byte per pixel,
+  a position in the palette.
+- **TITLEPIC** (Doom) is in Doom's picture format: the image is stored as *columns*, each a
+  list of "posts" (a starting row, a length, then that many pixels). That's how sprites have
+  see-through gaps. `decodePatch` walks the columns and paints the pixels.
+- **TITLE** (Heretic, Hexen) is simpler: 320 x 200 bytes, row by row.
+- `Reader` is "give me these bytes from the file". With it, the same code reads a file on
+  disk or a file packed inside the APK (Freedoom).
+- Every number from the file is checked before it's trusted, so a damaged WAD gives "no
+  picture", not a crash.
+
+### `library/ArtLoader.kt` (new)
+Finds a tile's picture: your own in `art/`, else the title screen, else none. Two caches:
+- decoded title screens are saved as PNGs in the app's cache folder, so each WAD is only
+  decoded once;
+- an `LruCache` keeps the 32 most recently shown pictures in memory, so scrolling is smooth.
+
+Doom's 320 x 200 screens were shown on 4:3 monitors, so the pixels were slightly tall. The
+picture is stretched to 640 x 480 with filtering off: the right shape, with crisp pixels.
+
+Large photos you add are loaded at a reduced size (`inSampleSize`), so a 4000-pixel image
+doesn't use 60 MB of memory.
+
+### `ui/Artwork.kt` (new)
+`rememberArt(entry, profile)` gives a tile its picture. `produceState` starts with what's
+already in memory and loads the rest in the background, redrawing the tile when it arrives.
+When BoomDroid comes back to the front and `art/` has changed, the pictures load again.
+
+### `ui/Components.kt` (changed again)
+`GameTile` draws the picture filling the tile (`ContentScale.Crop`: cover the tile, cut off
+what sticks out), with a "scrim" (a see-through dark gradient) at the bottom so the name stays
+readable. `ListCard` shows a small thumbnail on the left.
+
+### Engine per profile
+- `Profile.engine` (new column): the engine you chose, or null for **Automatic**.
+- **Database version 3.** Adding a column to a table on phones that already have one needs a
+  migration: `MIGRATION_2_3` runs `ALTER TABLE profiles ADD COLUMN engine TEXT` once.
+  Existing profiles get null, so they stay Automatic. `ProfileSchemaTest` checks that the
+  version 2 table plus that column is exactly what Room expects for version 3.
+- `CommandLine.compatibleEngines(game, mods)`: which engines can play this game with these
+  mods. Doom games with WADs: Chocolate Doom or UZDoom. Heretic, Hexen, or any profile with
+  a PK3: UZDoom only.
+- `CommandLine.engineFor(game, mods, chosen)`: your choice if it can play them, otherwise the
+  best one. If you choose Chocolate Doom and then add a PK3, the profile plays in UZDoom (and
+  says why) until the PK3 is removed, then goes back to your choice. 4 new tests in
+  `CommandLineTest`.
+- `ProfileScreen`: an **Engine** row: [Automatic] [Chocolate Doom] [UZDoom], showing only
+  the engines that fit, with a line about what each one is like.
+
 ## How to test it on the Duo
 
 1. Install over the wizard build. The app icon is now "BD" in fiery letters.
@@ -196,3 +266,7 @@ The wizard's heading uses `BoomTitle`, and its colours follow the accent.
 4. Open a game, go to a profile, press Right twice to **Pin**. Back on the home page it's in
    **Pinned**: press A and it starts straight away.
 5. Delete a pinned profile: it disappears from Pinned too.
+6. Tiles show each game's title screen (Freedoom straight away; your games once imported).
+   Copy a picture to `BoomDroid/art/doom2.png`, come back to BoomDroid: Doom II's tile uses it.
+7. Open a Doom II profile: under **Engine**, pick UZDoom and play, then Chocolate Doom. A
+   Heretic profile only offers Automatic and UZDoom.

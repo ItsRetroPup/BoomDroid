@@ -70,8 +70,10 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     itemsIndexed(pinned, key = { _, p -> p.id }) { index, profile ->
+                        val entry = entries.firstOrNull { it.game == profile.game }
                         WithAccent(accentFor(accent, profile.game)) {
                             GameTile(
+                                picture = entry?.let { rememberArt(it, profile) },
                                 name = profile.name,
                                 over = tileName(profile.game).let { listOfNotNull(it.over, it.name).joinToString(" ") },
                                 footer = modSummary(profile),
@@ -96,6 +98,7 @@ fun HomeScreen(
                 WithAccent(accentFor(accent, entry.game)) {
                     ListCard(
                         title = entry.game.title,
+                        picture = rememberArt(entry),
                         subtitle = subtitle,
                         badge = badge,
                         badgeColor = if (entry.state is EntryState.Locked) Grey else Accent,
@@ -113,7 +116,7 @@ fun HomeScreen(
                     itemsIndexed(entries, key = { _, e -> e.game.name }) { index, entry ->
                         GameEntryTile(
                             entry, profiles, accent,
-                            modifier = Modifier.size(width = 190.dp, height = 240.dp),
+                            modifier = Modifier.size(width = 240.dp, height = 210.dp),
                             nameSize = 34.sp,
                             focusFirst = focusGames && index == 0,
                             onOpen = onOpen,
@@ -193,6 +196,7 @@ private fun GameEntryTile(
         GameTile(
             name = name.name,
             over = name.over,
+            picture = rememberArt(entry),
             footer = when {
                 locked -> "Press A to import ${entry.game.defaultFileName}"
                 count == 0 -> engineName(entry.game.engine)
