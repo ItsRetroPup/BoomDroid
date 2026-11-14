@@ -121,18 +121,35 @@ private fun Modifier.selectable(
     val view = LocalView.current
     if (focusFirst) {
         LaunchedEffect(Unit) {
+            PlayerInput.log("first focus: start on $debugName (window focused=${view.hasWindowFocus()})")
+            // The first launch after installing is the slowest (Android is still preparing the
+            // app's code), and until our window is showing, no request can work. So first wait
+            // for that, however long it takes, then keep trying for three seconds.
+            while (!view.hasWindowFocus()) {
+                if (PlayerInput.lastPressAt > screenOpenedAt) {
+                    PlayerInput.log("first focus: $debugName stops, the player pressed a button")
+                    return@LaunchedEffect
+                }
+                delay(50)
+            }
+            PlayerInput.log("first focus: window ready for $debugName")
             repeat(60) { attempt ->
-                if (PlayerInput.lastPressAt > screenOpenedAt) return@LaunchedEffect  // the player took over
+                if (PlayerInput.lastPressAt > screenOpenedAt) {
+                    PlayerInput.log("first focus: $debugName stops, the player pressed a button")
+                    return@LaunchedEffect
+                }
                 if (!hasFocus || !view.hasFocus()) {
                     if (!view.hasFocus()) view.requestFocusFromTouch()
                     // runCatching: a request before the item is fully attached throws; just retry.
                     val result = runCatching { focusRequester.requestFocus() }
-                    if (attempt % 10 == 0) {
-                        PlayerInput.log("first focus try ${attempt + 1} on $debugName: view focused=${view.hasFocus()}, ok=${result.isSuccess}")
-                    }
+                    PlayerInput.log(
+                        "first focus: try ${attempt + 1} on $debugName: view focused=${view.hasFocus()}, " +
+                            "request ${result.exceptionOrNull()?.let { "failed ($it)" } ?: "sent"}",
+                    )
                 }
                 delay(50)
             }
+            PlayerInput.log("first focus: $debugName done, focused=$hasFocus")
         }
     }
     return this

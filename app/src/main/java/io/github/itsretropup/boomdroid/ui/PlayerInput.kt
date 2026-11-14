@@ -27,7 +27,8 @@ object PlayerInput {
      * track down cursor problems on real handhelds.
      */
     fun log(message: String) {
-        Log.d("BoomDroidFocus", message)
+        // Log.i ("info") rather than Log.d ("debug"): some handheld systems hide debug lines.
+        Log.i("BoomDroidFocus", message)
     }
 }
 

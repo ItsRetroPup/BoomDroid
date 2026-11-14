@@ -64,6 +64,7 @@ fun HomeScreen(
     // so the first tile is on screen (and built) to take the cursor (see `selectable`).
     val openedAt = LocalScreenOpenedAt.current ?: 0L
     LaunchedEffect(Unit) {
+        PlayerInput.log("home: opened with ${entries.size} games, ${pinned.size} pinned, view $view")
         repeat(30) {
             if (PlayerInput.lastPressAt > openedAt) return@LaunchedEffect
             for (list in listOf(page, pinsRow, cardsRow)) {
