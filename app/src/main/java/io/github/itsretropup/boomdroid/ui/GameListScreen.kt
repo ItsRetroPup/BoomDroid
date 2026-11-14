@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,23 +43,29 @@ import io.github.itsretropup.boomdroid.data.Game
 import io.github.itsretropup.boomdroid.data.placeholderGames
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
+import kotlinx.coroutines.launch
 
 /**
  * The launcher's main screen: a list of games you move through with the D-pad.
  *
- * Pressing A on an included game calls [onLaunch]. In milestone 2 that opens the native
- * test screen; in milestone 3 it will start Chocolate Doom. The screen itself doesn't know
- * how launching works: it only reports *which* game was picked. Keeping UI and "what
- * happens next" apart makes the screen easy to preview and to reuse.
+ * Pressing A on an included game calls [onLaunch], which starts Chocolate Doom. The screen
+ * itself doesn't know how launching works: it only reports *which* game was picked. Keeping
+ * UI and "what happens next" apart makes the screen easy to preview and to reuse.
  */
 @Composable
 fun GameListScreen(
     games: List<Game> = placeholderGames,
-    onLaunch: (Game) -> Unit = {},  // default does nothing, so the @Preview still works
+    // `suspend` because launching can take a moment (the first time, the WAD is copied).
+    onLaunch: suspend (Game) -> Unit = {},  // default does nothing, so the @Preview still works
 ) {
     // `remember { mutableStateOf(...) }` is Compose's memory: when `selected` changes,
     // Compose redraws only the parts of the screen that read it.
     var selected by remember { mutableStateOf<Game?>(null) }
+    var status by remember { mutableStateOf<LaunchStatus>(LaunchStatus.Idle) }
+
+    // A coroutine scope tied to this screen: work started here is cancelled automatically
+    // if the screen goes away, so nothing keeps running for a screen nobody can see.
+    val scope = rememberCoroutineScope()
 
     // Scaffold handles the screen edges for us (status bar, navigation bar, display cutouts).
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
@@ -96,13 +103,27 @@ fun GameListScreen(
                         onSelect = {
                             selected = game
                             // Only included games can start; the rest still need importing.
-                            if (game.availability == Availability.Bundled) onLaunch(game)
+                            // Ignore presses while a launch is already being prepared.
+                            if (game.availability == Availability.Bundled &&
+                                status != LaunchStatus.Preparing
+                            ) {
+                                status = LaunchStatus.Preparing
+                                scope.launch {
+                                    status = try {
+                                        onLaunch(game)
+                                        LaunchStatus.Idle
+                                    } catch (e: Exception) {
+                                        // e.g. storage full. Show it instead of crashing.
+                                        LaunchStatus.Failed(e.message ?: e.toString())
+                                    }
+                                }
+                            }
                         },
                     )
                 }
             }
 
-            StatusLine(selected)
+            StatusLine(selected, status)
         }
     }
 }
@@ -170,12 +191,21 @@ private fun AvailabilityBadge(availability: Availability) {
     Text(text = label, style = MaterialTheme.typography.labelLarge, color = color)
 }
 
+/** What the launcher is doing right now, shown in the status line. */
+private sealed interface LaunchStatus {
+    data object Idle : LaunchStatus
+    data object Preparing : LaunchStatus
+    data class Failed(val reason: String) : LaunchStatus
+}
+
 @Composable
-private fun StatusLine(selected: Game?) {
+private fun StatusLine(selected: Game?, status: LaunchStatus) {
     val message = when {
         selected == null -> "Pick a game."
+        status == LaunchStatus.Preparing -> "Preparing ${selected.title}..."
+        status is LaunchStatus.Failed -> "Couldn't start ${selected.title}: ${status.reason}"
         selected.availability == Availability.Bundled ->
-            "${selected.title}: opened the native test screen. The real engine arrives in milestone 3."
+            "${selected.title}: Start opens the menu, B backs out of it."
         else ->
             "${selected.title}: import your own ${selected.iwadFile} to unlock (milestone 4)."
     }

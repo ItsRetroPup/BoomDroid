@@ -8,9 +8,14 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+# Files the build downloads (Freedoom), kept between clean builds.
+.downloads/
 # Native build output (from milestone 2 onward).
 .cxx/
 .externalNativeBuild/
-# Signing keys must never be committed.
+# Signing keys must never be committed...
 *.jks
 *.keystore
+# ...except the shared DEBUG key. It's only for test builds, its password is the public
+# default "android", and committing it means every build installs over the last one.
+!app/debug.keystore
