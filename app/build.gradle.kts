@@ -70,8 +70,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 26        // Android 8.0: older than any AYN or Retroid handheld, so all of them are covered
         targetSdk = 35     // we have tested against Android 15 behaviour
-        versionCode = 5    // whole number Android uses to tell which build is newer
-        versionName = "0.7.0-wizard"  // human-readable version shown to players
+        versionCode = 6    // whole number Android uses to tell which build is newer
+        versionName = "0.8.0-ui"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build C code for. The AYN Thor, AYN Odin and Retroid Pocket Duo

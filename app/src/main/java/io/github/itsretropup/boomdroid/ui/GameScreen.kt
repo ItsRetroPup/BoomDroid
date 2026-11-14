@@ -23,8 +23,8 @@ import io.github.itsretropup.boomdroid.library.db.Profile
  *   Profile 1     [Edit]      2 mods
  *   + New profile
  *
- * Each profile row is two things side by side: the card plays it, and the Edit button
- * (press Right to reach it) opens the profile editor.
+ * Each profile row is three things side by side: the card plays it, the Edit button (press
+ * Right to reach it) opens the profile editor, and Pin puts it on the home page.
  */
 @Composable
 fun GameScreen(
@@ -35,6 +35,8 @@ fun GameScreen(
     engineOf: (Profile?) -> Engine,
     onPlay: (Profile?) -> Unit,
     onEdit: (Profile) -> Unit,
+    isPinned: (Profile) -> Boolean,
+    onTogglePin: (Profile) -> Unit,
     onNewProfile: () -> Unit,
 ) {
     Column(
@@ -69,6 +71,9 @@ fun GameScreen(
                         onSelect = { onPlay(profile) },
                     )
                     SmallButton("Edit", onSelect = { onEdit(profile) })
+                    // "selected" outlines it while pinned, so you can see at a glance.
+                    val pinned = isPinned(profile)
+                    SmallButton(if (pinned) "Unpin" else "Pin", selected = pinned, onSelect = { onTogglePin(profile) })
                 }
             }
         }

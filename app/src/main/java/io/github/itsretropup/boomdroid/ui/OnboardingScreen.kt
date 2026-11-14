@@ -13,10 +13,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.library.DataFolder
-import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
+import io.github.itsretropup.boomdroid.ui.theme.Accent
 import java.io.File
 
 /**
@@ -70,12 +70,7 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                text = if (isFirstRun) "Welcome to BoomDroid" else "Data folder",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = BoomOrange,
-            )
+            BoomTitle(if (isFirstRun) "Welcome to BoomDroid" else "Data folder")
             when (step) {
                 is SetupStep.Choose -> ChooseStep(step, current, suggestions, isFirstRun, onPick, onPickOther, onKeepInApp)
                 is SetupStep.NeedsPermission -> PermissionStep(step, onGrant)
@@ -107,7 +102,7 @@ private fun ChooseStep(
                 (current?.let { "\nNow: ${it.absolutePath}" } ?: "")
         },
     )
-    step.message?.let { Body(it, color = BoomOrange) }
+    step.message?.let { Body(it, color = Accent) }
     suggestions.forEachIndexed { i, suggestion ->
         ListCard(
             title = suggestion.label,
@@ -153,9 +148,9 @@ private fun WorkingStep(step: SetupStep.Working) {
     Body(step.line)
     val fraction = step.fraction
     if (fraction != null) {
-        LinearProgressIndicator(progress = { fraction }, color = BoomOrange)
+        LinearProgressIndicator(progress = { fraction }, color = Accent)
     } else {
-        LinearProgressIndicator(color = BoomOrange)
+        LinearProgressIndicator(color = Accent)
     }
 }
 
@@ -168,7 +163,7 @@ private fun DoneStep(step: SetupStep.Done, onFinish: () -> Unit) {
 }
 
 @Composable
-private fun Body(text: String, color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+private fun Body(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
     Text(text, style = MaterialTheme.typography.bodyLarge, color = color)
 }
 

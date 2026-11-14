@@ -1,13 +1,26 @@
 package io.github.itsretropup.boomdroid.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -20,24 +33,41 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.Engine
-import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
+import io.github.itsretropup.boomdroid.ui.theme.Accent
+import io.github.itsretropup.boomdroid.ui.theme.DoomFont
+import io.github.itsretropup.boomdroid.ui.theme.WithAccent
+import io.github.itsretropup.boomdroid.ui.theme.fireBrush
 import kotlinx.coroutines.delay
 
 /*
- * The building blocks every screen uses. They used to live inside GameListScreen.kt; now that
- * there are four screens, they have their own file so all screens look and behave the same.
+ * The building blocks every screen uses, so all screens look and behave the same.
  */
 
 val Grey = Color(0xFF8A817A)
@@ -48,6 +78,7 @@ val Grey = Color(0xFF8A817A)
  *
  * Returns a Modifier (a list of "how this element behaves" instructions) and tells the caller,
  * through [onFocus], when the item gains or loses focus so it can draw itself highlighted.
+ * It also plays the menu sounds: a tick when the cursor arrives, a chirp on A.
  */
 @Composable
 private fun Modifier.selectable(
@@ -57,14 +88,17 @@ private fun Modifier.selectable(
 ): Modifier {
     val focusRequester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
+    val sounds = LocalMenuSounds.current
+    val select = {
+        sounds?.select()
+        onSelect()
+    }
     // When the screen opens, put the cursor here. Without this, nothing is focused and the
     // first D-pad press is "wasted" just to get focus onto the screen.
     //
     // Why try more than once? On the app's very first frame the window may not be ready to
-    // take focus yet, and then a request is quietly ignored. That's what happened on the
-    // wizard's first screen: nothing was highlighted. (The game list got away with it because
-    // its rows appear a moment later.) So: ask, wait 50 ms, and ask again until it sticks,
-    // for at most a second.
+    // take focus yet, and then a request is quietly ignored. So: ask, wait 50 ms, and ask
+    // again until it sticks, for at most a second.
     if (focusFirst) {
         LaunchedEffect(Unit) {
             repeat(20) {
@@ -78,6 +112,7 @@ private fun Modifier.selectable(
     return this
         .focusRequester(focusRequester)            // lets the code above move focus here
         .onFocusChanged {                          // must come BEFORE clickable to observe it
+            if (it.isFocused && !hasFocus) sounds?.move()
             hasFocus = it.isFocused
             onFocus(it.isFocused)
         }
@@ -85,14 +120,56 @@ private fun Modifier.selectable(
         // handheld A buttons send their own key code (BUTTON_A), so we handle it ourselves.
         .onKeyEvent { event ->
             if (event.key == Key.ButtonA) {
-                if (event.type == KeyEventType.KeyUp) onSelect()
+                if (event.type == KeyEventType.KeyUp) select()
                 true   // "consumed": stops Android from also treating it as another key
             } else {
                 false  // not ours: let other handlers (like D-pad movement) see it
             }
         }
-        .clickable(onClick = onSelect)              // makes it focusable + works with touch
+        .clickable(onClick = select)               // makes it focusable + works with touch
 }
+
+/**
+ * The animated highlight on the focused item. Three things move together:
+ *  - it grows a little, with a "spring" so it overshoots and settles, which feels lively;
+ *  - its background fades towards the accent colour;
+ *  - its border gently pulses (an "infinite transition" repeats forever, back and forth).
+ * animate...AsState: give it a target, and it smoothly moves its value there over a few frames
+ * whenever the target changes, redrawing each frame.
+ */
+private class Highlight(val scale: Float, val background: Color, val border: Color)
+
+@Composable
+private fun highlight(focused: Boolean, grow: Float = 1.03f): Highlight {
+    val accent = Accent
+    val surface = MaterialTheme.colorScheme.surface
+    val scale by animateFloatAsState(
+        targetValue = if (focused) grow else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+        label = "scale",
+    )
+    val background by animateColorAsState(
+        targetValue = if (focused) accent.copy(alpha = 0.16f).compositeOver(surface) else surface,
+        animationSpec = tween(150),
+        label = "background",
+    )
+    // Only the focused item runs the pulse, so a long list doesn't animate every row.
+    val pulse = if (focused) {
+        val transition = rememberInfiniteTransition(label = "pulse")
+        val value by transition.animateFloat(
+            initialValue = 1f,
+            targetValue = 0.45f,
+            animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+            label = "pulse",
+        )
+        value
+    } else 0f
+    return Highlight(scale, background, accent.copy(alpha = pulse))
+}
+
+/** A soft glow in the accent colour under the focused item (Android 9+ colours shadows). */
+private fun Modifier.glow(focused: Boolean, color: Color, shape: Shape): Modifier =
+    if (focused) shadow(16.dp, shape, ambientColor = color, spotColor = color) else this
 
 /** One row in a list: a title, an optional grey line under it, and an optional badge. */
 @Composable
@@ -101,51 +178,73 @@ fun ListCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     badge: String? = null,
-    badgeColor: Color = BoomOrange,
+    badgeColor: Color = Accent,
     focusFirst: Boolean = false,
     onSelect: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
+    val look = highlight(focused, grow = 1.02f)
+    val shape = RoundedCornerShape(12.dp)
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .scale(if (focused) 1.02f else 1f)    // grow slightly when focused
+            .scale(look.scale)
+            .glow(focused, Accent, shape)
             .selectable(focusFirst, { focused = it }, onSelect),
-        border = if (focused) BorderStroke(3.dp, BoomOrange) else null,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = shape,
+        border = BorderStroke(3.dp, look.border),
+        colors = CardDefaults.cardColors(containerColor = look.background),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (badge != null) {
-                Text(text = badge, style = MaterialTheme.typography.labelLarge, color = badgeColor)
+                Text(text = badge.uppercase(), style = MaterialTheme.typography.labelLarge, color = badgeColor)
             }
         }
     }
 }
 
-/** A small square button, such as the move up / move down / remove buttons next to a mod. */
+/**
+ * A small button, such as Edit, Pin, or the ▲ ▼ ✕ next to a mod. [selected] marks the current
+ * choice in a group (like the chosen view in Settings) with an accent outline.
+ */
 @Composable
-fun SmallButton(label: String, focusFirst: Boolean = false, onSelect: () -> Unit) {
+fun SmallButton(
+    label: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    focusFirst: Boolean = false,
+    onSelect: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
+    val look = highlight(focused, grow = 1.08f)
+    val accent = Accent
     Card(
-        modifier = Modifier
+        modifier = modifier
             .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)  // at least a thumb-sized square
+            .scale(look.scale)
             .selectable(focusFirst, { focused = it }, onSelect),
-        border = if (focused) BorderStroke(3.dp, BoomOrange) else null,
+        border = when {
+            focused -> BorderStroke(3.dp, accent)
+            selected -> BorderStroke(2.dp, accent.copy(alpha = 0.7f))
+            else -> null
+        },
         colors = CardDefaults.cardColors(
-            containerColor = if (focused) BoomOrange else MaterialTheme.colorScheme.surface,
+            containerColor = if (focused) accent else MaterialTheme.colorScheme.surface,
         ),
     ) {
         Box(
@@ -157,21 +256,155 @@ fun SmallButton(label: String, focusFirst: Boolean = false, onSelect: () -> Unit
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (focused) Color.Black else MaterialTheme.colorScheme.onSurface,
+                color = when {
+                    focused -> Color.Black
+                    selected -> accent
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
             )
         }
     }
 }
 
-/** A small heading inside a screen, e.g. "Load order". */
+/** A small heading inside a screen, e.g. "LOAD ORDER": spaced-out capitals, like a console menu. */
 @Composable
-fun SectionLabel(text: String) {
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp),
+        color = Accent,
+        modifier = modifier.padding(top = 8.dp),
+    )
+}
+
+/**
+ * Text in the Doom-style font with the "fire" gradient and a hard shadow underneath, like the
+ * old game boxes. Used for the logo and the heading of each screen.
+ */
+@Composable
+fun BoomTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.sp) {
     Text(
         text = text,
-        style = MaterialTheme.typography.labelLarge,
-        color = BoomOrange,
-        modifier = Modifier.padding(top = 8.dp),
+        modifier = modifier,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        style = TextStyle(
+            fontFamily = DoomFont,
+            fontSize = size,
+            brush = fireBrush(Accent),   // a gradient instead of a single colour
+            shadow = Shadow(color = Color(0xFF2A0703), offset = Offset(3f, 4f), blurRadius = 0f),
+        ),
     )
+}
+
+/**
+ * A game tile for the Cards and Grid views, and for pinned profiles: box-art style, with the
+ * name in the Doom font over a gradient in the accent colour. [over] is a small line above
+ * the name ("Final Doom"), [footer] one below ("2 profiles"). [dimmed] greys out a game that
+ * isn't imported yet.
+ */
+@Composable
+fun GameTile(
+    name: String,
+    modifier: Modifier = Modifier,
+    over: String? = null,
+    footer: String? = null,
+    badge: String? = null,
+    dimmed: Boolean = false,
+    nameSize: TextUnit = 30.sp,
+    focusFirst: Boolean = false,
+    onSelect: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val look = highlight(focused, grow = 1.06f)
+    val accent = if (dimmed) Grey else Accent
+    val shape = RoundedCornerShape(14.dp)
+    // The "art": the accent colour at the top fading to near-black, like a lit wall.
+    val art = Brush.verticalGradient(
+        listOf(
+            lerp(accent, Color.Black, 0.35f),
+            lerp(accent, Color.Black, 0.75f),
+            Color(0xFF0E0B09),
+        ),
+    )
+    Box(
+        modifier = modifier
+            .scale(look.scale)
+            // A layer drawn see-through: locked games fade back until the cursor is on them.
+            .graphicsLayer { alpha = if (dimmed && !focused) 0.6f else 1f }
+            .glow(focused, accent, shape)
+            .clip(shape)
+            .background(art)
+            .border(BorderStroke(3.dp, if (focused) look.border else accent.copy(alpha = 0.25f)), shape)
+            .selectable(focusFirst, { focused = it }, onSelect)
+            .padding(14.dp),
+    ) {
+        Column(modifier = Modifier.align(Alignment.BottomStart)) {
+            if (over != null) {
+                Text(
+                    over.uppercase(),
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+                    color = Color.White.copy(alpha = 0.75f),
+                )
+            }
+            WithAccent(accent) { BoomTitle(name, size = nameSize) }
+            if (footer != null) {
+                Text(
+                    footer,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.8f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (badge != null) {
+            Text(
+                badge.uppercase(),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (dimmed) Color.White else lerp(accent, Color.White, 0.3f),
+            )
+        }
+    }
+}
+
+/**
+ * A round colour button for the accent picker. [color] null means "Game colours", drawn as a
+ * ring of several game colours. [selected] is the current choice.
+ */
+@Composable
+fun ColorSwatch(
+    color: Color?,
+    selected: Boolean,
+    size: Dp = 48.dp,
+    focusFirst: Boolean = false,
+    onSelect: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val look = highlight(focused, grow = 1.18f)
+    val fill = if (color != null) Brush.linearGradient(listOf(color, color))
+    else Brush.sweepGradient(listOf(Color(0xFFE5342B), Color(0xFFFFC22E), Color(0xFF6CCB3E), Color(0xFF3D9BFF), Color(0xFFA66CFF), Color(0xFFE5342B)))
+    Box(
+        modifier = Modifier
+            .size(size)
+            .scale(look.scale)
+            .clip(CircleShape)
+            .background(fill)
+            .border(
+                width = if (focused || selected) 4.dp else 0.dp,
+                color = if (focused) Color.White else if (selected) Color.White.copy(alpha = 0.6f) else Color.Transparent,
+                shape = CircleShape,
+            )
+            .selectable(focusFirst, { focused = it }, onSelect),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (selected) Text("✓", style = MaterialTheme.typography.titleLarge, color = Color.Black, fontWeight = FontWeight.Bold)
+    }
 }
 
 /** How an engine's name appears in the launcher. */
@@ -179,4 +412,3 @@ fun engineName(engine: Engine): String = when (engine) {
     Engine.CHOCOLATE_DOOM -> "Chocolate Doom"
     Engine.UZDOOM -> "UZDoom"
 }
-

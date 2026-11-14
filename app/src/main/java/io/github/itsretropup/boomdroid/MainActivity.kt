@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,11 +35,16 @@ import io.github.itsretropup.boomdroid.library.LibraryEntry
 import io.github.itsretropup.boomdroid.library.Storage
 import io.github.itsretropup.boomdroid.library.db.LibraryDatabase
 import io.github.itsretropup.boomdroid.library.db.Profile
+import io.github.itsretropup.boomdroid.settings.SettingsStore
+import io.github.itsretropup.boomdroid.settings.UiSettings
 import io.github.itsretropup.boomdroid.ui.AppActions
+import io.github.itsretropup.boomdroid.ui.LocalMenuSounds
+import io.github.itsretropup.boomdroid.ui.MenuSounds
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.OnboardingScreen
 import io.github.itsretropup.boomdroid.ui.SetupStep
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
+import io.github.itsretropup.boomdroid.ui.theme.baseAccent
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -59,6 +65,12 @@ class MainActivity : ComponentActivity() {
 
     /** The message shown after an import. Compose redraws the status line when it changes. */
     private var notice by mutableStateOf<String?>(null)
+
+    /** Colours, view, sounds and pins (see SettingsStore). Loaded in onCreate. */
+    private var ui by mutableStateOf(UiSettings())
+
+    /** The menu sound effects. Created in onCreate, freed in onDestroy. */
+    private lateinit var sounds: MenuSounds
 
     /**
      * Android's file picker. We can't just open it and wait: Android may even close our app
@@ -98,6 +110,8 @@ class MainActivity : ComponentActivity() {
         // Draw behind the status and navigation bars; the Scaffold in BoomDroidApp
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
+        ui = SettingsStore.load(this)
+        sounds = MenuSounds(this).also { it.enabled = ui.sounds }
         // First launch (no folder chosen yet), or the chosen folder can't be used any more
         // (SD card removed, permission taken away): show the wizard instead of the game list.
         val chosen = DataFolder.chosen(this)
@@ -115,39 +129,60 @@ class MainActivity : ComponentActivity() {
             // answer arrives (a fraction of a second).
             val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
             val profiles by database.profiles().observeAll().collectAsState(initial = emptyList())
-            BoomDroidTheme {
-                // The wizard when it's running, otherwise the launcher.
-                val step = setup
-                if (step != null) {
-                    OnboardingScreen(
-                        step = step,
-                        current = DataFolder.chosen(this),
-                        suggestions = DataFolder.suggestions(this),
-                        isFirstRun = firstRun,
-                        onPick = ::chooseFolder,
-                        onPickOther = { pickFolder.launch(null) },
-                        onKeepInApp = { chooseFolder(DataFolder.appFolder(this)) },
-                        onGrant = ::askForPermission,
-                        onFinish = { setup = null; firstRun = false },
-                        onCancel = { setup = null },
+            // LocalMenuSounds hands the sounds to every card and button inside.
+            CompositionLocalProvider(LocalMenuSounds provides sounds) {
+                BoomDroidTheme(accent = baseAccent(ui.accent)) {
+                    // The wizard when it's running, otherwise the launcher.
+                    val step = setup
+                    if (step != null) {
+                        OnboardingScreen(
+                            step = step,
+                            current = DataFolder.chosen(this),
+                            suggestions = DataFolder.suggestions(this),
+                            isFirstRun = firstRun,
+                            onPick = ::chooseFolder,
+                            onPickOther = { pickFolder.launch(null) },
+                            onKeepInApp = { chooseFolder(DataFolder.appFolder(this)) },
+                            onGrant = ::askForPermission,
+                            onFinish = { setup = null; firstRun = false },
+                            onCancel = { setup = null },
+                        )
+                    } else BoomDroidApp(
+                        files = files,
+                        profiles = profiles,
+                        settings = ui,
+                        dataFolder = (DataFolder.chosen(this) ?: DataFolder.appFolder(this)).absolutePath,
+                        notice = notice,
+                        onDismissNotice = { notice = null },
+                        actions = AppActions(
+                            launch = ::launchGame,
+                            import = { pickFiles.launch(GameFilePicker.ALL_FILES) },
+                            createProfile = ::createProfile,
+                            duplicateProfile = ::duplicateProfile,
+                            saveProfile = { database.profiles().update(it) },
+                            deleteProfile = { profile ->
+                                database.profiles().delete(profile)
+                                if (ui.isPinned(profile.id)) updateSettings(ui.togglePin(profile.id))
+                            },
+                            changeFolder = { setup = SetupStep.Choose() },
+                            updateSettings = ::updateSettings,
+                        ),
                     )
-                } else BoomDroidApp(
-                    files = files,
-                    profiles = profiles,
-                    notice = notice,
-                    onDismissNotice = { notice = null },
-                    actions = AppActions(
-                        launch = ::launchGame,
-                        import = { pickFiles.launch(GameFilePicker.ALL_FILES) },
-                        createProfile = ::createProfile,
-                        duplicateProfile = ::duplicateProfile,
-                        saveProfile = { database.profiles().update(it) },
-                        deleteProfile = { database.profiles().delete(it) },
-                        changeFolder = { setup = SetupStep.Choose() },
-                    ),
-                )
+                }
             }
         }
+    }
+
+    /** Saves a settings change and uses it straight away (the screen redraws with it). */
+    private fun updateSettings(changed: UiSettings) {
+        ui = changed
+        sounds.enabled = changed.sounds
+        SettingsStore.save(this, changed)
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        sounds.release()
     }
 
     /** A new, empty profile for [game], named "Profile 1", "Profile 2"... Returns its id. */
