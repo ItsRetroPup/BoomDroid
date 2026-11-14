@@ -28,7 +28,24 @@ android {
         }
     }
 
+    // Every APK must be signed, and Android only lets you install an update over an app
+    // signed with the SAME key. Normally each computer (and each GitHub build machine) makes
+    // its own random debug key, so a GitHub APK can't install over a local one or even over
+    // the previous GitHub APK. Sharing one debug key in the repo fixes that.
+    // This key is for debug builds only. Releases will use a private key kept out of git.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")  // app/debug.keystore
+            storePassword = "android"           // Android's standard, public debug passwords
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             // Shrinking is off for now; we turn it on (with rules for the engines) before a public release.
             isMinifyEnabled = false
