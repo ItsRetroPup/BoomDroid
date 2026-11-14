@@ -70,8 +70,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 26        // Android 8.0: older than any AYN or Retroid handheld, so all of them are covered
         targetSdk = 35     // we have tested against Android 15 behaviour
-        versionCode = 2    // whole number Android uses to tell which build is newer
-        versionName = "0.4.0-m4"  // human-readable version shown to players
+        versionCode = 3    // whole number Android uses to tell which build is newer
+        versionName = "0.5.0-m5"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build C code for. The AYN Thor, AYN Odin and Retroid Pocket Duo
@@ -132,6 +132,12 @@ android {
             assets.srcDir(freedoomAssetsDir)
         }
     }
+}
+
+// Room writes a JSON description of the database tables here for each version
+// (app/schemas/.../2.json). ProfileSchemaTest reads it to check our hand-written migration.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 kotlin {

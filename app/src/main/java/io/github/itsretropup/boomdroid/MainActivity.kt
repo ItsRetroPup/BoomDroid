@@ -15,19 +15,23 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.EngineActivity
+import io.github.itsretropup.boomdroid.engine.ModFile
 import io.github.itsretropup.boomdroid.library.EntryState
 import io.github.itsretropup.boomdroid.library.FileKind
 import io.github.itsretropup.boomdroid.library.GameFilePicker
 import io.github.itsretropup.boomdroid.library.ImportResult
 import io.github.itsretropup.boomdroid.library.Importer
+import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.LibraryEntry
 import io.github.itsretropup.boomdroid.library.Storage
-import io.github.itsretropup.boomdroid.library.buildLibrary
 import io.github.itsretropup.boomdroid.library.db.LibraryDatabase
-import io.github.itsretropup.boomdroid.library.mods
-import io.github.itsretropup.boomdroid.ui.GameListScreen
+import io.github.itsretropup.boomdroid.library.db.Profile
+import io.github.itsretropup.boomdroid.ui.AppActions
+import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
+import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -35,7 +39,7 @@ import kotlinx.coroutines.withContext
  * The app's entry point. Android creates this Activity when the player taps the icon.
  *
  * An Activity is "one screen" in Android. With Compose, the Activity does very little:
- * it just hands Android a Compose UI to draw. All the real UI lives in [GameListScreen].
+ * it just hands Android a Compose UI to draw. All the real UI lives in [BoomDroidApp].
  */
 class MainActivity : ComponentActivity() {
 
@@ -58,7 +62,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Draw behind the status and navigation bars; the Scaffold in GameListScreen
+        // Draw behind the status and navigation bars; the Scaffold in BoomDroidApp
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
         setContent {
@@ -66,17 +70,52 @@ class MainActivity : ComponentActivity() {
             // and the screen is redrawn with it. `initial` is what to show until the first
             // answer arrives (a fraction of a second).
             val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
+            val profiles by database.profiles().observeAll().collectAsState(initial = emptyList())
             BoomDroidTheme {
-                GameListScreen(
-                    entries = buildLibrary(files),
-                    modCount = mods(files).size,
+                BoomDroidApp(
+                    files = files,
+                    profiles = profiles,
                     notice = notice,
-                    onLaunch = ::launchGame,
-                    onImport = { pickFiles.launch(GameFilePicker.ALL_FILES) },
                     onDismissNotice = { notice = null },
+                    actions = AppActions(
+                        launch = ::launchGame,
+                        import = { pickFiles.launch(GameFilePicker.ALL_FILES) },
+                        createProfile = ::createProfile,
+                        duplicateProfile = ::duplicateProfile,
+                        saveProfile = { database.profiles().update(it) },
+                        deleteProfile = { database.profiles().delete(it) },
+                    ),
                 )
             }
         }
+    }
+
+    /** A new, empty profile for [game], named "Profile 1", "Profile 2"... Returns its id. */
+    private suspend fun createProfile(game: KnownGame): Long {
+        val dao = database.profiles()
+        val existing = dao.observeAll().first().filter { it.game == game }
+        return dao.insert(
+            Profile(
+                name = Profile.nextName(existing),
+                game = game,
+                modIds = emptyList(),
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** A copy of [profile] with the same mods and order, named "... (copy)". Returns its id. */
+    private suspend fun duplicateProfile(profile: Profile): Long {
+        val dao = database.profiles()
+        val existing = dao.observeAll().first()
+        // id = 0 tells Room "this is a new row, pick a new id".
+        return dao.insert(
+            profile.copy(
+                id = 0,
+                name = Profile.copyName(profile.name, existing),
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
     }
 
     /**
@@ -155,7 +194,7 @@ class MainActivity : ComponentActivity() {
      * start the next screen. If we copied on the main thread, the UI would freeze and
      * Android could show "BoomDroid isn't responding".
      */
-    private suspend fun launchGame(entry: LibraryEntry) {
+    private suspend fun launchGame(entry: LibraryEntry, profile: Profile?) {
         val args = withContext(Dispatchers.IO) {
             val storage = Storage(this@MainActivity)
             val iwad = when (val state = entry.state) {
@@ -163,11 +202,18 @@ class MainActivity : ComponentActivity() {
                 EntryState.Bundled ->
                     ChocolateDoom.installBundledIwad(this@MainActivity, storage, entry.game.defaultFileName)
                 // An imported game: it's already a real file in our storage.
-                is EntryState.Ready -> java.io.File(state.file.path)
+                is EntryState.Ready -> File(state.file.path)
                 else -> error("${entry.game.title} can't be started yet")
             }
             if (!iwad.exists()) error("${iwad.name} is missing. Import it again.")
-            ChocolateDoom.arguments(storage, iwad, entry.game)
+
+            // The profile's mods, in its load order. A mod whose file has gone is skipped
+            // rather than stopping the game from starting.
+            val files = database.gameFiles().all().associateBy { it.id }
+            val mods = profile?.modIds.orEmpty().mapNotNull { id ->
+                files[id]?.takeIf { File(it.path).exists() }?.let { ModFile(it.path, it.kind) }
+            }
+            ChocolateDoom.arguments(storage, iwad, entry.game, mods, profile?.id)
         }
         startActivity(EngineActivity.intent(this, args))
     }
