@@ -1,9 +1,61 @@
 // Build file for the launcher app module.
+import java.net.URI
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android.application)  // "this module produces an installable APK"
     alias(libs.plugins.kotlin.android)       // compile Kotlin for Android
     alias(libs.plugins.kotlin.compose)       // the Compose compiler, which turns @Composable functions into UI code
 }
+
+// --- Freedoom -------------------------------------------------------------------------
+// Freedoom's two game files are ~28 MB each. Rather than store 57 MB of binaries in git,
+// the build downloads the official release once, checks it is exactly the file we expect
+// (its SHA-256 fingerprint), and unpacks the WADs and licence into the APK's assets.
+val freedoomVersion = "0.13.0"
+val freedoomUrl =
+    "https://github.com/freedoom/freedoom/releases/download/v$freedoomVersion/freedoom-$freedoomVersion.zip"
+val freedoomSha256 = "3f9b264f3e3ce503b4fb7f6bdcb1f419d93c7b546f4df3e874dd878db9688f59"
+// The zip is kept in <repo>/.downloads (git-ignored) so a "clean" build doesn't download it again.
+val freedoomZip = rootProject.layout.projectDirectory.file(".downloads/freedoom-$freedoomVersion.zip").asFile
+val freedoomAssetsDir = layout.buildDirectory.dir("generated/freedoom-assets").get().asFile
+
+val prepareFreedoom by tasks.registering {
+    description = "Downloads Freedoom $freedoomVersion and unpacks it into the APK assets."
+    // Declaring inputs and outputs lets Gradle skip this task when nothing changed.
+    inputs.property("sha256", freedoomSha256)
+    outputs.dir(freedoomAssetsDir)
+    doLast {
+        fun sha256(file: File): String = MessageDigest.getInstance("SHA-256")
+            .digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+
+        if (!freedoomZip.exists() || sha256(freedoomZip) != freedoomSha256) {
+            logger.lifecycle("Downloading $freedoomUrl")
+            freedoomZip.parentFile.mkdirs()
+            URI(freedoomUrl).toURL().openStream().use { input ->
+                freedoomZip.outputStream().use { output -> input.copyTo(output) }
+            }
+            val actual = sha256(freedoomZip)
+            if (actual != freedoomSha256) {
+                freedoomZip.delete()
+                throw GradleException("Freedoom download is corrupt or changed (SHA-256 $actual)")
+            }
+        }
+        // Copy just the files we need into assets/freedoom/, dropping the zip's top folder.
+        delete(freedoomAssetsDir)
+        copy {
+            from(zipTree(freedoomZip)) {
+                include("*/freedoom1.wad", "*/freedoom2.wad", "*/COPYING.txt", "*/CREDITS.txt")
+                eachFile { path = "freedoom/$name" }
+                includeEmptyDirs = false
+            }
+            into(freedoomAssetsDir)
+        }
+    }
+}
+
+// "preBuild" runs before every build, so the assets are in place before Android packs them.
+tasks.named("preBuild") { dependsOn(prepareFreedoom) }
 
 android {
     namespace = "io.github.itsretropup.boomdroid"  // package used for the generated R class
@@ -18,7 +70,7 @@ android {
         minSdk = 26        // Android 8.0: older than any AYN or Retroid handheld, so all of them are covered
         targetSdk = 35     // we have tested against Android 15 behaviour
         versionCode = 1    // whole number Android uses to tell which build is newer
-        versionName = "0.2.0-m2"  // human-readable version shown to players
+        versionName = "0.3.0-m3"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build C code for. The AYN Thor, AYN Odin and Retroid Pocket Duo
@@ -74,6 +126,9 @@ android {
             // SDL's Java half (SDLActivity and friends) lives inside the SDL submodule.
             // Adding its folder here compiles it into our app without copying any files.
             java.srcDir("../third_party/SDL/android-project/app/src/main/java")
+            // The Freedoom files downloaded by the task below become APK assets
+            // (files packed inside the APK that the app can read at run time).
+            assets.srcDir(freedoomAssetsDir)
         }
     }
 }
@@ -87,6 +142,7 @@ kotlin {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    implementation(libs.kotlinx.coroutines.android)   // run slow work (copying WADs) off the UI thread
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
 
     // The BOM sets versions, so the Compose libraries below don't need their own.

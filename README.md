@@ -8,32 +8,36 @@ Final Doom, Heretic, Hexen) are never included: import your own copies of the ga
 
 ## Status
 
-**Milestone 2: native hello.** The launcher now starts a C program (built with the NDK, CMake
-and SDL2) that fills the screen with a colour; A changes it, B goes back. No Doom engine yet.
+**Milestone 3: first engine.** Freedoom: Phase 1 and Phase 2 are playable with
+[Chocolate Doom](https://www.chocolate-doom.org/) and the built-in controller.
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
-[milestone 2](docs/milestone-2-walkthrough.md).
+[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md).
 
 | # | Milestone | State |
 |---|-----------|-------|
 | 1 | Skeleton app (Kotlin + Compose, D-pad list) | done |
 | 2 | Native "hello" (NDK, CMake, SDL2) | done |
-| 3 | First engine: Chocolate Doom + Freedoom | next |
-| 4 | Library and WAD import | |
+| 3 | First engine: Chocolate Doom + Freedoom | done |
+| 4 | Library and WAD import | next |
 | 5 | Profiles and mod load order | |
 | 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | |
 | 7 | Polish and GitHub release | |
 
 ## Building
 
-SDL2 is a git submodule, so clone with `git clone --recurse-submodules`, or run
+SDL2, SDL_mixer, SDL_net and Chocolate Doom are git submodules, so clone with `git clone --recurse-submodules`, or run
 `git submodule update --init` in an existing clone.
 
 - Android Studio: open this folder and press Run. It offers to install the NDK and CMake if missing.
 - Command line: `./gradlew assembleDebug` (needs the Android SDK, NDK 27.3.13750724, CMake 3.22.1 and Java 17+).
+- The first build downloads Freedoom 0.13.0 (about 60 MB) into `.downloads/`.
 - Or download the APK from the latest run in the **Actions** tab.
 
 ## License
 
 GPLv3. See [LICENSE](LICENSE). "Doom" is a trademark of id Software; this project is not affiliated with id Software, ZeniMax or Bethesda.
 
-Third-party code: [SDL2](https://libsdl.org) (zlib license, compatible with GPLv3) in `third_party/SDL`.
+Third-party code and data, all compatible with GPLv3:
+- [SDL2](https://libsdl.org), [SDL_mixer](https://github.com/libsdl-org/SDL_mixer), [SDL_net](https://github.com/libsdl-org/SDL_net) (zlib license) in `third_party/`.
+- [Chocolate Doom](https://github.com/chocolate-doom/chocolate-doom) (GPLv2 or later) in `third_party/chocolate-doom`.
+- [Freedoom](https://freedoom.github.io/) game data (BSD-style license), downloaded at build time and shipped in the APK.

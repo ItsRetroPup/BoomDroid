@@ -21,6 +21,11 @@
         android:isGame="true"
         android:appCategory="game">
 
+        <!-- Settings for SDL, read when the engine starts (SDL_ENV.<name> becomes the
+             environment variable <name>). TRAP_BACK_BUTTON=1: Android's Back gesture is
+             passed to the game instead of closing it mid-level. Quit from the game's menu. -->
+        <meta-data android:name="SDL_ENV.SDL_ANDROID_TRAP_BACK_BUTTON" android:value="1" />
+
         <!-- The launcher (game list).
              exported="true" lets the home screen start it.
              configChanges stops Android from destroying and rebuilding the screen
@@ -35,7 +40,7 @@
             </intent-filter>
         </activity>
 
-        <!-- The engine screen (milestone 2: the native "hello" test).
+        <!-- The engine screen (Chocolate Doom).
              process=":engine": runs in a separate process, so a crash or exit in C code
                can't take the launcher down with it.
              exported="false": only BoomDroid itself may start it.

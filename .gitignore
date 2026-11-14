@@ -8,6 +8,8 @@ local.properties
 .idea/
 *.iml
 .DS_Store
+# Files the build downloads (Freedoom), kept between clean builds.
+.downloads/
 # Native build output (from milestone 2 onward).
 .cxx/
 .externalNativeBuild/

@@ -5,8 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.itsretropup.boomdroid.data.Game
-import io.github.itsretropup.boomdroid.data.placeholderGames
+import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.EngineActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.itsretropup.boomdroid.ui.GameListScreen
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 
@@ -24,21 +26,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BoomDroidTheme {
-                GameListScreen(onLaunch = ::launchNativeTest)
+                GameListScreen(onLaunch = ::launchGame)
             }
         }
     }
 
     /**
-     * Starts the native test screen for [game]. The list of strings becomes `argv` in the
-     * C `main()`. Each game gets a different start colour, so you can see the arguments
-     * really arrived on the C side.
+     * Gets [game]'s files ready and starts Chocolate Doom.
+     *
+     * `suspend` means this function can pause without freezing the screen. The slow part
+     * (copying a 28 MB WAD) runs on [Dispatchers.IO], a pool of background threads meant
+     * for file and network work; when it finishes, we come back to the main thread to
+     * start the next screen. If we copied on the main thread, the UI would freeze and
+     * Android could show "BoomDroid isn't responding".
      */
-    private fun launchNativeTest(game: Game) {
-        val args = listOf(
-            "-game", game.id,
-            "-startcolour", placeholderGames.indexOf(game).toString(),
-        )
+    private suspend fun launchGame(game: Game) {
+        val args = withContext(Dispatchers.IO) {
+            val iwad = ChocolateDoom.installBundledIwad(this@MainActivity, game.iwadFile)
+            ChocolateDoom.arguments(this@MainActivity, iwad)
+        }
         startActivity(EngineActivity.intent(this, args))
     }
 }
