@@ -150,7 +150,8 @@ fun SettingsScreen(
             "BoomDroid $version. Free software under the GNU GPL version 3.\n" +
                 "Fonts: New Rocker by Pablo Impallari, Brenda Gallo and Rodrigo Fuenzalida, and " +
                 "Barlow by Jeremy Tribby, both under the SIL Open Font License 1.1.\n" +
-                "Engines: Chocolate Doom and UZDoom. Freedoom by the Freedoom project.",
+                "Engines: Chocolate Doom and UZDoom. Freedoom by the Freedoom project.\n" +
+                "Sound files: libsndfile and mpg123 (GNU LGPL), Ogg, Vorbis, FLAC and Opus (BSD).",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

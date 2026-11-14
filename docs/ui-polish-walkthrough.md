@@ -347,3 +347,49 @@ systems don't allow (`/ \ : * ? " < > |`) for `_`, so any profile name works.
    Open Doom II, **Artwork**, pick DOOM II, then a Wide picture. The tile changes.
 9. In a profile (say Brutal Doom), **Artwork**: search finds the mod by the profile's name. Pin
    the profile to see its picture on the home page.
+
+## Fixes from testing on the Duo
+
+### Typed text was lost when backing out (TextEntry.kt)
+
+The text box (profile name, SteamGridDB key, artwork search) only handed back what you typed
+when you pressed the keyboard's Done key. Pressing B closed it and threw the text away. Now
+it saves however you leave it:
+
+- **Done or Enter**: saves, as before.
+- **B**: a `BackHandler` inside the box catches Back while the box is open, saves, and closes
+  the box (instead of leaving the screen). Android's own rule is that the first B closes the
+  on-screen keyboard, so with the keyboard up it's B twice.
+- **Moving off it with the D-pad**: `onFocusChanged` notices the box lost the cursor.
+- **The screen closing**: `DisposableEffect`'s `onDispose` runs when the box disappears.
+
+The last two only save if you changed something, so passing through doesn't count. A
+`finished` flag makes sure we only save once, because several of these can happen together
+(Done closes the keyboard, which can move the cursor). `rememberUpdatedState` is there because
+the Back and dispose code runs later than it's written, and must see the newest text.
+
+### Brutal Doom had music but no sound effects (audio-codecs.cmake)
+
+UZDoom reads Doom's original sound format itself, but hands everything else (WAV, OGG, FLAC,
+MP3) to two libraries, libsndfile and mpg123, which it expects to find installed on the
+computer. Android doesn't have them, so those sounds were silently skipped. Brutal Doom's
+effects are WAV and OGG; its music is MIDI, which UZDoom plays itself.
+
+The new `uzdoom/src/main/cpp/audio-codecs.cmake` compiles them into the app:
+
+- **libsndfile 1.2.2** (new submodule, `third_party/libsndfile`, LGPL) reads WAV, OGG Vorbis,
+  FLAC and Opus.
+- It needs the Xiph libraries **Ogg, Vorbis, FLAC and Opus**, and UZDoom wants **mpg123**
+  for MP3. SDL_mixer already keeps copies of all five in `third_party/SDL_mixer/external`, so
+  we reuse those.
+- Each library's build asks for the others with `find_package(...)`, which normally searches
+  the computer. `FetchContent_Declare(... OVERRIDE_FIND_PACKAGE)` answers "it's this folder",
+  so they find each other, and UZDoom's music library (ZMusic) finds them too.
+- `DYN_SNDFILE OFF` and `DYN_MPG123 OFF` tell ZMusic to link them in rather than look for
+  them at run time.
+- A few small adapters: ZMusic expects a target named `mpg123` and a variable spelled
+  `SNDFILE_FOUND`, and libsndfile writes `#include <opus/opus.h>`, which needs a folder link
+  (the same trick as SDL2's headers).
+
+It was checked on a PC first: a small test program wrote and read back an OGG, FLAC, WAV
+and Opus file through the same build setup.
