@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -31,6 +32,10 @@ interface GameFileDao {
 
     @Insert
     suspend fun insert(file: GameFile): Long
+
+    /** Saves changes to an existing row (found by its id). Used when files move folder. */
+    @Update
+    suspend fun update(file: GameFile)
 
     @Delete
     suspend fun delete(file: GameFile)

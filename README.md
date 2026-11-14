@@ -8,14 +8,20 @@ Final Doom, Heretic, Hexen) are never included: import your own copies of the ga
 
 ## Status
 
-**Milestone 5: profiles and mod load order.** Freedoom: Phase 1 and Phase 2 are playable with
-[Chocolate Doom](https://www.chocolate-doom.org/) and the built-in controller. Import your own
-Doom, Doom II, TNT: Evilution or The Plutonia Experiment IWAD and it becomes playable too.
-Make profiles for a game: pick mods (PWADs and .deh patches), put them in the order they should
-load, and play. PK3 mods arrive with UZDoom in milestone 6.
+**Data folder wizard.** Freedoom: Phase 1 and Phase 2 are playable out of the box. Import your
+own Doom, Doom II, Final Doom, Heretic or Hexen game files to play them too. Doom games run in
+[Chocolate Doom](https://www.chocolate-doom.org/), and Heretic, Hexen and anything with a PK3 mod
+run in [UZDoom](https://github.com/UZDoom/UZDoom). Make profiles for a game: pick mods (WADs,
+PK3s, .deh patches), put them in the order they should load, and play.
+
+On first launch a wizard asks where to keep everything: one BoomDroid folder (internal storage
+or an SD card) with `iwads`, `mods`, `saves` and `configs` inside. BoomDroid adds any games and
+mods it finds in that folder, including ones you copy there over USB.
+
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
-[milestone 4](docs/milestone-4-walkthrough.md), [milestone 5](docs/milestone-5-walkthrough.md).
+[milestone 4](docs/milestone-4-walkthrough.md), [milestone 5](docs/milestone-5-walkthrough.md),
+[milestone 6](docs/milestone-6-walkthrough.md), [data folder wizard](docs/onboarding-walkthrough.md).
 
 | # | Milestone | State |
 |---|-----------|-------|
@@ -24,16 +30,18 @@ Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-wal
 | 3 | First engine: Chocolate Doom + Freedoom | done |
 | 4 | Library and WAD import | done |
 | 5 | Profiles and mod load order | done |
-| 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | next |
-| 7 | Polish and GitHub release | |
+| 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | done |
+| 7a | Onboarding wizard: one data folder | in progress |
+| 7b | UI polish (Doom-style logo font) | |
+| 7c | v0.9 beta on GitHub releases | |
 
 ## Building
 
-SDL2, SDL_mixer, SDL_net and Chocolate Doom are git submodules, so clone with `git clone --recurse-submodules`, or run
+SDL2, SDL_mixer, SDL_net, Chocolate Doom, UZDoom and OpenAL Soft are git submodules, so clone with `git clone --recurse-submodules`, or run
 `git submodule update --init` in an existing clone.
 
 - Android Studio: open this folder and press Run. It offers to install the NDK and CMake if missing.
-- Command line: `./gradlew assembleDebug` (needs the Android SDK, NDK 27.3.13750724, CMake 3.22.1 and Java 17+).
+- Command line: `./gradlew assembleDebug` (needs the Android SDK, NDK 27.3.13750724, CMake 3.22.1 and 3.31.6, Java 17+, and a C/C++ compiler for UZDoom's build tools).
 - The first build downloads Freedoom 0.13.0 (about 60 MB) into `.downloads/`.
 - Unit tests: `./gradlew testDebugUnitTest` (runs on your computer, no phone needed).
 - Or download the APK from the latest run in the **Actions** tab.

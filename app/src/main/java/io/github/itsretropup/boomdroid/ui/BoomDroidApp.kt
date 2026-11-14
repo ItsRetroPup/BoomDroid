@@ -57,6 +57,8 @@ class AppActions(
     val duplicateProfile: suspend (Profile) -> Long = { 0 },
     val saveProfile: suspend (Profile) -> Unit = {},
     val deleteProfile: suspend (Profile) -> Unit = {},
+    /** Opens the onboarding wizard again, to move BoomDroid's files to another folder. */
+    val changeFolder: () -> Unit = {},
 )
 
 /**
@@ -157,6 +159,7 @@ fun BoomDroidApp(
                         modCount = mods(files).size,
                         onOpen = { openEntry(it) },
                         onImport = actions.import,
+                        onChangeFolder = actions.changeFolder,
                     )
 
                     is Screen.Game -> {
