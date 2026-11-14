@@ -24,14 +24,19 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      # Checks every gradle-wrapper.jar in the checkout against Gradle's list of official
+      # jars, to catch a tampered one. SDL's sample project (third_party/SDL/android-project)
+      # has its own wrapper jar that isn't on that list. We never run it, so we allow exactly
+      # that one file by its SHA-256 fingerprint. Update this if an SDL upgrade changes the jar.
+      - name: Validate Gradle wrapper jars
+        uses: gradle/actions/wrapper-validation@v4
+        with:
+          allow-checksums: 2c23278a62dc9f96ab11bee897d9f53e6479d6419135e4560ce822a6431df5e5
+
       - name: Set up Gradle (with caching)
         uses: gradle/actions/setup-gradle@v4
         with:
-          # This step checks every gradle-wrapper.jar in the checkout against Gradle's list of
-          # official ones, to catch tampered jars. SDL's sample project (third_party/SDL/android-project)
-          # has its own wrapper jar that isn't on that list. We never run it, so we allow exactly
-          # that one file by its SHA-256 fingerprint. Update this if SDL is upgraded and the jar changes.
-          allow-checksums: 2c23278a62dc9f96ab11bee897d9f53e6479d6419135e4560ce822a6431df5e5
+          validate-wrappers: false   # already done, with the exception, in the step above
 
       # The build machine has an Android SDK but maybe not our exact NDK and CMake,
       # so install them (quick if they're already there).

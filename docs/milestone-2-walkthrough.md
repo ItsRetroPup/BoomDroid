@@ -165,7 +165,7 @@ launcher's colour behind the game.
 - `submodules: recursive` on checkout, otherwise SDL's folder would be empty and CMake would fail.
 - A step that installs exactly NDK 27.3.13750724 and CMake 3.22.1 with `sdkmanager`, so the
   build doesn't depend on what GitHub happened to preinstall.
-- `allow-checksums` on the Gradle setup step. That step checks every `gradle-wrapper.jar`
+- A separate "Validate Gradle wrapper jars" step with `allow-checksums`. It checks every `gradle-wrapper.jar`
   in the checkout against Gradle's list of official jars, so a tampered one can't sneak in.
   SDL's sample project ships a wrapper jar that isn't on the list. We never run it, so we
   allow exactly that one file by its SHA-256 fingerprint rather than switching the check off.
