@@ -184,7 +184,10 @@ the profile is pinned, and reads "Unpin".
 Remembers when you last pressed a button (MainActivity tells it about every press), and writes
 each press and each cursor move to Android's log under the tag `BoomDroidFocus`. With the
 handheld plugged in, `adb logcat -s BoomDroidFocus` shows exactly what moved the cursor and
-why, which is how we'd track down a cursor problem on a real device.
+why, which is how we'd track down a cursor problem on a real device. On the Duo those lines
+never showed up in the system log, so it also writes them to a file in BoomDroid's private
+folder, started fresh at each launch. For a debug build, read it with
+`adb shell run-as io.github.itsretropup.boomdroid cat files/focus-log.txt`.
 
 ### `MainActivity.kt` (changed)
 Loads the settings and creates the sounds in `onCreate`, frees the sounds in `onDestroy`,

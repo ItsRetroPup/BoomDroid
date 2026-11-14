@@ -124,7 +124,8 @@ class MainActivity : ComponentActivity() {
         // Draw behind the status and navigation bars; the Scaffold in BoomDroidApp
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
-        PlayerInput.log("BoomDroid started")   // proves the focus log is reaching logcat
+        PlayerInput.start(this)
+        PlayerInput.log("BoomDroid started")   // proves the focus log is working
         ui = SettingsStore.load(this)
         steamGridKey = SteamGridKey.load(this)
         sounds = MenuSounds(this).also { it.enabled = ui.sounds }
