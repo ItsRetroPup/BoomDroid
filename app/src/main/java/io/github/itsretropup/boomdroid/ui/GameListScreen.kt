@@ -27,6 +27,7 @@ fun GameListScreen(
     modCount: Int,
     onOpen: (LibraryEntry) -> Unit,
     onImport: () -> Unit,
+    onChangeFolder: () -> Unit = {},
 ) {
     // LazyColumn only builds the rows that are on screen, and it scrolls by itself
     // to keep the focused row visible as you press down.
@@ -55,6 +56,15 @@ fun GameListScreen(
                     "$modCount mod${if (modCount == 1) "" else "s"} imported",
                 badge = "+",
                 onSelect = onImport,
+            )
+        }
+        // And one to see or change where BoomDroid keeps its files (the onboarding wizard).
+        item(key = "folder") {
+            ListCard(
+                title = "Data folder",
+                subtitle = "Where your games, mods and saves are kept",
+                badge = "Change",
+                onSelect = onChangeFolder,
             )
         }
     }

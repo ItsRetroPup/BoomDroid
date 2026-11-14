@@ -4,22 +4,22 @@ import android.content.Context
 import java.io.File
 
 /**
- * Where BoomDroid keeps files. Everything lives in the app's own folder on shared storage,
- * Android/data/io.github.itsretropup.boomdroid/files/:
+ * Where BoomDroid keeps files: the data folder chosen in the onboarding wizard
+ * ([DataFolder]), for example /storage/emulated/0/BoomDroid, holding:
  *
  *   iwads/     game files (Freedoom, plus the ones you import)
- *   mods/      PWADs, PK3s and DeHackEd patches you import (used from milestone 5)
- *   saves/     saved games, one folder per engine and game
+ *   mods/      PWADs, PK3s and DeHackEd patches you import
+ *   saves/     saved games, one folder per engine and game or profile
  *   configs/   engine settings files
  *
- * Why this folder? Android gives every app this folder without asking for any permission,
- * and deletes it when the app is uninstalled. Over USB on a computer you can still see it,
- * which makes backing up saves easy.
+ * Until the wizard has run (and for anyone who picks it), it's BoomDroid's own folder,
+ * Android/data/io.github.itsretropup.boomdroid/files/, which needs no permission but is
+ * deleted when the app is uninstalled.
+ *
+ * [root] can be given directly, which the folder mover uses to talk about the old and new
+ * folders at the same time.
  */
-class Storage(context: Context) {
-    // getExternalFilesDir can return null if shared storage isn't available (very rare);
-    // then fall back to the app's private internal folder.
-    val root: File = context.getExternalFilesDir(null) ?: context.filesDir
+class Storage(context: Context, val root: File = DataFolder.chosen(context) ?: DataFolder.appFolder(context)) {
 
     val iwads = dir("iwads")
     val mods = dir("mods")
@@ -36,7 +36,8 @@ class Storage(context: Context) {
         val newConfig = File(configs, "chocolate-doom")
         if (oldConfig.exists() && !newConfig.exists()) oldConfig.copyRecursively(newConfig)
         oldConfig.deleteRecursively()
-        File(context.filesDir, "iwads").deleteRecursively()
+        // (Unless the data folder *is* the private folder, on a device with no shared storage.)
+        if (root != context.filesDir) File(context.filesDir, "iwads").deleteRecursively()
         // Chocolate Doom's saves from milestone 3 were in <internal>/savegames/<wad name>/.
         val oldSaves = File(context.filesDir, "savegames")
         if (oldSaves.exists()) {

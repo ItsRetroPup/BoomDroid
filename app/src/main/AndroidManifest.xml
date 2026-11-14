@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The manifest tells Android what is inside the APK: its screens (activities),
      the hardware it needs, and how it should appear in the launcher. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Handhelds have touch screens, but BoomDroid must not REQUIRE one,
          and a gamepad is welcome but optional (phones without one still install it). -->
@@ -12,14 +13,36 @@
     <!-- SDL can rumble controllers. Harmless now, used by the engines later. -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Storage, for a data folder outside BoomDroid's own app folder (the onboarding wizard).
+         The engines open files by path, like on a PC, so they need real file access:
+           Android 11+: "All files access" (MANAGE_EXTERNAL_STORAGE), switched on by the player
+             in Settings. Google Play limits which apps may use it; BoomDroid ships on GitHub,
+             like other emulator frontends that do the same. tools:ignore silences the build
+             tool's Play Store warning about it.
+           Android 10 and older: the classic storage permissions. maxSdkVersion: newer Android
+             ignores them, so don't ask there. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
     <application
         android:allowBackup="true"
+        android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.BoomDroid"
         android:isGame="true"
         android:appCategory="game">
+        <!-- requestLegacyExternalStorage (above): on Android 10, lets the classic storage
+             permission reach real file paths everywhere, as it did before Android 10. Newer
+             Android ignores it and uses All files access instead. -->
 
         <!-- Settings for SDL, read when the engine starts (SDL_ENV.<name> becomes the
              environment variable <name>). TRAP_BACK_BUTTON=1: Android's Back gesture is

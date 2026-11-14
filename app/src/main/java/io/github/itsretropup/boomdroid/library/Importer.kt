@@ -23,7 +23,7 @@ sealed interface ImportResult {
 }
 
 /**
- * Copies files the player picked into BoomDroid's storage and records them in the database.
+ * Copies files the player picked into BoomDroid's data folder and records them in the database.
  *
  * The file picker doesn't give us a file *path*. It gives a content [Uri], a kind of ticket
  * that lets us read that one file through Android's ContentResolver, wherever it really is
@@ -94,16 +94,16 @@ class Importer(private val context: Context, private val dao: GameFileDao) {
     } }
 
     /**
-     * Brings the database in line with what's really in the iwads/ and mods/ folders.
+     * Brings the database in line with what's really in the data folder.
      *
-     * Why? You can also copy files in with a computer over USB, into
-     * Android/data/io.github.itsretropup.boomdroid/files/iwads (or mods). That's the only way
-     * to bring in files the picker can't reach, such as ones inside another app's
-     * Android/data folder, which Android hides from every picker. This finds such files
-     * and adds them. It also removes rows whose file was deleted. Returns how many files it added.
+     * Why? You can also put files in the folder yourself: with a computer over USB, or a file
+     * manager, in iwads/, mods/ or any folder of your own inside it (like "BoomDroid/doom
+     * wads/"). This finds them and adds them to the library where they are; nothing is
+     * moved. It also removes rows whose file was deleted. Returns how many files it added.
      *
      * Files already in the database are skipped by path, so this is quick: only new files
-     * are read and fingerprinted.
+     * are read and fingerprinted. saves/, configs/ and hidden folders aren't looked in
+     * (see [FolderPaths.isScannedFolder]).
      */
     suspend fun syncFolders(): Int = lock.withLock { withContext(Dispatchers.IO) {
         val storage = Storage(context)
@@ -113,9 +113,16 @@ class Importer(private val context: Context, private val dao: GameFileDao) {
 
         val known = rows.map { it.path }.toSet()
         // The Freedoom copies the launcher itself makes (from the APK) aren't imports.
-        val bundled = KnownGame.entries.filter { it.bundled }.map { it.defaultFileName }.toSet()
-        val loose = storage.iwads.listFiles().orEmpty().filter { it.name !in bundled } +
-            storage.mods.listFiles().orEmpty()
+        val bundled = KnownGame.entries.filter { it.bundled }
+            .map { File(storage.iwads, it.defaultFileName).absolutePath }.toSet()
+        val root = storage.root
+        // walkTopDown visits every file and folder below root; onEnter decides which folders
+        // it goes into.
+        val loose = root.walkTopDown()
+            .onEnter { dir -> FolderPaths.isScannedFolder(dir.relativeTo(root).invariantSeparatorsPath) }
+            .filter { it.isFile && it.absolutePath !in bundled }
+            .filter { FolderPaths.isScannedFile(it.relativeTo(root).invariantSeparatorsPath) }
+            .toList()
         var added = 0
         for (file in loose) {
             if (!file.isFile || file.absolutePath in known || file.name.endsWith(".partial")) continue

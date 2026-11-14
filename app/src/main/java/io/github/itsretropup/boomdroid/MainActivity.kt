@@ -1,12 +1,15 @@
 package io.github.itsretropup.boomdroid
 
+import android.Manifest
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,7 +22,9 @@ import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.ModFile
 import io.github.itsretropup.boomdroid.engine.UzDoom
 import io.github.itsretropup.boomdroid.library.Engine
+import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.EntryState
+import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.FileKind
 import io.github.itsretropup.boomdroid.library.GameFilePicker
 import io.github.itsretropup.boomdroid.library.ImportResult
@@ -31,6 +36,8 @@ import io.github.itsretropup.boomdroid.library.db.LibraryDatabase
 import io.github.itsretropup.boomdroid.library.db.Profile
 import io.github.itsretropup.boomdroid.ui.AppActions
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
+import io.github.itsretropup.boomdroid.ui.OnboardingScreen
+import io.github.itsretropup.boomdroid.ui.SetupStep
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -63,11 +70,45 @@ class MainActivity : ComponentActivity() {
         if (uris.isNotEmpty()) importFiles(uris)
     }
 
+    // --- Onboarding wizard (see ui/OnboardingScreen.kt) ----------------------------------------
+
+    /** The wizard's current step, or null when the game list is showing. */
+    private var setup by mutableStateOf<SetupStep?>(null)
+    /** True the very first time, before any folder was chosen (B can't back out then). */
+    private var firstRun by mutableStateOf(false)
+
+    /** Android's folder picker, for "Choose another folder". */
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult  // backed out of the picker
+        val folder = DataFolder.folderFromPicker(this, uri)
+        if (folder == null) {
+            setup = SetupStep.Choose("That folder can't be used: pick one on this device or its SD card.")
+        } else {
+            chooseFolder(folder)
+        }
+    }
+
+    /** Android 10 and older: the storage permission pop-up. Android 11+ uses a Settings screen. */
+    private val askStorage = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        continueAfterPermission()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Draw behind the status and navigation bars; the Scaffold in BoomDroidApp
         // then adds padding so nothing important hides under them.
         enableEdgeToEdge()
+        // First launch (no folder chosen yet), or the chosen folder can't be used any more
+        // (SD card removed, permission taken away): show the wizard instead of the game list.
+        val chosen = DataFolder.chosen(this)
+        if (chosen == null) {
+            firstRun = true
+            setup = SetupStep.Choose()
+        } else if (!DataFolder.isUsable(this, chosen)) {
+            firstRun = true
+            setup = SetupStep.Choose("BoomDroid can't open ${chosen.absolutePath} any more. " +
+                "Put the SD card back, or give permission again, or choose another folder.")
+        }
         setContent {
             // Watch the database: every time a file is imported, `files` gets the new list
             // and the screen is redrawn with it. `initial` is what to show until the first
@@ -75,7 +116,22 @@ class MainActivity : ComponentActivity() {
             val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
             val profiles by database.profiles().observeAll().collectAsState(initial = emptyList())
             BoomDroidTheme {
-                BoomDroidApp(
+                // The wizard when it's running, otherwise the launcher.
+                val step = setup
+                if (step != null) {
+                    OnboardingScreen(
+                        step = step,
+                        current = DataFolder.chosen(this),
+                        suggestions = DataFolder.suggestions(this),
+                        isFirstRun = firstRun,
+                        onPick = ::chooseFolder,
+                        onPickOther = { pickFolder.launch(null) },
+                        onKeepInApp = { chooseFolder(DataFolder.appFolder(this)) },
+                        onGrant = ::askForPermission,
+                        onFinish = { setup = null; firstRun = false },
+                        onCancel = { setup = null },
+                    )
+                } else BoomDroidApp(
                     files = files,
                     profiles = profiles,
                     notice = notice,
@@ -87,6 +143,7 @@ class MainActivity : ComponentActivity() {
                         duplicateProfile = ::duplicateProfile,
                         saveProfile = { database.profiles().update(it) },
                         deleteProfile = { database.profiles().delete(it) },
+                        changeFolder = { setup = SetupStep.Choose() },
                     ),
                 )
             }
@@ -128,9 +185,66 @@ class MainActivity : ComponentActivity() {
      */
     override fun onResume() {
         super.onResume()
+        // Coming back from Android's "All files access" screen?
+        if (setup is SetupStep.NeedsPermission) continueAfterPermission()
+        // Don't scan while the wizard is open: it may be moving files around, or the folder
+        // may not be usable (and scanning it would wrongly think every file was deleted).
+        if (setup != null) return
         lifecycleScope.launch {
             val added = importer.syncFolders()
             if (added > 0) notice = "Found $added new file${if (added == 1) "" else "s"} in BoomDroid's folders."
+        }
+    }
+
+    /** The player picked [folder] in the wizard: check permission, then move and scan. */
+    private fun chooseFolder(folder: File) {
+        if (DataFolder.hasAccess(this, folder)) moveTo(folder)
+        else setup = SetupStep.NeedsPermission(folder)
+    }
+
+    private fun askForPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startActivity(DataFolder.allFilesAccessIntent(this))   // onResume continues
+        } else {
+            askStorage.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        }
+    }
+
+    private fun continueAfterPermission() {
+        val step = setup as? SetupStep.NeedsPermission ?: return
+        if (DataFolder.hasAccess(this, step.folder)) moveTo(step.folder)
+        // Otherwise stay on the permission step, so the player can try again.
+    }
+
+    /**
+     * Moves everything from the current data folder into [folder], makes it the data folder,
+     * and scans it for games and mods. Runs in the background, updating the progress line.
+     */
+    private fun moveTo(folder: File) {
+        lifecycleScope.launch {
+            setup = SetupStep.Working("Getting ${folder.absolutePath} ready...", null)
+            try {
+                val (moved, found) = withContext(Dispatchers.IO) {
+                    if (!folder.isDirectory && !folder.mkdirs()) error("couldn't create ${folder.absolutePath}")
+                    if (!folder.canWrite()) error("BoomDroid can't write to ${folder.absolutePath}")
+                    val old = Storage(this@MainActivity).root
+                    val moved = FolderMover(database.gameFiles()).move(old, folder) { p ->
+                        // Progress comes from the background thread; Compose state can be set
+                        // from any thread, and the screen redraws on the main one.
+                        if (p.total > 0) setup = SetupStep.Working(
+                            "Moving your files... ${p.done} of ${p.total}  ${p.current}",
+                            p.done.toFloat() / p.total,
+                        )
+                    }
+                    DataFolder.save(this@MainActivity, folder)
+                    Storage(this@MainActivity)   // creates iwads/, mods/, saves/, configs/
+                    setup = SetupStep.Working("Looking for games and mods...", null)
+                    moved to importer.syncFolders()
+                }
+                setup = SetupStep.Done(folder, moved, found)
+            } catch (e: Exception) {
+                setup = SetupStep.Choose("That didn't work: ${e.message ?: e}. Your files are where they were.")
+            }
         }
     }
 
