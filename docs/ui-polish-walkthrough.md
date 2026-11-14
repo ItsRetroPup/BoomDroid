@@ -393,3 +393,10 @@ The new `uzdoom/src/main/cpp/audio-codecs.cmake` compiles them into the app:
 
 It was checked on a PC first: a small test program wrote and read back an OGG, FLAC, WAV
 and Opus file through the same build setup.
+
+### The cursor started on a game, then jumped to the first pin (MainActivity.kt)
+
+The focus log from the Duo showed the home page first drawn with no pins, so the first game
+took the cursor; about 300 ms later the profiles arrived from the database and the cursor
+moved to the first pin. The database lists start as `null` ("not loaded yet") instead of
+empty lists, and the launcher waits until both have arrived, so it's drawn once, with its pins.

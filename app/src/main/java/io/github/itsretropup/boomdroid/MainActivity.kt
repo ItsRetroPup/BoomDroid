@@ -142,10 +142,15 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             // Watch the database: every time a file is imported, `files` gets the new list
-            // and the screen is redrawn with it. `initial` is what to show until the first
-            // answer arrives (a fraction of a second).
-            val files by database.gameFiles().observeAll().collectAsState(initial = emptyList())
-            val profiles by database.profiles().observeAll().collectAsState(initial = emptyList())
+            // and the screen is redrawn with it. `initial` is what we have until the first
+            // answer arrives (a fraction of a second): null, meaning "not loaded yet". We wait
+            // for both before drawing the launcher, so it doesn't appear with no pins and then
+            // jump (and move the cursor) when they arrive.
+            val loadedFiles by database.gameFiles().observeAll().collectAsState(initial = null)
+            val loadedProfiles by database.profiles().observeAll().collectAsState(initial = null)
+            // Copies in plain vals, so Kotlin can tell they stay non-null after the check below.
+            val files = loadedFiles
+            val profiles = loadedProfiles
             // Hand the sounds and the art loader to every card and tile inside.
             CompositionLocalProvider(
                 LocalMenuSounds provides sounds,
@@ -174,7 +179,7 @@ class MainActivity : ComponentActivity() {
                             onFinish = { setup = null; firstRun = false },
                             onCancel = { setup = null },
                         )
-                    } else BoomDroidApp(
+                    } else if (files != null && profiles != null) BoomDroidApp(
                         files = files,
                         profiles = profiles,
                         settings = ui,
