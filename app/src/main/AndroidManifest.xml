@@ -7,6 +7,10 @@
          and a gamepad is welcome but optional (phones without one still install it). -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <!-- SDL draws with OpenGL ES 2.0. Every handheld has it; declaring it is good manners. -->
+    <uses-feature android:glEsVersion="0x00020000" />
+    <!-- SDL can rumble controllers. Harmless now, used by the engines later. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
@@ -17,7 +21,7 @@
         android:isGame="true"
         android:appCategory="game">
 
-        <!-- The one and only screen for milestone 1.
+        <!-- The launcher (game list).
              exported="true" lets the home screen start it.
              configChanges stops Android from destroying and rebuilding the screen
              when a controller is plugged in or the device rotates. -->
@@ -30,6 +34,22 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The engine screen (milestone 2: the native "hello" test).
+             process=":engine": runs in a separate process, so a crash or exit in C code
+               can't take the launcher down with it.
+             exported="false": only BoomDroid itself may start it.
+             screenOrientation="sensorLandscape": games are landscape; either way up is fine.
+             preferMinimalPostProcessing: asks connected TVs/displays for "game mode" (less lag).
+             configChanges: same reason as above; SDL copes with these itself. -->
+        <activity
+            android:name=".engine.EngineActivity"
+            android:process=":engine"
+            android:exported="false"
+            android:theme="@style/Theme.BoomDroid.Engine"
+            android:screenOrientation="sensorLandscape"
+            android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
     </application>
 
 </manifest>
