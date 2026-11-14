@@ -119,7 +119,11 @@ CMake runs this right after UZDoom's `project(UZDoom)` line. In order:
    you *redefine a command*, so our `add_executable` turns `zdoom` into
    `add_library(zdoom SHARED ...)` and passes everything else to the real one (`_add_executable`).
 6. **Finishing touches**, run at the very end with `cmake_language(DEFER ...)`, once the target
-   exists. Add our C file, the `seteuid` wrap, and Android's `log` library.
+   exists. Add our C file, the `seteuid` wrap, Android's `log` library, and `-static-openmp`.
+   UZDoom uses OpenMP to spread some work over several CPU cores. By default the NDK links it
+   as a separate `libomp.so` that isn't in the APK. The first build on the Duo stopped with
+   "libomp.so not found" for exactly that reason. `-static-openmp` puts OpenMP inside
+   `libuzdoom.so`.
    - Two small details: UZDoom's own file uses the old `target_link_libraries(zdoom x)` form,
      and CMake doesn't allow mixing that with the `PRIVATE` form on one target, so we use the
      old form too.

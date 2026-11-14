@@ -145,6 +145,12 @@ function(boomdroid_finish_uzdoom)
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_uzdoom.c TARGET_DIRECTORY zdoom
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_link_options(zdoom PRIVATE "-Wl,--wrap=seteuid")
+    # UZDoom finds OpenMP (a library that spreads loops over several CPU cores) and uses it.
+    # The NDK links OpenMP as a separate libomp.so by default, and that file isn't in the APK,
+    # so the game failed to start. -static-openmp copies OpenMP into libuzdoom.so instead.
+    if(ANDROID)
+        target_link_options(zdoom PRIVATE -static-openmp)
+    endif()
     # Read boomdroid_compat.h before every source file (Linux functions Android 8 lacks).
     # "SHELL:" keeps "-include <file>" together as one option with two parts.
     target_compile_options(zdoom PRIVATE "SHELL:-include ${BOOMDROID_CPP}/boomdroid_compat.h")
