@@ -38,34 +38,63 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import io.github.itsretropup.boomdroid.data.Availability
-import io.github.itsretropup.boomdroid.data.Game
-import io.github.itsretropup.boomdroid.data.placeholderGames
+import io.github.itsretropup.boomdroid.library.EntryState
+import io.github.itsretropup.boomdroid.library.LibraryEntry
+import io.github.itsretropup.boomdroid.library.buildLibrary
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 import io.github.itsretropup.boomdroid.ui.theme.BoomOrange
 import kotlinx.coroutines.launch
 
 /**
- * The launcher's main screen: a list of games you move through with the D-pad.
+ * The launcher's main screen: your games, then an "Import files" row.
  *
- * Pressing A on an included game calls [onLaunch], which starts Chocolate Doom. The screen
- * itself doesn't know how launching works: it only reports *which* game was picked. Keeping
- * UI and "what happens next" apart makes the screen easy to preview and to reuse.
+ * The screen doesn't know how launching or importing work. It only reports what the player
+ * picked through [onLaunch] and [onImport], and shows what it's given: the [entries], the
+ * number of imported mods, and a [notice] such as the result of the last import. Keeping UI
+ * and "what happens next" apart makes the screen easy to preview and to reuse.
  */
 @Composable
 fun GameListScreen(
-    games: List<Game> = placeholderGames,
-    // `suspend` because launching can take a moment (the first time, the WAD is copied).
-    onLaunch: suspend (Game) -> Unit = {},  // default does nothing, so the @Preview still works
+    entries: List<LibraryEntry>,
+    modCount: Int = 0,
+    notice: String? = null,
+    // `suspend` because launching can take a moment (the first time, Freedoom is copied).
+    onLaunch: suspend (LibraryEntry) -> Unit = {},
+    onImport: () -> Unit = {},
+    onDismissNotice: () -> Unit = {},
 ) {
     // `remember { mutableStateOf(...) }` is Compose's memory: when `selected` changes,
     // Compose redraws only the parts of the screen that read it.
-    var selected by remember { mutableStateOf<Game?>(null) }
+    var selected by remember { mutableStateOf<LibraryEntry?>(null) }
     var status by remember { mutableStateOf<LaunchStatus>(LaunchStatus.Idle) }
 
     // A coroutine scope tied to this screen: work started here is cancelled automatically
     // if the screen goes away, so nothing keeps running for a screen nobody can see.
     val scope = rememberCoroutineScope()
+
+    fun select(entry: LibraryEntry) {
+        selected = entry
+        onDismissNotice()  // a new choice replaces the old message
+        when (entry.state) {
+            EntryState.Bundled, is EntryState.Ready -> {
+                if (status == LaunchStatus.Preparing) return  // already starting a game
+                status = LaunchStatus.Preparing
+                scope.launch {
+                    status = try {
+                        onLaunch(entry)
+                        LaunchStatus.Idle
+                    } catch (e: Exception) {
+                        // e.g. storage full. Show it instead of crashing.
+                        LaunchStatus.Failed(e.message ?: e.toString())
+                    }
+                }
+            }
+            // A locked game: open the file picker so the player can import it.
+            EntryState.Locked -> onImport()
+            // Heretic/Hexen: imported, but there's no engine for them yet. The status line says so.
+            is EntryState.NeedsEngine -> Unit
+        }
+    }
 
     // Scaffold handles the screen edges for us (status bar, navigation bar, display cutouts).
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
@@ -96,36 +125,51 @@ fun GameListScreen(
                 contentPadding = PaddingValues(vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                itemsIndexed(games, key = { _, game -> game.id }) { index, game ->
-                    GameCard(
-                        game = game,
+                itemsIndexed(entries, key = { _, entry -> entry.game.name }) { index, entry ->
+                    val (subtitle, badge) = describe(entry)
+                    ListCard(
+                        title = entry.game.title,
+                        subtitle = subtitle,
+                        badge = badge,
+                        badgeColor = if (entry.state is EntryState.Locked) Grey else BoomOrange,
                         focusFirst = index == 0,
+                        onSelect = { select(entry) },
+                    )
+                }
+                // One more row at the end, for mods or any game file.
+                item(key = "import") {
+                    ListCard(
+                        title = "Import files",
+                        subtitle = if (modCount == 0) "WADs, PK3s and .deh patches" else
+                            "$modCount mod${if (modCount == 1) "" else "s"} imported (used from milestone 5)",
+                        badge = "+",
+                        badgeColor = BoomOrange,
+                        focusFirst = false,
                         onSelect = {
-                            selected = game
-                            // Only included games can start; the rest still need importing.
-                            // Ignore presses while a launch is already being prepared.
-                            if (game.availability == Availability.Bundled &&
-                                status != LaunchStatus.Preparing
-                            ) {
-                                status = LaunchStatus.Preparing
-                                scope.launch {
-                                    status = try {
-                                        onLaunch(game)
-                                        LaunchStatus.Idle
-                                    } catch (e: Exception) {
-                                        // e.g. storage full. Show it instead of crashing.
-                                        LaunchStatus.Failed(e.message ?: e.toString())
-                                    }
-                                }
-                            }
+                            selected = null
+                            onImport()
                         },
                     )
                 }
             }
 
-            StatusLine(selected, status)
+            Text(
+                text = statusMessage(selected, status, notice),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
         }
     }
+}
+
+private val Grey = Color(0xFF8A817A)
+
+/** The small grey line under a game's title, and the badge on the right. */
+private fun describe(entry: LibraryEntry): Pair<String, String> = when (val state = entry.state) {
+    EntryState.Bundled -> "Freedoom, free to play" to "Included"
+    is EntryState.Ready -> state.file.displayName to "Ready"
+    is EntryState.NeedsEngine -> state.file.displayName to "Imported"
+    EntryState.Locked -> "Press A to import your ${entry.game.defaultFileName}" to "Import to unlock"
 }
 
 /**
@@ -133,7 +177,14 @@ fun GameListScreen(
  * with no touch screen, the *focused* card is the player's cursor, so it must be obvious.
  */
 @Composable
-private fun GameCard(game: Game, focusFirst: Boolean, onSelect: () -> Unit) {
+private fun ListCard(
+    title: String,
+    subtitle: String,
+    badge: String,
+    badgeColor: Color,
+    focusFirst: Boolean,
+    onSelect: () -> Unit,
+) {
     var focused by remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
 
@@ -168,27 +219,16 @@ private fun GameCard(game: Game, focusFirst: Boolean, onSelect: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(game.title, style = MaterialTheme.typography.titleMedium)
+                Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    text = game.iwadFile,
+                    text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            AvailabilityBadge(game.availability)
+            Text(text = badge, style = MaterialTheme.typography.labelLarge, color = badgeColor)
         }
     }
-}
-
-@Composable
-private fun AvailabilityBadge(availability: Availability) {
-    // `when` on a sealed type: if we add a new Availability later, this stops compiling
-    // until we decide how to show it. That's the point of making it sealed.
-    val (label, color) = when (availability) {
-        Availability.Bundled -> "Included" to BoomOrange
-        Availability.ImportToUnlock -> "Import to unlock" to Color(0xFF8A817A)
-    }
-    Text(text = label, style = MaterialTheme.typography.labelLarge, color = color)
 }
 
 /** What the launcher is doing right now, shown in the status line. */
@@ -198,27 +238,26 @@ private sealed interface LaunchStatus {
     data class Failed(val reason: String) : LaunchStatus
 }
 
-@Composable
-private fun StatusLine(selected: Game?, status: LaunchStatus) {
-    val message = when {
-        selected == null -> "Pick a game."
-        status == LaunchStatus.Preparing -> "Preparing ${selected.title}..."
-        status is LaunchStatus.Failed -> "Couldn't start ${selected.title}: ${status.reason}"
-        selected.availability == Availability.Bundled ->
-            "${selected.title}: Start opens the menu, B backs out of it."
-        else ->
-            "${selected.title}: import your own ${selected.iwadFile} to unlock (milestone 4)."
+/**
+ * The line at the bottom. The most urgent thing wins: a launch in progress or failing, then a
+ * notice (like an import result), then a hint about the highlighted choice.
+ */
+private fun statusMessage(selected: LibraryEntry?, status: LaunchStatus, notice: String?): String {
+    val title = selected?.game?.title
+    return when {
+        status == LaunchStatus.Preparing && title != null -> "Preparing $title..."
+        status is LaunchStatus.Failed && title != null -> "Couldn't start $title: ${status.reason}"
+        notice != null -> notice
+        selected == null -> "Pick a game, or import your own."
+        selected.state is EntryState.NeedsEngine ->
+            "$title is imported. It needs UZDoom, which arrives in milestone 6."
+        else -> "$title: Start opens the menu, B backs out of it."
     }
-    Text(
-        text = message,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
 }
 
 /** Shows the screen in Android Studio's design view without running the app. */
 @Preview(widthDp = 800, heightDp = 480)
 @Composable
 private fun GameListScreenPreview() {
-    BoomDroidTheme { GameListScreen() }
+    BoomDroidTheme { GameListScreen(entries = buildLibrary(emptyList())) }
 }

@@ -8,18 +8,21 @@ Final Doom, Heretic, Hexen) are never included: import your own copies of the ga
 
 ## Status
 
-**Milestone 3: first engine.** Freedoom: Phase 1 and Phase 2 are playable with
-[Chocolate Doom](https://www.chocolate-doom.org/) and the built-in controller.
+**Milestone 4: library and import.** Freedoom: Phase 1 and Phase 2 are playable with
+[Chocolate Doom](https://www.chocolate-doom.org/) and the built-in controller. Import your own
+Doom, Doom II, TNT: Evilution or The Plutonia Experiment IWAD from the game list and it becomes
+playable too. Mods (PWADs, PK3s, .deh patches) can be imported now and are used from milestone 5.
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
-[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md).
+[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
+[milestone 4](docs/milestone-4-walkthrough.md).
 
 | # | Milestone | State |
 |---|-----------|-------|
 | 1 | Skeleton app (Kotlin + Compose, D-pad list) | done |
 | 2 | Native "hello" (NDK, CMake, SDL2) | done |
 | 3 | First engine: Chocolate Doom + Freedoom | done |
-| 4 | Library and WAD import | next |
-| 5 | Profiles and mod load order | |
+| 4 | Library and WAD import | done |
+| 5 | Profiles and mod load order | next |
 | 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | |
 | 7 | Polish and GitHub release | |
 
@@ -31,6 +34,7 @@ SDL2, SDL_mixer, SDL_net and Chocolate Doom are git submodules, so clone with `g
 - Android Studio: open this folder and press Run. It offers to install the NDK and CMake if missing.
 - Command line: `./gradlew assembleDebug` (needs the Android SDK, NDK 27.3.13750724, CMake 3.22.1 and Java 17+).
 - The first build downloads Freedoom 0.13.0 (about 60 MB) into `.downloads/`.
+- Unit tests: `./gradlew testDebugUnitTest` (runs on your computer, no phone needed).
 - Or download the APK from the latest run in the **Actions** tab.
 
 ## License

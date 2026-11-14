@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application)  // "this module produces an installable APK"
     alias(libs.plugins.kotlin.android)       // compile Kotlin for Android
     alias(libs.plugins.kotlin.compose)       // the Compose compiler, which turns @Composable functions into UI code
+    alias(libs.plugins.ksp)                  // runs Room's code generator at build time
 }
 
 // --- Freedoom -------------------------------------------------------------------------
@@ -69,8 +70,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 26        // Android 8.0: older than any AYN or Retroid handheld, so all of them are covered
         targetSdk = 35     // we have tested against Android 15 behaviour
-        versionCode = 1    // whole number Android uses to tell which build is newer
-        versionName = "0.3.0-m3"  // human-readable version shown to players
+        versionCode = 2    // whole number Android uses to tell which build is newer
+        versionName = "0.4.0-m4"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build C code for. The AYN Thor, AYN Odin and Retroid Pocket Duo
@@ -151,4 +152,13 @@ dependencies {
     implementation(libs.androidx.compose.material3)   // ready-made Material buttons, cards, colours
     implementation(libs.androidx.compose.ui.tooling.preview)
     debugImplementation(libs.androidx.compose.ui.tooling) // @Preview support in Android Studio, debug builds only
+    implementation(libs.androidx.lifecycle.runtime.ktx) // lifecycleScope, for the import coroutine
+
+    // Room, the game library database. "ksp" means: run this at BUILD time. Room's compiler
+    // reads our @Entity/@Dao/@Database classes and writes the SQL code behind them for us.
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)            // suspend functions and Flow support
+    ksp(libs.androidx.room.compiler)
+
+    testImplementation(libs.junit)                    // app/src/test: tests that run on the build machine
 }

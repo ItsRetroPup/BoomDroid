@@ -1,31 +1,32 @@
 package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
+import io.github.itsretropup.boomdroid.library.KnownGame
+import io.github.itsretropup.boomdroid.library.Storage
 import java.io.File
 
 /**
  * Everything the launcher must do before Chocolate Doom can start:
  *  1. put the game's IWAD somewhere the C code can open it,
- *  2. write controller-friendly settings the first time,
+ *  2. apply controller-friendly settings,
  *  3. build the command-line arguments.
  *
  * It's an `object` (a single shared instance) because it holds no state of its own:
- * it just works on files.
+ * it just works on files. Call its functions from a background thread: they touch files.
  */
 object ChocolateDoom {
 
     /**
-     * Copies a bundled IWAD (e.g. "freedoom1.wad") from the APK's assets into the app's
-     * private storage and returns where it is.
+     * Copies a bundled IWAD (e.g. "freedoom1.wad") from the APK's assets into
+     * [Storage.iwads] and returns where it is.
      *
      * Why copy? Assets live *inside* the APK zip. Kotlin can read them through Android's
      * AssetManager, but C code uses plain `fopen()`, which needs a real file on disk.
      *
      * This is slow (about 28 MB), so call it from a background thread.
      */
-    fun installBundledIwad(context: Context, fileName: String): File {
-        val dir = File(context.filesDir, "iwads").apply { mkdirs() }
-        val target = File(dir, fileName)
+    fun installBundledIwad(context: Context, storage: Storage, fileName: String): File {
+        val target = File(storage.iwads, fileName)
 
         // Only copy when the file is missing, or the app was updated since we copied it
         // (a new APK might bring a newer Freedoom).
@@ -36,7 +37,7 @@ object ChocolateDoom {
         // Copy to a temporary name first and rename at the end. Renaming is instant, so if
         // the copy is interrupted (app killed, storage full) we never leave a half-written
         // WAD behind that would crash the engine next time.
-        val partial = File(dir, "$fileName.partial")
+        val partial = File(storage.iwads, "$fileName.partial")
         context.assets.open("freedoom/$fileName").use { input ->
             partial.outputStream().use { output -> input.copyTo(output) }
         }
@@ -44,25 +45,27 @@ object ChocolateDoom {
         return target
     }
 
-    /** Folder for Chocolate Doom's settings files. */
-    private fun configDir(context: Context) =
-        File(context.filesDir, "chocolate-doom").apply { mkdirs() }
-
     /**
      * The arguments for the C `main()`. Chocolate Doom reads these exactly like on a PC:
      *  -iwad         which game data file to play
      *  -config       its main settings file (the original Doom settings)
      *  -extraconfig  its extended settings file (Chocolate Doom's own additions)
+     *  -savedir      where to keep saved games. One folder per game, so Doom II's save
+     *                slots don't overwrite Freedoom's.
      */
-    fun arguments(context: Context, iwad: File): List<String> {
-        val dir = configDir(context)
+    fun arguments(storage: Storage, iwad: File, game: KnownGame): List<String> {
+        val dir = File(storage.configs, "chocolate-doom").apply { mkdirs() }
         val mainConfig = File(dir, "default.cfg")
         val extraConfig = File(dir, "chocolate-doom.cfg")
         applyDefaults(dir, mainConfig, extraConfig)
+        // Named after the game's usual IWAD name, the same folder name Chocolate Doom
+        // itself uses, so saves from milestone 3 carry over.
+        val saveDir = File(storage.saves, "chocolate-doom/${game.defaultFileName}").apply { mkdirs() }
         return listOf(
             "-iwad", iwad.absolutePath,
             "-config", mainConfig.absolutePath,
             "-extraconfig", extraConfig.absolutePath,
+            "-savedir", saveDir.absolutePath,
         )
     }
 
