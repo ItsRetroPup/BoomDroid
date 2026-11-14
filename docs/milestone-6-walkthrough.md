@@ -73,6 +73,9 @@ just moving the submodule.
   inside its build, from its ZDoom days.)
 - Debug builds use `RelWithDebInfo`: optimised, with debug info kept. An unoptimised UZDoom
   runs far too slowly to test with.
+- `version = cmakeVersion` (3.31.6): this module needs a newer CMake than the app module's
+  3.22.1, because OpenAL Soft's build uses a CMake 3.26 feature. Android Studio offers to
+  install it from the SDK Manager the first time; GitHub's build installs both.
 - `buildUzdoomHost` runs `host-build.cmake` (below), with the Android SDK's own CMake.
 - `prepareUzdoomAssets` copies what UZDoom reads at run time into `assets/uzdoom/`:
   - `uzdoom.pk3`: the engine's own data (menus, fonts, scripts, shaders).

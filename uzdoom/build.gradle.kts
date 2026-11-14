@@ -16,6 +16,10 @@ val cppDir = layout.projectDirectory.dir("src/main/cpp").asFile
 val hostDir = layout.buildDirectory.dir("uzdoom-host").get().asFile
 // What ends up in the APK's assets/uzdoom/ folder.
 val assetsDir = layout.buildDirectory.dir("generated/uzdoom-assets").get().asFile
+// A newer CMake than the app module's 3.22.1: OpenAL Soft's build uses features from CMake 3.26
+// ($<BUILD_LOCAL_INTERFACE:...>). The Android SDK Manager installs it like any other version.
+// Also update the "Install NDK and CMake" step in .github/workflows/build.yml if this changes.
+val cmakeVersion = "3.31.6"
 
 android {
     namespace = "io.github.itsretropup.boomdroid.uzdoom"
@@ -58,7 +62,7 @@ android {
     externalNativeBuild {
         cmake {
             path = File(uzdoomDir, "CMakeLists.txt")
-            version = "3.22.1"
+            version = cmakeVersion
         }
     }
 
@@ -73,7 +77,7 @@ android {
 val buildUzdoomHost by tasks.registering(Exec::class) {
     description = "Builds UZDoom's host tools and its .pk3 resource files."
     // Use the CMake and Ninja that come with the Android SDK, so nothing extra is needed.
-    val sdkCmake = android.sdkDirectory.resolve("cmake/3.22.1/bin")
+    val sdkCmake = android.sdkDirectory.resolve("cmake/$cmakeVersion/bin")
     val cmake = sdkCmake.resolve("cmake").takeIf { it.exists() }?.absolutePath ?: "cmake"
     val ninja = sdkCmake.resolve("ninja").takeIf { it.exists() }?.absolutePath ?: ""
     inputs.dir(File(uzdoomDir, "wadsrc"))
