@@ -168,9 +168,43 @@ The same layout as the Doom games, in Raze's command names:
 | Start | menu | `menu_main` |
 
 Raze's own defaults do the rest: sticks move and look, the D-pad picks and uses inventory items
-(medkit, jetpack, night vision...), and clicking the left stick crouches. One thing Raze's
-default had that ours replaces: LT was alt-fire (Blood's weapons have one). Tell me if you'd
-rather have alt-fire on LT and run somewhere else.
+(medkit, jetpack, night vision...), and clicking the left stick crouches.
+
+### Blood is different
+
+Blood's weapons have an alt-fire, so Blood gets its own changes on top (`Raze.controlsFor`):
+
+| Button | Blood action | Raze command |
+|---|---|---|
+| LT | jump | `+Jump` |
+| RB | alt-fire | `+Alt_Fire` |
+| LB | next weapon | `weapnext` |
+| X | run | `+Run` |
+
+`CONTROLS_VERSION` went up to 2, so a Blood that was already set up picks the new layout up
+once. Your own changes from Raze's menu are kept after that, as before.
+
+## Touch controls (no controller)
+
+Without a controller (on a phone, say), a see-through game pad is drawn over the game:
+touch anywhere on the left half for a move stick, on the right half for a look stick, plus
+A/B/X/Y, the shoulders and triggers, Start/Select and a small D-pad. Under each button is a
+word saying what it does in that game (`TouchLabels.kt`).
+
+How it works, in three files:
+
+- `org/libsdl/app/TouchPadJoystickHandler.java`: SDL asks its Java side for the list of
+  controllers. Ours answers with the real ones *plus a made-up one*, "BoomDroid touch
+  controls". It has to live in SDL's own package to build on SDL's class.
+- `engine/TouchControls.kt`: an Android `View` that draws the pad and turns each touch into a
+  button press or stick movement *of that made-up controller*.
+- `engine/EngineActivity.kt`: puts both in place, but only when no real controller is
+  connected, and hides the pad if one is plugged in mid-game.
+
+Why pretend to be a controller instead of sending keys? Every engine already has a controller
+layout (Blood's included), so the touch pad follows it with no engine changes, in all three
+engines. The Duo's and Thor's built-in buttons count as a controller, so there you won't see
+the touch pad.
 
 ## UI
 

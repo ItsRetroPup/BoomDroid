@@ -2,10 +2,14 @@ package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.input.InputManager
 import android.os.Bundle
 import android.system.Os
+import android.view.View
+import android.view.ViewGroup
 import io.github.itsretropup.boomdroid.library.Engine
 import org.libsdl.app.SDLActivity
+import org.libsdl.app.TouchPadJoystickHandler
 import kotlin.system.exitProcess
 
 /**
@@ -62,10 +66,45 @@ class EngineActivity : SDLActivity() {
         for (entry in intent.getStringArrayExtra(EXTRA_ENV).orEmpty()) {
             Os.setenv(entry.substringBefore('='), entry.substringAfter('='), true)
         }
+
+        // Touch controls, only when no controller is attached (a phone, say). The made-up
+        // touch controller has to be put in place *before* SDL starts, because SDL picks its
+        // controller code once, in super.onCreate.
+        val useTouch = !TouchControls.controllerConnected()
+        if (useTouch) TouchPadJoystickHandler.Access.install()
         super.onCreate(savedInstanceState)
+        if (useTouch) addTouchControls()
+    }
+
+    private var touchControls: TouchControls? = null
+
+    /** Lays the touch controls over the game, and hides them while a controller is plugged in. */
+    private fun addTouchControls() {
+        val labels = intent.getStringArrayExtra(EXTRA_TOUCH_LABELS).orEmpty()
+            .associate { it.substringBefore('=') to it.substringAfter('=') }
+        val view = TouchControls(this, labels)
+        // addContentView puts our view on top of SDL's game surface, filling the screen.
+        addContentView(view, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        touchControls = view
+
+        // A controller connected (or disconnected) mid-game: hide (or show) the touch
+        // controls. The game reads both at once, so nothing else needs to change.
+        val inputManager = getSystemService(InputManager::class.java)
+        inputManager.registerInputDeviceListener(deviceListener, null)
+    }
+
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refreshTouchControls()
+        override fun onInputDeviceRemoved(deviceId: Int) = refreshTouchControls()
+        override fun onInputDeviceChanged(deviceId: Int) = refreshTouchControls()
+    }
+
+    private fun refreshTouchControls() {
+        touchControls?.visibility = if (TouchControls.controllerConnected()) View.GONE else View.VISIBLE
     }
 
     override fun onDestroy() {
+        if (touchControls != null) getSystemService(InputManager::class.java).unregisterInputDeviceListener(deviceListener)
         super.onDestroy()
         // C code keeps its global variables in memory for as long as the process lives, and
         // Doom engines assume they start fresh every time. Ending the engine process when the
@@ -79,17 +118,23 @@ class EngineActivity : SDLActivity() {
         private const val EXTRA_ARGS = "io.github.itsretropup.boomdroid.extra.ENGINE_ARGS"
         private const val EXTRA_ENGINE = "io.github.itsretropup.boomdroid.extra.ENGINE"
         private const val EXTRA_ENV = "io.github.itsretropup.boomdroid.extra.ENGINE_ENV"
+        private const val EXTRA_TOUCH_LABELS = "io.github.itsretropup.boomdroid.extra.TOUCH_LABELS"
 
-        /** Builds the Intent the launcher uses to start [engine] with [args] and [environment]. */
+        /**
+         * Builds the Intent the launcher uses to start [engine] with [args] and [environment].
+         * [touchLabels] are the words shown under the touch buttons (see TouchLabels.labelsFor).
+         */
         fun intent(
             context: Context,
             engine: Engine,
             args: List<String>,
             environment: Map<String, String> = emptyMap(),
+            touchLabels: Map<String, String> = emptyMap(),
         ): Intent =
             Intent(context, EngineActivity::class.java)
                 .putExtra(EXTRA_ENGINE, engine.name)
                 .putExtra(EXTRA_ARGS, args.toTypedArray())
                 .putExtra(EXTRA_ENV, environment.map { (name, value) -> "$name=$value" }.toTypedArray())
+                .putExtra(EXTRA_TOUCH_LABELS, touchLabels.map { (button, label) -> "$button=$label" }.toTypedArray())
     }
 }

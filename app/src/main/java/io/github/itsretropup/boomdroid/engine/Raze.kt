@@ -113,8 +113,9 @@ object Raze {
     /**
      * Bump this when [CONTROLS] changes, so every game picks up the new layout once.
      *   1 = first Raze version
+     *   2 = Blood's own layout (see [BLOOD_CONTROLS])
      */
-    private const val CONTROLS_VERSION = 1
+    private const val CONTROLS_VERSION = 2
 
     /**
      * The controller layout, as Raze console commands, matching the Doom engines':
@@ -141,6 +142,24 @@ object Raze {
     )
 
     /**
+     * Blood's changes to [CONTROLS], as Alex asked: Blood's weapons have a second ("alt")
+     * attack, so RB fires that, and LT jumps. With RB taken, LB steps to the next weapon, and
+     * X (which jumped) runs instead. Later binds win, so these go after [CONTROLS].
+     */
+    private val BLOOD_CONTROLS = listOf(
+        "bind ltrigger +Jump",
+        "bind rshoulder +Alt_Fire",
+        "bind lshoulder weapnext",
+        "bind pad_x +Run",
+    )
+
+    /** The full layout for [game]: the shared one, plus Blood's changes for Blood. */
+    fun controlsFor(game: KnownGame): List<String> = when (game) {
+        KnownGame.BLOOD, KnownGame.BLOOD_CRYPTIC -> CONTROLS + BLOOD_CONTROLS
+        else -> CONTROLS
+    }
+
+    /**
      * The file of [CONTROLS] commands to run with -exec, or null if this game already has
      * them. Applied once per game (Raze keeps separate bindings for Duke, Blood and so on),
      * so changes you make in Raze's own menu are kept. Same idea as [UzDoom].
@@ -152,7 +171,7 @@ object Raze {
 
         versionFile.writeText(CONTROLS_VERSION.toString())
         return File(configDir, "boomdroid-controls.cfg").apply {
-            writeText(CONTROLS.joinToString("\n", postfix = "\n"))
+            writeText(controlsFor(game).joinToString("\n", postfix = "\n"))
         }
     }
 }
