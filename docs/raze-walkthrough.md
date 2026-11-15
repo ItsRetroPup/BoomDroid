@@ -195,7 +195,9 @@ How it works, in three files:
 
 - `org/libsdl/app/TouchPadJoystickHandler.java`: SDL asks its Java side for the list of
   controllers. Ours answers with the real ones *plus a made-up one*, "BoomDroid touch
-  controls". It has to live in SDL's own package to build on SDL's class.
+  controls". It has to live in SDL's own package to build on SDL's class, and because that
+  class is private to the package, ours must be too. `TouchPad.java` next to it is a small
+  public class that our Kotlin code calls instead (Kotlin can't reach into a private class).
 - `engine/TouchControls.kt`: an Android `View` that draws the pad and turns each touch into a
   button press or stick movement *of that made-up controller*.
 - `engine/EngineActivity.kt`: puts both in place, but only when no real controller is

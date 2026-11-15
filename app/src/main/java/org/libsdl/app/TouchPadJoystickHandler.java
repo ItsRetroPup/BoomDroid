@@ -47,12 +47,4 @@ class TouchPadJoystickHandler extends SDLJoystickHandler_API19 {
     static void install() {
         SDLControllerManager.mJoystickHandler = new TouchPadJoystickHandler();
     }
-
-    // Small public doors for BoomDroid's Kotlin code (which isn't in this package).
-    public static final class Access {
-        public static void install() { TouchPadJoystickHandler.install(); }
-        public static void press(int keycode) { SDLControllerManager.onNativePadDown(DEVICE_ID, keycode); }
-        public static void release(int keycode) { SDLControllerManager.onNativePadUp(DEVICE_ID, keycode); }
-        public static void axis(int axis, float value) { SDLControllerManager.onNativeJoy(DEVICE_ID, axis, value); }
-    }
 }

@@ -9,7 +9,7 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import org.libsdl.app.TouchPadJoystickHandler
+import org.libsdl.app.TouchPad
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -18,7 +18,7 @@ import kotlin.math.min
  * game controller, drawn see-through over the game.
  *
  * The trick: every touch is turned into a *controller* event for a made-up controller (see
- * TouchPadJoystickHandler). The engines already know what each controller button does in each
+  * TouchPad and TouchPadJoystickHandler). The engines already know what each controller button does in each
  * game, so the touch controls follow the same layout automatically, Blood's included.
  *
  * Layout (the screen is landscape):
@@ -133,8 +133,8 @@ class TouchControls(context: Context, private val labels: Map<String, String>) :
             // -1 to 1 on each axis, full speed at stickRange pixels from where the finger landed.
             val ax = ((x - stick.cx) / stickRange).coerceIn(-1f, 1f)
             val ay = ((y - stick.cy) / stickRange).coerceIn(-1f, 1f)
-            TouchPadJoystickHandler.Access.axis(stick.axisX, ax)
-            TouchPadJoystickHandler.Access.axis(stick.axisX + 1, ay)
+            TouchPad.axis(stick.axisX, ax)
+            TouchPad.axis(stick.axisX + 1, ay)
         }
     }
 
@@ -143,21 +143,21 @@ class TouchControls(context: Context, private val labels: Map<String, String>) :
         for (stick in listOf(moveStick, lookStick)) {
             if (stick.pointer != id) continue
             stick.pointer = -1
-            TouchPadJoystickHandler.Access.axis(stick.axisX, 0f)   // back to the middle: stop
-            TouchPadJoystickHandler.Access.axis(stick.axisX + 1, 0f)
+            TouchPad.axis(stick.axisX, 0f)   // back to the middle: stop
+            TouchPad.axis(stick.axisX + 1, 0f)
         }
     }
 
     private fun press(b: Button) = when (b.keycode) {
-        TRIGGER_LEFT -> TouchPadJoystickHandler.Access.axis(4, 1f)
-        TRIGGER_RIGHT -> TouchPadJoystickHandler.Access.axis(5, 1f)
-        else -> TouchPadJoystickHandler.Access.press(b.keycode)
+        TRIGGER_LEFT -> TouchPad.axis(4, 1f)
+        TRIGGER_RIGHT -> TouchPad.axis(5, 1f)
+        else -> TouchPad.press(b.keycode)
     }
 
     private fun release(b: Button) = when (b.keycode) {
-        TRIGGER_LEFT -> TouchPadJoystickHandler.Access.axis(4, -1f)
-        TRIGGER_RIGHT -> TouchPadJoystickHandler.Access.axis(5, -1f)
-        else -> TouchPadJoystickHandler.Access.release(b.keycode)
+        TRIGGER_LEFT -> TouchPad.axis(4, -1f)
+        TRIGGER_RIGHT -> TouchPad.axis(5, -1f)
+        else -> TouchPad.release(b.keycode)
     }
 
     override fun onDraw(canvas: Canvas) {

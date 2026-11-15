@@ -9,7 +9,7 @@ import android.view.View
 import android.view.ViewGroup
 import io.github.itsretropup.boomdroid.library.Engine
 import org.libsdl.app.SDLActivity
-import org.libsdl.app.TouchPadJoystickHandler
+import org.libsdl.app.TouchPad
 import kotlin.system.exitProcess
 
 /**
@@ -71,7 +71,7 @@ class EngineActivity : SDLActivity() {
         // touch controller has to be put in place *before* SDL starts, because SDL picks its
         // controller code once, in super.onCreate.
         val useTouch = !TouchControls.controllerConnected()
-        if (useTouch) TouchPadJoystickHandler.Access.install()
+        if (useTouch) TouchPad.install()
         super.onCreate(savedInstanceState)
         if (useTouch) addTouchControls()
     }
