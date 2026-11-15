@@ -128,6 +128,15 @@ macro(add_subdirectory)
     endif()
 endmacro()
 
+# --- 4b. No libpthread on Android -----------------------------------------------------------
+# Raze's Discord status library asks to link "pthread" (the threads library) by name. On Linux
+# that's a real file, libpthread.so. On Android, threads are part of the main C library, and
+# there's no libpthread to find, so linking failed. A CMake *target* with the same name wins
+# over a file name, so an empty "INTERFACE" target called pthread makes the request link nothing.
+if(ANDROID)
+    add_library(pthread INTERFACE)
+endif()
+
 # --- 5. A library, not a program -------------------------------------------------------------
 # SDLActivity loads libraze.so and calls its SDL_main (Raze's main()). The game target is "raze".
 function(add_executable name)
