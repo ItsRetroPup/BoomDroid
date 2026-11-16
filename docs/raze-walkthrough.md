@@ -92,6 +92,30 @@ module's folder rather than copied.
 Raze's `main()` calls `seteuid()`, which Android kills apps for. `--wrap=seteuid` sends that call
 to our version, which just says "done". Same fix as UZDoom.
 
+### `raze/src/main/cpp/sdl_joystick.cpp`: reading controllers properly
+
+The first test on the Duo showed the player looking up and drifting with nothing pressed, and
+none of our buttons worked. The reason: Raze 1.11 reads controllers with SDL's *raw joystick*
+functions, which only know "axis 5" or "button 1", numbered however the device likes.
+
+- On Android a trigger at rest reads -1 (fully one way), not 0. Raze's default layout uses
+  axis 5, which on the Duo is the left trigger, for looking up and down. So it always "looked up".
+- Names like `pad_a` and `ltrigger`, which our layout uses, are only made by Raze's *Windows*
+  controller code. On Linux and Android, buttons arrive as `joy1`, `joy2`..., so our layout
+  never applied.
+
+SDL's *game controller* functions fix both: every controller is described the Xbox way (left
+stick, right stick, triggers resting at 0, A/B/X/Y...). UZDoom, which is newer, already reads
+controllers that way. So `sdl_joystick.cpp` is a copy of Raze's file with that added, and
+`boomdroid.cmake` builds it instead of Raze's own (`list(TRANSFORM ... REPLACE ...)` swaps the
+file name in the list of files to compile). Every change in it is marked `BoomDroid`.
+
+### Touching the screen fired
+
+SDL turns every touch into a pretend mouse click as well, and Raze's mouse button 1 fires.
+`Raze.kt` sets `SDL_TOUCH_MOUSE_EVENTS=0`: SDL reads its settings ("hints") from environment
+variables too, and this one switches the pretend mouse off.
+
 ## Recognising the games
 
 ### `library/BuildGames.kt` (new)

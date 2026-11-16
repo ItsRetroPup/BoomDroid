@@ -76,6 +76,11 @@ object Raze {
             "XDG_CONFIG_HOME" to File(home, ".config").apply { mkdirs() }.absolutePath,
             "XDG_DATA_HOME" to File(home, ".local/share").apply { mkdirs() }.absolutePath,
             "XDG_CACHE_HOME" to File(home, ".cache").apply { mkdirs() }.absolutePath,
+            // SDL normally turns each touch into a mouse click too, so a tap on the screen was
+            // Raze's left mouse button: fire. SDL reads its settings ("hints") from environment
+            // variables as well, and this one switches the pretend mouse off. (Our on-screen
+            // controls are unaffected: they don't go through SDL's touch code.)
+            "SDL_TOUCH_MOUSE_EVENTS" to "0",
         )
     }
 

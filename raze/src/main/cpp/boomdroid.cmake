@@ -143,6 +143,12 @@ function(add_executable name)
     if(name STREQUAL "raze")
         set(sources ${ARGN})
         list(REMOVE_ITEM sources WIN32 MACOSX_BUNDLE)
+        # Our own controller code in place of Raze's (why: see the top of sdl_joystick.cpp).
+        list(TRANSFORM sources REPLACE "^common/platform/posix/sdl/i_joystick\\.cpp$"
+            "${BOOMDROID_CPP}/sdl_joystick.cpp")
+        if(NOT "${BOOMDROID_CPP}/sdl_joystick.cpp" IN_LIST sources)
+            message(FATAL_ERROR "BoomDroid: Raze's i_joystick.cpp wasn't in the source list")
+        endif()
         add_library(${name} SHARED ${sources})
     else()
         _add_executable(${ARGV})
