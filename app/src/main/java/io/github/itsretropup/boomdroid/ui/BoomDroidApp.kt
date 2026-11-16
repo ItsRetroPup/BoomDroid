@@ -33,6 +33,7 @@ import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.library.ArtLoader
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.EntryState
+import io.github.itsretropup.boomdroid.library.searchName
 import io.github.itsretropup.boomdroid.library.FileKind
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.LibraryEntry
@@ -53,6 +54,8 @@ import kotlinx.coroutines.launch
 sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
+    /** How to add games: which files each one needs and where they go. */
+    data object Guide : Screen
     data class Game(val game: KnownGame) : Screen
     data class EditProfile(val profileId: Long) : Screen
     data class AddMod(val profileId: Long) : Screen
@@ -162,7 +165,8 @@ fun BoomDroidApp(
             // whole folder of files (Blood) can't be picked as one file, so explain instead.
             EntryState.Locked -> if (entry.game.needsFolder) {
                 message = "Copy your ${entry.game.title} folder into iwads/ in BoomDroid's folder " +
-                    "(for example iwads/Blood/). BoomDroid finds it when you come back to the app."
+                    "(for example iwads/Blood/). BoomDroid finds it when you come back to the app. " +
+                    "How to add games, on the home page, says which files."
             } else actions.import()
         }
     }
@@ -192,7 +196,7 @@ fun BoomDroidApp(
 
     // Which game this screen is about (for its accent colour), if any.
     val screenGame: KnownGame? = when (screen) {
-        Screen.Home, Screen.Settings -> null
+        Screen.Home, Screen.Settings, Screen.Guide -> null
         is Screen.Game -> screen.game
         is Screen.EditProfile -> profileFor(screen.profileId)?.game
         is Screen.AddMod -> profileFor(screen.profileId)?.game
@@ -253,7 +257,10 @@ fun BoomDroidApp(
                                     },
                                     onImport = actions.import,
                                     onSettings = { open(Screen.Settings) },
+                                    onGuide = { open(Screen.Guide) },
                                 )
+
+                                Screen.Guide -> GuideScreen(dataFolder = dataFolder)
 
                                 Screen.Settings -> SettingsScreen(
                                     settings = settings,
@@ -396,6 +403,7 @@ fun BoomDroidApp(
 private fun title(screen: Screen, profiles: List<Profile>): String = when (screen) {
     Screen.Home -> "BoomDroid"
     Screen.Settings -> "Settings"
+    Screen.Guide -> "How to add games"
     is Screen.Game -> screen.game.title
     is Screen.EditProfile -> profiles.firstOrNull { it.id == screen.profileId }?.name ?: "Profile"
     is Screen.AddMod -> "Add a mod"
@@ -420,6 +428,7 @@ private fun statusLine(status: LaunchStatus, message: String?, screen: Screen): 
     else -> when (screen) {
         Screen.Home -> "Pick a game, or import your own. Pin profiles from a game's page."
         Screen.Settings -> "Changes save by themselves."
+        Screen.Guide -> "Copy the files, then come back to BoomDroid: it finds them by itself."
         is Screen.Game -> "Pin a profile to put it on the home page. In game, Start opens the menu."
         is Screen.EditProfile -> "Use ▲ and ▼ to change the order. Changes save by themselves."
         is Screen.AddMod -> "The mod you pick loads after the ones already in the profile."

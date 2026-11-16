@@ -113,7 +113,8 @@ fun SettingsScreen(
 
         SectionLabel("Artwork")
         Text(
-            "Tiles show each game's own title screen. To use your own picture, put it in " +
+            "Tiles show each game's own title screen. Build games, which have none we can read, " +
+                "get artwork from SteamGridDB once you add a key below. To use your own picture, put it in " +
                 "$dataFolder/art, named after the game's file (doom2.png, tnt.jpg, heretic.png) " +
                 "or after a profile (Brutal Doom.png).",
             style = MaterialTheme.typography.bodyMedium,
@@ -131,7 +132,8 @@ fun SettingsScreen(
                 title = "API key",
                 subtitle = if (steamGridKey.isBlank()) {
                     "Not set. Make a free one at ${SteamGridDb.KEY_PAGE}, then enter it here " +
-                        "to choose artwork from a game's or profile's page."
+                        "to choose artwork from a game's or profile's page, and to fetch artwork by " +
+                        "itself for games with no title screen (the Build games)."
                 } else {
                     "${SteamGridKey.masked(steamGridKey)}, kept on this device only. Save it empty to remove it."
                 },

@@ -5,7 +5,8 @@ handhelds such as the AYN Thor, AYN Odin and Retroid Pocket Duo. Controller-firs
 
 BoomDroid ships with [Freedoom](https://freedoom.github.io/). Commercial games (Doom, Doom II,
 Final Doom, Heretic, Hexen, Duke Nukem 3D, Blood, Shadow Warrior...) are never included:
-import your own copies of the game files.
+import your own copies of the game files. **[How to add your games](docs/importing-games.md)**
+says which files each game needs and where they go (the app has the same guide).
 
 ## Status
 
@@ -27,8 +28,9 @@ BoomDroid finds it. Duke Nukem 3D and Shadow Warrior can also be imported as sin
 
 The home page shows pinned profiles (one press to play) and your games as a list, console-style
 cards or a grid, each game in its own accent colour and with its own title screen as artwork
-(read from your game files). Pick other artwork from SteamGridDB with your own free API key,
-or put your own pictures in `art/`. Each profile can choose its engine. Settings change the colours, the view and
+(read from your game files). With your own free SteamGridDB API key, the Build games (whose
+title screens BoomDroid can't read) get artwork from SteamGridDB automatically, and you can pick
+other artwork for any game. Or put your own pictures in `art/`. Each profile can choose its engine. Settings change the colours, the view and
 the menu sounds. The logo and headings use New Rocker and everything else Barlow, both under the
 SIL Open Font License.
 
@@ -36,7 +38,8 @@ Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-wal
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
 [milestone 4](docs/milestone-4-walkthrough.md), [milestone 5](docs/milestone-5-walkthrough.md),
 [milestone 6](docs/milestone-6-walkthrough.md), [data folder wizard](docs/onboarding-walkthrough.md),
-[UI polish](docs/ui-polish-walkthrough.md), [Raze and the Build games](docs/raze-walkthrough.md).
+[UI polish](docs/ui-polish-walkthrough.md), [Raze and the Build games](docs/raze-walkthrough.md),
+[artwork and the games guide](docs/artwork-guide-walkthrough.md).
 
 | # | Milestone | State |
 |---|-----------|-------|
@@ -48,7 +51,8 @@ Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-wal
 | 6 | UZDoom (Doom, Heretic, Hexen, PK3 mods) | done |
 | 7a | Onboarding wizard: one data folder | done |
 | 7b | UI polish: fonts, colours, views, pins, sounds, icon | done |
-| 8 | Raze: Duke Nukem 3D, Blood, Shadow Warrior and the other Build games | in progress |
+| 8 | Raze: Duke Nukem 3D, Blood, Shadow Warrior and the other Build games | done |
+| 8b | Build game artwork, "How to add games" guide | in progress |
 | 7c | v0.9 beta on GitHub releases | on hold |
 
 ## Building

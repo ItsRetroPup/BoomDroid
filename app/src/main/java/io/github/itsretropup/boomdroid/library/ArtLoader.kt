@@ -6,7 +6,9 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import io.github.itsretropup.boomdroid.library.db.Profile
 import java.io.File
+import java.io.IOException
 import java.io.RandomAccessFile
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Finds the picture for a game or a profile tile. In order:
@@ -16,7 +18,10 @@ import java.io.RandomAccessFile
  *       art/<game>.png           for a game, named like its IWAD: doom2.png, tnt.png, heretic.png...
  *     .jpg, .jpeg and .webp work too. Capital letters don't matter.
  *  2. The game's own title screen, read from its IWAD (see [TitleArt]).
- *  3. Nothing: the tile shows its plain colour (a game that isn't imported yet).
+ *  3. For an imported game with neither (the Build games: their files aren't WADs), the top
+ *     picture on SteamGridDB, downloaded once and saved in art/ like your own pictures. Only
+ *     if you've entered a SteamGridDB key in Settings. See [autoArt].
+ *  4. Nothing: the tile shows its plain colour (a game that isn't imported yet).
  *
  * Every call reads files, so call these from a background thread (Dispatchers.IO).
  */
@@ -58,6 +63,7 @@ class ArtLoader(private val context: Context) {
         val bitmap = profile?.let { custom(art, it.name) }
             ?: custom(art, gameArtName(entry.game))
             ?: titleScreen(entry)
+            ?: autoArt(entry)
             ?: return null
         memory.put(key, bitmap)
         return bitmap
@@ -147,6 +153,60 @@ class ArtLoader(private val context: Context) {
         return bitmap
     }
 
+    /**
+     * Games we've already tried to find a picture for on SteamGridDB, one name per line. We only
+     * try once per game, whatever the result: so a picture you remove stays removed, and a game
+     * SteamGridDB doesn't know isn't searched for again on every start.
+     */
+    private val autoTried = File(context.noBackupFilesDir, "steamgriddb_auto_tried")
+
+    /** Games being looked up right now (a game can show on two tiles at once: don't fetch twice). */
+    private val autoBusy = ConcurrentHashMap.newKeySet<KnownGame>()
+
+    /** Games whose look-up failed this time (no internet, say): tried again next start, not now. */
+    private val autoFailed = ConcurrentHashMap.newKeySet<KnownGame>()
+
+    /**
+     * Downloads [entry]'s artwork from SteamGridDB and saves it as art/<game>.png (or .jpg), so
+     * from then on it's simply "your picture", which you can change or remove on the game's page.
+     *
+     * Which picture? We search for the game's name ([searchName]), take the first match that
+     * SteamGridDB marks "verified" (checked by its moderators) or else the first match, and
+     * save its top-rated wide picture (the shape that fits our tiles best).
+     */
+    private fun autoArt(entry: LibraryEntry): Bitmap? {
+        val game = entry.game
+        if (entry.state !is EntryState.Ready) return null
+        val key = SteamGridKey.load(context)
+        if (key.isBlank() || game in autoFailed || !autoBusy.add(game)) return null
+        try {
+            val tried = synchronized(autoTried) { autoTried.takeIf { it.exists() }?.readLines().orEmpty() }
+            if (game.name in tried) return null
+
+            val result = runCatching {
+                val api = SteamGridDb(key)
+                val matches = api.search(searchName(game))
+                val match = matches.firstOrNull { it.verified } ?: matches.firstOrNull()
+                match?.let { api.pictures(it.id, SteamGridDb.Kind.WIDE).firstOrNull() }
+                    ?.let { picture ->
+                        val extension = picture.url.substringAfterLast('.', "png").lowercase()
+                            .takeIf { it in PICTURE_EXTENSIONS } ?: "png"
+                        save(gameArtName(game), SteamGridDb.download(picture.url), extension)
+                    }
+            }
+            // A network problem (or a key SteamGridDB refused): try again next time the app
+            // starts. Anything else (found it, or there was nothing to find): done for good.
+            if (result.exceptionOrNull() is IOException) {
+                autoFailed.add(game)
+                return null
+            }
+            synchronized(autoTried) { autoTried.appendText(game.name + "\n") }
+            return custom(Storage(context).art, gameArtName(game))
+        } finally {
+            autoBusy.remove(game)
+        }
+    }
+
     /** Reads parts of a file on disk, jumping straight to each position ("random access"). */
     private fun fileReader(file: File) = TitleArt.Reader { position, size ->
         RandomAccessFile(file, "r").use { raf ->
@@ -181,8 +241,15 @@ class ArtLoader(private val context: Context) {
     companion object {
         private val PICTURE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp")
 
-        /** The picture name for a game: its IWAD's name without ".wad" (doom2, tnt, heretic...). */
-        fun gameArtName(game: KnownGame): String = game.defaultFileName.substringBeforeLast('.')
+        /**
+         * The picture name for a game: its main file's name without the extension (doom2, tnt,
+         * heretic, DUKE3D, BLOOD...). Redneck Rampage and Rides Again share REDNECK.GRP, so
+         * Rides Again gets its own name.
+         */
+        fun gameArtName(game: KnownGame): String = when (game) {
+            KnownGame.REDNECK_RIDES_AGAIN -> "RIDESAGAIN"
+            else -> game.defaultFileName.substringBeforeLast('.')
+        }
 
         /**
          * [name] made safe as a file name: characters that file systems don't allow

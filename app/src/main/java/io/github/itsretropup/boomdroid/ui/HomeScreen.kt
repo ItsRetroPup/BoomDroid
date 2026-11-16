@@ -36,7 +36,7 @@ import io.github.itsretropup.boomdroid.ui.theme.WithAccent
  *
  *   PINNED     [Brutal Doom] [Sigil] ...           <- profiles you pinned, one press to play
  *   GAMES      your games, as a list, cards or a grid (chosen in Settings)
- *   [Import files]  [Settings]
+ *   [Import files]  [How to add games]  [Settings]
  *
  * Like every screen, it doesn't decide what happens; it reports what the player picked and
  * BoomDroidApp decides.
@@ -56,6 +56,7 @@ fun HomeScreen(
     onPlayPinned: (Profile) -> Unit,
     onImport: () -> Unit,
     onSettings: () -> Unit,
+    onGuide: () -> Unit,
 ) {
     // Each scrolling list's position, kept here so we can scroll it ourselves.
     val page = rememberLazyListState()
@@ -202,6 +203,13 @@ fun HomeScreen(
                     badge = "+",
                     modifier = Modifier.weight(1f),
                     onSelect = onImport,
+                )
+                ListCard(
+                    title = "How to add games",
+                    subtitle = "Which files each game needs",
+                    badge = "?",
+                    modifier = Modifier.weight(1f),
+                    onSelect = onGuide,
                 )
                 ListCard(
                     title = "Settings",

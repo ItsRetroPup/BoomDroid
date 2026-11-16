@@ -232,6 +232,8 @@ fun ListCard(
     /** A small picture on the left (a game's title screen), or none. */
     picture: ImageBitmap? = null,
     focusFirst: Boolean = false,
+    /** How many lines of [subtitle] to show before cutting it off with "…". */
+    subtitleLines: Int = 2,
     onSelect: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -267,7 +269,7 @@ fun ListCard(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = subtitleLines,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
