@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A library module needs no activities or permissions of its own: the app module's
+     manifest declares the game screen that loads libraze.so. -->
+<manifest />

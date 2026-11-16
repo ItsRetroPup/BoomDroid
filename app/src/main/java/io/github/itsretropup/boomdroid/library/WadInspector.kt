@@ -15,6 +15,8 @@ enum class FileKind {
     PK3,
     /** A DeHackEd patch: a text file that changes weapons, monsters and text. */
     DEH,
+    /** A Build engine "group file" (.grp) that isn't a whole game: a mod for Duke, Shadow Warrior... */
+    GRP,
     /** Anything else. We refuse these. */
     UNKNOWN,
 }
@@ -37,9 +39,14 @@ data class WadInfo(val kind: FileKind, val game: KnownGame? = null)
  */
 object WadInspector {
 
-    fun inspect(file: File): WadInfo {
+    /** [fileName] is the name to judge the file by (see [BuildGames.identify]). */
+    fun inspect(file: File, fileName: String = file.name): WadInfo {
+        // The Build games (Duke, Blood, Shadow Warrior...) have their own file formats; their
+        // main files count as IWADs here, since they're what a game starts from.
+        BuildGames.identify(file, fileName)?.let { return WadInfo(FileKind.IWAD, it) }
+
         RandomAccessFile(file, "r").use { raf ->
-            if (raf.length() < 12) return WadInfo(guessFromName(file.name))
+            if (raf.length() < 12) return WadInfo(guessFromName(fileName))
             val header = ByteArray(12)
             raf.readFully(header)
             val magic = String(header, 0, 4, Charsets.US_ASCII)
@@ -49,7 +56,10 @@ object WadInspector {
                 header[2] == 3.toByte() && header[3] == 4.toByte()
             ) return WadInfo(FileKind.PK3)
 
-            if (magic != "IWAD" && magic != "PWAD") return WadInfo(guessFromName(file.name))
+            // A Build group file that isn't a game we know: a mod for a Build game.
+            if (BuildGames.isGroupFile(header)) return WadInfo(FileKind.GRP)
+
+            if (magic != "IWAD" && magic != "PWAD") return WadInfo(guessFromName(fileName))
 
             // WAD numbers are little-endian (lowest byte first), the PC's byte order in 1993.
             val numbers = ByteBuffer.wrap(header, 4, 8).order(ByteOrder.LITTLE_ENDIAN)

@@ -22,6 +22,8 @@ import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.ModFile
+import io.github.itsretropup.boomdroid.engine.Raze
+import io.github.itsretropup.boomdroid.engine.TouchLabels
 import io.github.itsretropup.boomdroid.engine.UzDoom
 import io.github.itsretropup.boomdroid.library.ArtLoader
 import io.github.itsretropup.boomdroid.library.Engine
@@ -358,6 +360,8 @@ class MainActivity : ComponentActivity() {
         is ImportResult.AlreadyImported -> "${result.name}: already imported."
         is ImportResult.UnknownIwad -> "${result.name}: a game file BoomDroid doesn't recognise."
         is ImportResult.NotAGameFile -> "${result.name}: not a WAD, PK3 or .deh file."
+        is ImportResult.NeedsFolder ->
+            "${result.name}: ${result.game.title} is a whole folder of files. Copy the folder into iwads/ instead."
         is ImportResult.Failed -> "${result.name}: import failed (${result.reason})."
     }
 
@@ -425,10 +429,27 @@ class MainActivity : ComponentActivity() {
                 Engine.CHOCOLATE_DOOM -> EngineActivity.intent(
                     this@MainActivity, engine,
                     ChocolateDoom.arguments(storage, iwad, entry.game, mods, profile?.id),
+                    touchLabels = TouchLabels.labelsFor(engine, entry.game),
                 )
                 Engine.UZDOOM -> {
                     val launch = UzDoom.prepare(this@MainActivity, storage, iwad, entry.game, mods, profile?.id)
-                    EngineActivity.intent(this@MainActivity, engine, launch.args, launch.environment)
+                    EngineActivity.intent(
+                        this@MainActivity, engine, launch.args, launch.environment,
+                        TouchLabels.labelsFor(engine, entry.game),
+                    )
+                }
+                Engine.RAZE -> {
+                    // Every Build game's folder, so an add-on can find its main game.
+                    val gameFolders = files.values
+                        .filter { it.kind == FileKind.IWAD && it.game?.engine == Engine.RAZE }
+                        .mapNotNull { File(it.path).parentFile }
+                    val launch = Raze.prepare(
+                        this@MainActivity, storage, iwad, entry.game, gameFolders, mods, profile?.id,
+                    )
+                    EngineActivity.intent(
+                        this@MainActivity, engine, launch.args, launch.environment,
+                        TouchLabels.labelsFor(engine, entry.game),
+                    )
                 }
             }
         }

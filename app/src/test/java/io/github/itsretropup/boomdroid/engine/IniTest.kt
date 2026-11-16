@@ -31,4 +31,24 @@ class IniTest {
         val once = Ini.merge("[GlobalSettings]\nvolume=0.5\n", "GlobalSettings", ours)
         assertEquals(once, Ini.merge(once, "GlobalSettings", ours))
     }
+
+    // --- replaceSection: whole lists of Path= lines (Raze's search folders) ---
+
+    @Test fun replaceAddsAMissingSection() = assertEquals(
+        "[GlobalSettings]\ngl_es=true\n\n[GameSearch.Directories]\nPath=/a\nPath=/b\n",
+        Ini.replaceSection("[GlobalSettings]\ngl_es=true\n", "GameSearch.Directories", listOf("Path=/a", "Path=/b")),
+    )
+
+    @Test fun replaceSwapsTheWholeSectionAndKeepsTheRest() = assertEquals(
+        "[GameSearch.Directories]\nPath=/new\n\n[GlobalSettings]\ngl_es=true\n",
+        Ini.replaceSection(
+            "[GameSearch.Directories]\nPath=/old1\nPath=/old2\n\n[GlobalSettings]\ngl_es=true\n",
+            "GameSearch.Directories", listOf("Path=/new"),
+        ),
+    )
+
+    @Test fun replaceTheLastSection() = assertEquals(
+        "[A]\nx=1\n\n[B]\nPath=/z\n",
+        Ini.replaceSection("[A]\nx=1\n\n[B]\nPath=/y\n", "B", listOf("Path=/z")),
+    )
 }

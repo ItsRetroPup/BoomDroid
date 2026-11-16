@@ -118,6 +118,10 @@ fun BoomDroidApp(
     var message by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val library = buildLibrary(files)
+    // A game's entry. buildLibrary leaves out add-ons you don't have, so if one's file has just
+    // gone, show it as locked rather than crash.
+    fun entryFor(game: KnownGame): LibraryEntry =
+        library.firstOrNull { it.game == game } ?: LibraryEntry(game, EntryState.Locked)
     val sounds = LocalMenuSounds.current
 
     fun open(next: Screen) {
@@ -154,8 +158,12 @@ fun BoomDroidApp(
     fun openEntry(entry: LibraryEntry) {
         when (entry.state) {
             EntryState.Bundled, is EntryState.Ready -> open(Screen.Game(entry.game))
-            // A locked game: open the file picker so the player can import it.
-            EntryState.Locked -> actions.import()
+            // A locked game: open the file picker so the player can import it. A game that's a
+            // whole folder of files (Blood) can't be picked as one file, so explain instead.
+            EntryState.Locked -> if (entry.game.needsFolder) {
+                message = "Copy your ${entry.game.title} folder into iwads/ in BoomDroid's folder " +
+                    "(for example iwads/Blood/). BoomDroid finds it when you come back to the app."
+            } else actions.import()
         }
     }
 
@@ -284,7 +292,7 @@ fun BoomDroidApp(
                                 }
 
                                 is Screen.Game -> {
-                                    val entry = library.first { it.game == shown.game }
+                                    val entry = entryFor(shown.game)
                                     GameScreen(
                                         entry = entry,
                                         profiles = profiles.filter { it.game == shown.game },
@@ -308,7 +316,7 @@ fun BoomDroidApp(
                                         // split second; it appears on the next update.
                                         Text("Loading...", color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     } else {
-                                        val entry = library.first { it.game == profile.game }
+                                        val entry = entryFor(profile.game)
                                         ProfileScreen(
                                             profile = profile,
                                             engine = CommandLine.engineFor(profile.game, modKinds(profile), profile.engine),
@@ -342,7 +350,10 @@ fun BoomDroidApp(
                                 is Screen.AddMod -> {
                                     val profile = profileFor(shown.profileId)
                                     if (profile != null) {
-                                        val candidates = mods(files).filter { it.id !in profile.modIds }
+                                        // Mods not in the profile yet that suit its game (no Doom WADs for Duke).
+                                        val candidates = mods(files).filter {
+                                            it.id !in profile.modIds && CommandLine.canLoad(profile.game, it.kind)
+                                        }
                                         AddModScreen(
                                             available = candidates,
                                             // Adding a PK3 to a Doom profile moves it to UZDoom; say so.

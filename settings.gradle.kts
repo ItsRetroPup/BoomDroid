@@ -24,3 +24,6 @@ rootProject.name = "BoomDroid"
 include(":app")
 // UZDoom, the second engine (milestone 6): its own module because it has its own native build.
 include(":uzdoom")
+// Raze, the third engine: the Build engine games (Duke Nukem 3D, Blood, Shadow Warrior...).
+// Its own module for the same reason as UZDoom's.
+include(":raze")

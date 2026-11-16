@@ -2,6 +2,7 @@ package io.github.itsretropup.boomdroid.engine
 
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.FileKind
+import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.KnownGame
 
 /** One mod to load: where it is and what kind of file it is. */
@@ -85,14 +86,69 @@ object CommandLine {
     }
 
     /**
+     * Raze's command line (the Build games). Raze understands the same options as UZDoom for
+     * mods, settings and saves, but picks the game differently:
+     *  -iwad x    which game to play. Raze finds the game files itself, in the folders listed
+     *             in its settings (see [Raze.prepare]), then starts the one whose path ends
+     *             with x. We give "folder/FILE" (like "Redneck Rides/REDNECK.GRP") rather than
+     *             the whole path, for two reasons: Raze compares only the end of the path, and
+     *             both Redneck Rampage games are called REDNECK.GRP, so the folder tells them apart.
+     *  -cryptic,  the two add-ons that are extra files in their main game's folder have their
+     *  -route66   own switch instead (Blood: Cryptic Passage, Redneck Rampage: Route 66).
+     *  -file      mods (.zip, .pk3 and .grp), in load order.
+     */
+    fun raze(
+        game: KnownGame,
+        gameFile: String,
+        mods: List<ModFile>,
+        config: String,
+        saveDir: String,
+        exec: String?,
+    ): List<String> {
+        val files = mods.filter { canLoad(game, it.kind) }.map { it.path }
+        return buildList {
+            when (game) {
+                KnownGame.BLOOD_CRYPTIC -> add("-cryptic")
+                KnownGame.REDNECK_ROUTE66 -> add("-route66")
+                else -> {
+                    // "/a/b/Blood/BLOOD.RFF" -> "Blood/BLOOD.RFF"
+                    val parts = gameFile.trimEnd('/').split('/')
+                    add("-iwad"); add(parts.takeLast(2).joinToString("/"))
+                }
+            }
+            if (files.isNotEmpty()) {
+                add("-file"); addAll(files)
+            }
+            add("-config"); add(config)
+            add("-savedir"); add(saveDir)
+            if (exec != null) {
+                add("-exec"); add(exec)
+            }
+        }
+    }
+
+    /**
+     * Whether a mod of this kind works with [game]: Doom-family games take WADs, PK3s and .deh
+     * patches; Build games take .zip/.pk3 packages and .grp files. (A Doom WAD in Duke Nukem
+     * would do nothing useful, so the add-mod list doesn't offer it.)
+     */
+    fun canLoad(game: KnownGame, kind: FileKind): Boolean = when (game.family) {
+        GameFamily.DOOM -> kind == FileKind.PWAD || kind == FileKind.PK3 || kind == FileKind.DEH
+        GameFamily.BUILD -> kind == FileKind.PK3 || kind == FileKind.GRP
+    }
+
+    /**
      * The engines that can play a game with these mods, best first ("Automatic" picks the first).
      *  - Heretic and Hexen: only UZDoom (Chocolate Doom in BoomDroid only plays Doom).
      *  - A Doom game with a PK3 mod: only UZDoom, because Chocolate Doom can't read PK3s.
      *  - Any other Doom game: Chocolate Doom first, for the original look and feel, or UZDoom.
+     *  - The Build games (Duke, Blood...): only Raze.
      */
-    fun compatibleEngines(game: KnownGame, modKinds: Collection<FileKind>): List<Engine> =
-        if (game.engine == Engine.UZDOOM || FileKind.PK3 in modKinds) listOf(Engine.UZDOOM)
-        else listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM)
+    fun compatibleEngines(game: KnownGame, modKinds: Collection<FileKind>): List<Engine> = when {
+        game.engine == Engine.RAZE -> listOf(Engine.RAZE)
+        game.engine == Engine.UZDOOM || FileKind.PK3 in modKinds -> listOf(Engine.UZDOOM)
+        else -> listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM)
+    }
 
     /**
      * Which engine runs a game with these mods: the player's [chosen] engine if it can, or
