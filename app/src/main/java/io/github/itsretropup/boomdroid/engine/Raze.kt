@@ -59,7 +59,7 @@ object Raze {
             mods = mods,
             config = config.absolutePath,
             saveDir = saveDir.absolutePath,
-            exec = controlsFile(configDir, game)?.absolutePath,
+            exec = controlsFile(configDir, game).absolutePath,
         )
         return UzDoom.Launch(args, environment(configDir))
     }
@@ -81,6 +81,9 @@ object Raze {
             // variables as well, and this one switches the pretend mouse off. (Our on-screen
             // controls are unaffected: they don't go through SDL's touch code.)
             "SDL_TOUCH_MOUSE_EVENTS" to "0",
+            // SDL also offers the device's tilt sensor as a pretend joystick. Raze took it for a
+            // controller and read the tilt of the Duo in your hands as "walk backwards".
+            "SDL_ACCELEROMETER_AS_JOYSTICK" to "0",
         )
     }
 
@@ -114,13 +117,6 @@ object Raze {
         "use_mouse" to "false",         // Android reports touches as a mouse; ignore them in game
         "use_joystick" to "true",
     )
-
-    /**
-     * Bump this when [CONTROLS] changes, so every game picks up the new layout once.
-     *   1 = first Raze version
-     *   2 = Blood's own layout (see [BLOOD_CONTROLS])
-     */
-    private const val CONTROLS_VERSION = 2
 
     /**
      * The controller layout, as Raze console commands, matching the Doom engines':
@@ -165,18 +161,18 @@ object Raze {
     }
 
     /**
-     * The file of [CONTROLS] commands to run with -exec, or null if this game already has
-     * them. Applied once per game (Raze keeps separate bindings for Duke, Blood and so on),
-     * so changes you make in Raze's own menu are kept. Same idea as [UzDoom].
+     * The file of [controlsFor] commands to run with -exec, on *every* launch.
+     *
+     * Why every launch, when UZDoom only does it once per game? Raze saves its settings,
+     * bindings included, only when it shuts down properly, and an Android app is often just
+     * stopped (Home button, swiping it away). Applied once, our layout was then lost after the
+     * first time, and Raze's own controller defaults came back, whose
+     * fire button doesn't even work ("+attack" is a UZDoom name, not a Raze one). That's
+     * why fire stopped working in Duke. The cost: a change made in Raze's controls menu
+     * lasts until the game is closed.
      */
-    private fun controlsFile(configDir: File, game: KnownGame): File? {
-        val versionFile = File(configDir, "boomdroid-controls-${game.name.lowercase()}")
-        val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
-        if (applied >= CONTROLS_VERSION) return null
-
-        versionFile.writeText(CONTROLS_VERSION.toString())
-        return File(configDir, "boomdroid-controls.cfg").apply {
+    private fun controlsFile(configDir: File, game: KnownGame): File =
+        File(configDir, "boomdroid-controls.cfg").apply {
             writeText(controlsFor(game).joinToString("\n", postfix = "\n"))
         }
-    }
 }

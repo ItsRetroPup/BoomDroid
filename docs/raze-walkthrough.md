@@ -30,7 +30,7 @@ No game data is included. You copy your own game folders (from GOG or Steam) int
            engineFor(Build game) = Raze ─► Raze.prepare(...)
                                             copy raze.pk3 + soundfont (first run)
                                             raze.ini: settings + search folders
-                                            controller layout (once per game)
+                                            controller layout (every launch)
            EngineActivity(RAZE, args, env)
              loads SDL2 + raze → SDL_main → Raze's main()
 ```
@@ -161,7 +161,7 @@ The twin of `UzDoom.kt`. Before each launch it:
 2. Writes `configs/raze/raze.ini`: the same must-have settings as UZDoom (OpenGL ES, no game
    picker...), and three lists of folders. `GameSearch.Directories` lists *every* Build game's
    folder, because an add-on like Duke It Out in D.C. also needs Duke Nukem 3D's files.
-3. Applies the controller layout once per game with `-exec` (see below).
+3. Applies the controller layout with `-exec` on every launch (see below).
 
 ### `engine/Ini.kt`: `replaceSection`
 
@@ -205,8 +205,20 @@ Blood's weapons have an alt-fire, so Blood gets its own changes on top (`Raze.co
 | LB | next weapon | `weapnext` |
 | X | run | `+Run` |
 
-`CONTROLS_VERSION` went up to 2, so a Blood that was already set up picks the new layout up
-once. Your own changes from Raze's menu are kept after that, as before.
+### Applied every launch
+
+At first the layout was applied once per game, like UZDoom's. On the Duo, fire then stopped
+working in Duke the second time. Raze saves its bindings only when it shuts down properly, and
+an Android app is often just stopped instead, so the layout was never saved and Raze's own
+defaults came back (whose fire button uses a UZDoom command name Raze doesn't have). Now
+`Raze.kt` passes the layout with `-exec` on every launch. The cost: a change made in Raze's
+controls menu only lasts until the game closes.
+
+### Tilt was a joystick
+
+SDL offers a device's tilt sensor (accelerometer) as a pretend joystick, and Raze used it like a
+controller: holding the Duo tilted read as "walk backwards". `SDL_ACCELEROMETER_AS_JOYSTICK=0`
+switches that off.
 
 ## Touch controls (no controller)
 
