@@ -67,3 +67,24 @@ Pressing a locked Blood also points to the guide.
 
 The same guide for people reading on GitHub, linked from the README. When a game's files change,
 update both.
+
+## Second round: smarter searches (after testing on the Duo)
+
+On the Duo, 14 of 16 Build games got art, but WWII GI and Platoon Leader got none, and add-ons
+(Route 66, Wanton Destruction, Twin Dragon) got their main game's picture. Why: we searched once
+by one name and took the first verified result, and SteamGridDB's search usually lists the main
+game first.
+
+- **`artQueries(game)`** (in `ArtSearch.kt`) gives several searches to try in order: other
+  spellings ("World War II GI", "WWII GI"...), and for an add-on, its own names first, then its
+  main game's (so it still gets *a* picture if SteamGridDB has none of its own).
+- **`pickMatch`** only accepts a result whose name contains the search term (ignoring capitals and
+  punctuation) for a "strict" search, so "Wanton Destruction" no longer settles for "Shadow
+  Warrior". A main game's last search still takes SteamGridDB's best guess.
+- If a match has no wide picture, we take a box-shaped one, then a banner.
+- **`retryOldAutoArt()`** runs once: an add-on picture that's byte for byte the same file as its
+  main game's (so it's the first version's copy, not one you chose) is removed, and the old
+  "already tried" list (`steamgriddb_auto_tried`) is replaced by `steamgriddb_auto_tried_v2`, so
+  those games are looked up again.
+
+`ArtSearchTest` checks these with made-up search results.

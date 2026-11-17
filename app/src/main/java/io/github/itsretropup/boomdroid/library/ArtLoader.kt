@@ -59,6 +59,7 @@ class ArtLoader(private val context: Context) {
     fun load(entry: LibraryEntry, profile: Profile? = null): Bitmap? {
         val key = key(entry, profile)
         memory.get(key)?.let { return it }
+        retryOldAutoArt()
         val art = Storage(context).art
         val bitmap = profile?.let { custom(art, it.name) }
             ?: custom(art, gameArtName(entry.game))
@@ -158,7 +159,34 @@ class ArtLoader(private val context: Context) {
      * try once per game, whatever the result: so a picture you remove stays removed, and a game
      * SteamGridDB doesn't know isn't searched for again on every start.
      */
-    private val autoTried = File(context.noBackupFilesDir, "steamgriddb_auto_tried")
+    private val autoTried = File(context.noBackupFilesDir, "steamgriddb_auto_tried_v2")
+
+    /**
+     * The first version's list. It searched once by one name and took the first result, which
+     * gave nothing for WWII GI and gave add-ons their main game's picture. [retryOldAutoArt]
+     * clears it up once, so those games are looked up again the new way.
+     */
+    private val oldAutoTried = File(context.noBackupFilesDir, "steamgriddb_auto_tried")
+
+    /**
+     * Once: an add-on whose automatic picture is the very same file as its main game's (byte
+     * for byte, so it must be the copy the first version saved, not one you chose) loses it,
+     * and the old "already tried" list goes. Games that still have no picture then try again.
+     */
+    private fun retryOldAutoArt() {
+        synchronized(oldAutoTried) {
+            if (!oldAutoTried.exists()) return
+            val art = Storage(context).art
+            for (game in KnownGame.entries) {
+                val main = mainGame(game) ?: continue
+                val own = customFiles(art, gameArtName(game)).singleOrNull() ?: continue
+                val theirs = customFiles(art, gameArtName(main)).singleOrNull() ?: continue
+                if (own.length() == theirs.length() && own.readBytes().contentEquals(theirs.readBytes())) own.delete()
+            }
+            oldAutoTried.delete()
+            memory.evictAll()
+        }
+    }
 
     /** Games being looked up right now (a game can show on two tiles at once: don't fetch twice). */
     private val autoBusy = ConcurrentHashMap.newKeySet<KnownGame>()
@@ -170,9 +198,9 @@ class ArtLoader(private val context: Context) {
      * Downloads [entry]'s artwork from SteamGridDB and saves it as art/<game>.png (or .jpg), so
      * from then on it's simply "your picture", which you can change or remove on the game's page.
      *
-     * Which picture? We search for the game's name ([searchName]), take the first match that
-     * SteamGridDB marks "verified" (checked by its moderators) or else the first match, and
-     * save its top-rated wide picture (the shape that fits our tiles best).
+     * Which picture? We try the searches in [artQueries] in order, pick a result with
+     * [pickMatch], and take its top-rated picture: wide if it has one (the shape that fits our
+     * tiles best), else box-shaped, else a banner. The first search that gives a picture wins.
      */
     private fun autoArt(entry: LibraryEntry): Bitmap? {
         val game = entry.game
@@ -185,10 +213,7 @@ class ArtLoader(private val context: Context) {
 
             val result = runCatching {
                 val api = SteamGridDb(key)
-                val matches = api.search(searchName(game))
-                val match = matches.firstOrNull { it.verified } ?: matches.firstOrNull()
-                match?.let { api.pictures(it.id, SteamGridDb.Kind.WIDE).firstOrNull() }
-                    ?.let { picture ->
+                findPicture(api, game)?.let { picture ->
                         val extension = picture.url.substringAfterLast('.', "png").lowercase()
                             .takeIf { it in PICTURE_EXTENSIONS } ?: "png"
                         save(gameArtName(game), SteamGridDb.download(picture.url), extension)
@@ -205,6 +230,19 @@ class ArtLoader(private val context: Context) {
         } finally {
             autoBusy.remove(game)
         }
+    }
+
+    /** The first picture the searches for [game] find (see [autoArt]), or null. */
+    private fun findPicture(api: SteamGridDb, game: KnownGame): SteamGridDb.Picture? {
+        val searched = HashMap<String, List<SteamGridDb.Game>>()   // don't ask twice for one name
+        for (query in artQueries(game)) {
+            val matches = searched.getOrPut(query.term) { api.search(query.term) }
+            val match = pickMatch(matches, query) ?: continue
+            for (kind in listOf(SteamGridDb.Kind.WIDE, SteamGridDb.Kind.TALL, SteamGridDb.Kind.BANNER)) {
+                api.pictures(match.id, kind).firstOrNull()?.let { return it }
+            }
+        }
+        return null
     }
 
     /** Reads parts of a file on disk, jumping straight to each position ("random access"). */
