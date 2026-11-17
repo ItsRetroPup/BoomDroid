@@ -100,6 +100,7 @@ fun SettingsScreen(
             subtitle = "Clicks and beeps as you move around the menus",
             badge = if (settings.sounds) "On" else "Off",
             badgeColor = if (settings.sounds) Accent else Grey,
+            actionLabel = if (settings.sounds) "Turn off" else "Turn on",
             onSelect = { onChange(settings.copy(sounds = !settings.sounds)) },
         )
 
@@ -107,7 +108,7 @@ fun SettingsScreen(
         ListCard(
             title = "Data folder",
             subtitle = dataFolder,
-            badge = "Change",
+            actionLabel = "Change",
             onSelect = onChangeFolder,
         )
 
@@ -135,7 +136,7 @@ fun SettingsScreen(
                 } else {
                     "${SteamGridKey.masked(steamGridKey)}, kept on this device only. Save it empty to remove it."
                 },
-                badge = if (steamGridKey.isBlank()) "Add" else "Change",
+                actionLabel = if (steamGridKey.isBlank()) "Add" else "Change",
                 onSelect = { editingKey = true },
             )
         }

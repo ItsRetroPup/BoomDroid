@@ -46,16 +46,16 @@ fun AddModScreen(
             ListCard(
                 title = file.displayName,
                 subtitle = "${file.kind.name} · ${file.sizeBytes / 1024} KB$note",
-                badge = "Add",
                 focusFirst = index == 0,
+                actionLabel = "Add",
                 onSelect = { onPick(file) },
             )
         }
         ListCard(
             title = "Import files",
             subtitle = "Add more mods to your library",
-            badge = "+",
             focusFirst = available.isEmpty(),
+            actionLabel = "Import",
             onSelect = onImport,
         )
     }

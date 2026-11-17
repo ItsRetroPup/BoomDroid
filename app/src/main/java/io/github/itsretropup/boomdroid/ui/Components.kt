@@ -1,18 +1,16 @@
 package io.github.itsretropup.boomdroid.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +26,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,7 +68,6 @@ import android.os.SystemClock
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.ui.theme.Accent
 import io.github.itsretropup.boomdroid.ui.theme.DoomFont
-import io.github.itsretropup.boomdroid.ui.theme.WithAccent
 import io.github.itsretropup.boomdroid.ui.theme.fireBrush
 import kotlinx.coroutines.delay
 
@@ -76,7 +75,8 @@ import kotlinx.coroutines.delay
  * The building blocks every screen uses, so all screens look and behave the same.
  */
 
-val Grey = Color(0xFF8A817A)
+// A step lighter than it was (8A817A), so small grey text passes the 4.5:1 contrast rule on cards.
+val Grey = Color(0xFF9A918A)
 
 /**
  * The focus-and-select behaviour shared by cards and buttons. With no touch screen, the
@@ -86,13 +86,20 @@ val Grey = Color(0xFF8A817A)
  * through [onFocus], when the item gains or loses focus so it can draw itself highlighted.
  * It also plays the menu sounds: a tick when the cursor arrives, a chirp on A.
  */
+// combinedClickable (tap and long press) is marked "experimental" in some Compose versions:
+// OptIn says we accept that its details might change.
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun Modifier.selectable(
+internal fun Modifier.selectable(
     focusFirst: Boolean,
     /** What the item says, for the focus log (see [PlayerInput.log]). */
     debugName: String,
     onFocus: (Boolean) -> Unit,
     onSelect: () -> Unit,
+    /** What A does, for the button bar: "Play", "Open"... */
+    actionLabel: String = "Select",
+    /** What the other face buttons do to this item, e.g. X to Edit and Y to Pin. */
+    extra: Map<PadButton, PadAction> = emptyMap(),
 ): Modifier {
     val focusRequester = remember { FocusRequester() }
     var hasFocus by remember { mutableStateOf(false) }
@@ -101,6 +108,14 @@ private fun Modifier.selectable(
         sounds?.select()
         onSelect()
     }
+    // Tell the button bar what this item's buttons do while the cursor is on it. `me` is an
+    // object that stands for this item (see HintBoard.clear). SideEffect runs after every
+    // redraw, so the bar also updates when a label changes under the cursor (Pin -> Unpin).
+    val hints = LocalHints.current
+    val me = remember { Any() }
+    val myHints = mapOf(PadButton.A to PadAction(actionLabel, select)) + extra
+    SideEffect { if (hasFocus) hints?.show(me, myHints) }
+    DisposableEffect(Unit) { onDispose { hints?.clear(me) } }
     // When the screen opens, put the cursor here. Without this, nothing is focused and the
     // first D-pad press is "wasted" just to get focus onto the screen.
     //
@@ -159,29 +174,59 @@ private fun Modifier.selectable(
                 sounds?.move()
                 PlayerInput.log("focus -> $debugName")
             }
+            if (it.isFocused) hints?.show(me, myHints) else if (hasFocus) hints?.clear(me)
             hasFocus = it.isFocused
             onFocus(it.isFocused)
         }
         // Gamepad A button. Compose's clickable reacts to Enter and D-pad centre, but
         // handheld A buttons send their own key code (BUTTON_A), so we handle it ourselves.
         .onKeyEvent { event ->
-            if (event.key == Key.ButtonA) {
-                if (event.type == KeyEventType.KeyUp) select()
-                true   // "consumed": stops Android from also treating it as another key
-            } else {
-                false  // not ours: let other handlers (like D-pad movement) see it
+            // X and Y do this item's extra jobs, if it has them (see the button bar).
+            val pad = when (event.key) {
+                Key.ButtonX -> extra[PadButton.X]
+                Key.ButtonY -> extra[PadButton.Y]
+                else -> null
+            }
+            when {
+                event.key == Key.ButtonA -> {
+                    if (event.type == KeyEventType.KeyUp) select()
+                    true   // "consumed": stops Android from also treating it as another key
+                }
+                pad != null -> {
+                    if (event.type == KeyEventType.KeyUp) {
+                        sounds?.select()
+                        pad.run()
+                    }
+                    true
+                }
+                else -> false  // not ours: let other handlers (like D-pad movement) see it
             }
         }
-        .clickable(onClick = select)               // makes it focusable + works with touch
+        // Makes it focusable and work with touch. A long press puts the cursor on it without
+        // selecting it, so a touch player can then tap X or Y in the button bar.
+        .combinedClickable(
+            onClick = select,
+            onLongClick = if (extra.isEmpty()) null else {
+                {
+                    view.requestFocusFromTouch()
+                    runCatching { focusRequester.requestFocus() }
+                    Unit
+                }
+            },
+        )
 }
 
 /**
  * The animated highlight on the focused item. Three things move together:
- *  - it grows a little, with a "spring" so it overshoots and settles, which feels lively;
+ *  - it grows a little, smoothly, without bouncing past its size;
  *  - its background fades towards the accent colour;
- *  - its border gently pulses (an "infinite transition" repeats forever, back and forth).
+ *  - its border fades in, solid and bright.
  * animate...AsState: give it a target, and it smoothly moves its value there over a few frames
  * whenever the target changes, redrawing each frame.
+ *
+ * It used to bounce and pulse forever too. A design review (Impeccable) flagged both: a
+ * cursor that never stops moving pulls your eye back to it while you're reading something
+ * else. Now it animates when it moves and is still when it rests.
  */
 private class Highlight(val scale: Float, val background: Color, val border: Color)
 
@@ -191,7 +236,8 @@ private fun highlight(focused: Boolean, grow: Float = 1.03f): Highlight {
     val surface = MaterialTheme.colorScheme.surface
     val scale by animateFloatAsState(
         targetValue = if (focused) grow else 1f,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+        // DampingRatioNoBouncy: settle on the size without overshooting it.
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f),
         label = "scale",
     )
     val background by animateColorAsState(
@@ -199,18 +245,12 @@ private fun highlight(focused: Boolean, grow: Float = 1.03f): Highlight {
         animationSpec = tween(150),
         label = "background",
     )
-    // Only the focused item runs the pulse, so a long list doesn't animate every row.
-    val pulse = if (focused) {
-        val transition = rememberInfiniteTransition(label = "pulse")
-        val value by transition.animateFloat(
-            initialValue = 1f,
-            targetValue = 0.45f,
-            animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
-            label = "pulse",
-        )
-        value
-    } else 0f
-    return Highlight(scale, background, accent.copy(alpha = pulse))
+    val border by animateColorAsState(
+        targetValue = if (focused) accent else accent.copy(alpha = 0f),
+        animationSpec = tween(150),
+        label = "border",
+    )
+    return Highlight(scale, background, border)
 }
 
 /**
@@ -232,6 +272,10 @@ fun ListCard(
     /** A small picture on the left (a game's title screen), or none. */
     picture: ImageBitmap? = null,
     focusFirst: Boolean = false,
+    /** What A does, shown in the button bar. */
+    actionLabel: String = "Select",
+    /** Jobs for X and Y, shown in the button bar. */
+    extra: Map<PadButton, PadAction> = emptyMap(),
     onSelect: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -242,7 +286,7 @@ fun ListCard(
             .fillMaxWidth()
             .scale(look.scale)
             .glow(focused, Accent, shape)
-            .selectable(focusFirst, title, { focused = it }, onSelect),
+            .selectable(focusFirst, title, { focused = it }, onSelect, actionLabel, extra),
         shape = shape,
         border = BorderStroke(3.dp, look.border),
         colors = CardDefaults.cardColors(containerColor = look.background),
@@ -273,7 +317,15 @@ fun ListCard(
                 }
             }
             if (badge != null) {
-                Text(text = badge.uppercase(), style = MaterialTheme.typography.labelLarge, color = badgeColor)
+                // A small outlined chip ("PINNED", "FREE", "ON"): only for news, not for what A does.
+                Text(
+                    text = badge.uppercase(),
+                    style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.sp),
+                    color = badgeColor,
+                    modifier = Modifier
+                        .border(1.5.dp, badgeColor.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                )
             }
         }
     }
@@ -289,16 +341,17 @@ fun SmallButton(
     modifier: Modifier = Modifier,
     selected: Boolean = false,
     focusFirst: Boolean = false,
+    actionLabel: String = "Select",
     onSelect: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val look = highlight(focused, grow = 1.08f)
+    val look = highlight(focused, grow = 1.06f)
     val accent = Accent
     Card(
         modifier = modifier
             .defaultMinSize(minWidth = 56.dp, minHeight = 56.dp)  // at least a thumb-sized square
             .scale(look.scale)
-            .selectable(focusFirst, label, { focused = it }, onSelect),
+            .selectable(focusFirst, label, { focused = it }, onSelect, actionLabel),
         border = when {
             focused -> BorderStroke(3.dp, accent)
             selected -> BorderStroke(2.dp, accent.copy(alpha = 0.7f))
@@ -339,21 +392,28 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Text in the Doom-style font with the "fire" gradient and a hard shadow underneath, like the
- * old game boxes. Used for the logo and the heading of each screen.
+ * Text in the Doom-style font. With [fire], it gets the "fire" gradient and a hard shadow
+ * underneath, like the old game boxes: that's for the BoomDroid logo only, so the logo stands
+ * out. Everything else (screen titles, names on tiles) is solid white with a soft shadow that
+ * keeps it readable on any picture.
  */
 @Composable
-fun BoomTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.sp) {
+fun BoomTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.sp, fire: Boolean = false) {
     Text(
         text = text,
         modifier = modifier,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        style = TextStyle(
+        style = if (fire) TextStyle(
             fontFamily = DoomFont,
             fontSize = size,
             brush = fireBrush(Accent),   // a gradient instead of a single colour
             shadow = Shadow(color = Color(0xFF2A0703), offset = Offset(3f, 4f), blurRadius = 0f),
+        ) else TextStyle(
+            fontFamily = DoomFont,
+            fontSize = size,
+            color = Color.White,
+            shadow = Shadow(color = Color.Black.copy(alpha = 0.6f), offset = Offset(0f, 2f), blurRadius = 8f),
         ),
     )
 }
@@ -376,10 +436,12 @@ fun GameTile(
     dimmed: Boolean = false,
     nameSize: TextUnit = 30.sp,
     focusFirst: Boolean = false,
+    actionLabel: String = "Open",
+    extra: Map<PadButton, PadAction> = emptyMap(),
     onSelect: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val look = highlight(focused, grow = 1.06f)
+    val look = highlight(focused, grow = 1.05f)
     val accent = if (dimmed) Grey else Accent
     val shape = RoundedCornerShape(14.dp)
     // With no picture: the accent colour at the top fading to near-black, like a lit wall.
@@ -399,7 +461,7 @@ fun GameTile(
             .clip(shape)
             .background(plain)
             .border(BorderStroke(3.dp, if (focused) look.border else accent.copy(alpha = 0.25f)), shape)
-            .selectable(focusFirst, name, { focused = it }, onSelect),
+            .selectable(focusFirst, name, { focused = it }, onSelect, actionLabel, extra),
     ) {
         if (picture != null) {
             // The picture fills the tile. Crop: scale it to cover the whole tile and cut off
@@ -435,7 +497,7 @@ fun GameTile(
                     )
                 }
                 // An empty name (a picture choice in the artwork picker) shows the picture only.
-                if (name.isNotEmpty()) WithAccent(accent) { BoomTitle(name, size = nameSize) }
+                if (name.isNotEmpty()) BoomTitle(name, size = nameSize)
                 if (footer != null) {
                     Text(
                         footer,

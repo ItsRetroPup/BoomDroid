@@ -18,6 +18,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +50,7 @@ import io.github.itsretropup.boomdroid.library.mods
 import io.github.itsretropup.boomdroid.settings.UiSettings
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 import io.github.itsretropup.boomdroid.ui.theme.WithAccent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -53,6 +61,8 @@ import kotlinx.coroutines.launch
 sealed interface Screen {
     data object Home : Screen
     data object Settings : Screen
+    /** The games you haven't added yet, and how to add each. */
+    data object AddGames : Screen
     data class Game(val game: KnownGame) : Screen
     data class EditProfile(val profileId: Long) : Screen
     data class AddMod(val profileId: Long) : Screen
@@ -86,7 +96,7 @@ class AppActions(
 )
 
 /**
- * The whole launcher UI: a header, the current screen, and a status line at the bottom.
+ * The whole launcher UI: a header, the current screen, and the button bar at the bottom.
  *
  * Colours: each screen about a game is drawn in that game's accent colour (when the player
  * chose "Game colours" in Settings), by wrapping it in [WithAccent].
@@ -123,6 +133,8 @@ fun BoomDroidApp(
     fun entryFor(game: KnownGame): LibraryEntry =
         library.firstOrNull { it.game == game } ?: LibraryEntry(game, EntryState.Locked)
     val sounds = LocalMenuSounds.current
+    // What the button bar shows (see ButtonBar.kt). One board for the whole app.
+    val hints = remember { HintBoard() }
 
     fun open(next: Screen) {
         message = null
@@ -192,34 +204,69 @@ fun BoomDroidApp(
 
     // Which game this screen is about (for its accent colour), if any.
     val screenGame: KnownGame? = when (screen) {
-        Screen.Home, Screen.Settings -> null
+        Screen.Home, Screen.Settings, Screen.AddGames -> null
         is Screen.Game -> screen.game
         is Screen.EditProfile -> profileFor(screen.profileId)?.game
         is Screen.AddMod -> profileFor(screen.profileId)?.game
         is Screen.ChooseArt -> screen.game
     }
 
+    // The buttons that work anywhere on this screen, for the button bar: Start opens Settings,
+    // B goes back. (The item under the cursor adds its own A, X and Y.)
+    val openSettings = { if (screen != Screen.Settings) open(Screen.Settings) }
+    // SideEffect: hand them over after this screen has been drawn (changing state while Compose
+    // is still drawing is frowned upon).
+    SideEffect {
+        hints.screen = buildMap {
+            if (screen != Screen.Settings) put(PadButton.START, PadAction("Settings", openSettings))
+            if (stack.size > 1) put(PadButton.B, PadAction("Back") { sounds?.back(); back() })
+        }
+    }
+
+    // What the bar says on the left: a launch starting or failing, then a message.
+    val barMessage = statusLine(status, notice ?: message)
+    // Messages fade after a while (longer ones stay longer, so there's time to read them).
+    // LaunchedEffect restarts whenever the message changes, so each one gets its full time.
+    LaunchedEffect(notice ?: message) {
+        val shown = notice ?: message ?: return@LaunchedEffect
+        delay(3_000L + 50L * shown.length)
+        message = null
+        onDismissNotice()
+    }
+
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { insets ->
         WithAccent(accentFor(settings.accent, screenGame)) {
+          CompositionLocalProvider(LocalHints provides hints) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(insets)
-                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                    // Start opens Settings from anywhere. onKeyEvent here, on the outermost box,
+                    // only sees presses that nothing inside used.
+                    .onKeyEvent { event ->
+                        if (event.key == Key.ButtonStart || event.key == Key.Menu) {
+                            if (event.type == KeyEventType.KeyUp) {
+                                sounds?.select()
+                                openSettings()
+                            }
+                            true
+                        } else false
+                    },
             ) {
-                // The header: the screen's name in the Doom-style font on the left, button help on
-                // the right. One line, to leave the screen's height for the games.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    BoomTitle(
-                        text = title(screen, profiles),
-                        size = if (screen == Screen.Home) 40.sp else 32.sp,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = if (stack.size > 1) "A select   B back" else "A select",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+              Column(Modifier.weight(1f).padding(start = 24.dp, end = 24.dp, top = 12.dp)) {
+                // The header: the screen's name in the Doom-style font, and on the home page the
+                // Settings gear (for touch; Start does the same). A game's page draws its own
+                // header, a banner with the game's picture, so it has none here.
+                if (screen !is Screen.Game) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BoomTitle(
+                            text = title(screen, profiles),
+                            size = if (screen == Screen.Home) 40.sp else 32.sp,
+                            fire = screen == Screen.Home,   // the fire look is the logo's alone
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (screen == Screen.Home) SmallButton("⚙", actionLabel = "Settings", onSelect = openSettings)
+                    }
                 }
 
                 // AnimatedContent: when the screen changes, the old one fades out as the new one
@@ -251,8 +298,16 @@ fun BoomDroidApp(
                                             } else play(entry, profile)
                                         }
                                     },
+                                    onEditPinned = { profile -> open(Screen.EditProfile(profile.id)) },
+                                    onUnpin = ::togglePin,
+                                    onAddGames = { open(Screen.AddGames) },
+                                )
+
+                                Screen.AddGames -> AddGamesScreen(
+                                    missing = library.filter { it.state is EntryState.Locked },
+                                    accent = settings.accent,
                                     onImport = actions.import,
-                                    onSettings = { open(Screen.Settings) },
+                                    onPick = { openEntry(it) },
                                 )
 
                                 Screen.Settings -> SettingsScreen(
@@ -381,13 +436,10 @@ fun BoomDroidApp(
                     }
                 }
 
-                Text(
-                    text = statusLine(status, notice ?: message, screen),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                )
+              }
+              ButtonBar(message = barMessage, hints = hints)
             }
+          }
         }
     }
 }
@@ -396,6 +448,7 @@ fun BoomDroidApp(
 private fun title(screen: Screen, profiles: List<Profile>): String = when (screen) {
     Screen.Home -> "BoomDroid"
     Screen.Settings -> "Settings"
+    Screen.AddGames -> "Add games"
     is Screen.Game -> screen.game.title
     is Screen.EditProfile -> profiles.firstOrNull { it.id == screen.profileId }?.name ?: "Profile"
     is Screen.AddMod -> "Add a mod"
@@ -410,21 +463,14 @@ private sealed interface LaunchStatus {
 }
 
 /**
- * The line at the bottom. The most urgent thing wins: a launch in progress or failing, then
- * a message (like an import result), then a hint for the current screen.
+ * The message in the button bar. The most urgent thing wins: a launch in progress or failing,
+ * then a message (like an import result). Usually there's none: the bar's buttons say what
+ * you can do, so the old tip for each screen ("Changes save by themselves.") is gone.
  */
-private fun statusLine(status: LaunchStatus, message: String?, screen: Screen): String = when {
+private fun statusLine(status: LaunchStatus, message: String?): String? = when {
     status == LaunchStatus.Preparing -> "Starting..."
     status is LaunchStatus.Failed -> "Couldn't start: ${status.reason}"
-    message != null -> message
-    else -> when (screen) {
-        Screen.Home -> "Pick a game, or import your own. Pin profiles from a game's page."
-        Screen.Settings -> "Changes save by themselves."
-        is Screen.Game -> "Pin a profile to put it on the home page. In game, Start opens the menu."
-        is Screen.EditProfile -> "Use ▲ and ▼ to change the order. Changes save by themselves."
-        is Screen.AddMod -> "The mod you pick loads after the ones already in the profile."
-        is Screen.ChooseArt -> "Artwork from SteamGridDB, made by its community."
-    }
+    else -> message
 }
 
 /** Shows the launcher in Android Studio's design view without running the app. */

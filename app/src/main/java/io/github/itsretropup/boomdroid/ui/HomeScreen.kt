@@ -35,8 +35,12 @@ import io.github.itsretropup.boomdroid.ui.theme.WithAccent
  * The home page:
  *
  *   PINNED     [Brutal Doom] [Sigil] ...           <- profiles you pinned, one press to play
- *   GAMES      your games, as a list, cards or a grid (chosen in Settings)
- *   [Import files]  [Settings]
+ *   DOOM       the games you have, as a list, cards or a grid (chosen in Settings)
+ *   BUILD      ...                     [+ Add games]
+ *
+ * Only games you can play are here. The ones you don't have yet live behind "Add games", so
+ * a fresh install shows two Freedoom tiles and one way to add more, not a dozen locked tiles.
+ * Settings is the gear at the top, or the Start button.
  *
  * Like every screen, it doesn't decide what happens; it reports what the player picked and
  * BoomDroidApp decides.
@@ -54,8 +58,9 @@ fun HomeScreen(
     modSummary: (Profile) -> String,
     onOpen: (LibraryEntry) -> Unit,
     onPlayPinned: (Profile) -> Unit,
-    onImport: () -> Unit,
-    onSettings: () -> Unit,
+    onEditPinned: (Profile) -> Unit,
+    onUnpin: (Profile) -> Unit,
+    onAddGames: () -> Unit,
 ) {
     // Each scrolling list's position, kept here so we can scroll it ourselves.
     val page = rememberLazyListState()
@@ -106,10 +111,14 @@ fun HomeScreen(
                                 name = profile.name,
                                 over = tileName(profile.game).let { listOfNotNull(it.over, it.name).joinToString(" ") },
                                 footer = modSummary(profile),
-                                badge = "Play",
                                 nameSize = 24.sp,
                                 modifier = Modifier.size(width = 240.dp, height = 120.dp),
                                 focusFirst = index == 0,
+                                actionLabel = "Play",
+                                extra = mapOf(
+                                    PadButton.X to PadAction("Edit") { onEditPinned(profile) },
+                                    PadButton.Y to PadAction("Unpin") { onUnpin(profile) },
+                                ),
                                 onSelect = { onPlayPinned(profile) },
                             )
                         }
@@ -121,24 +130,35 @@ fun HomeScreen(
         // The games, under one heading per family: "Doom" (Doom, Heretic, Hexen...), then
         // "Build" (Duke Nukem 3D, Blood, Shadow Warrior...). groupBy keeps the order the games
         // come in, and they come in KnownGame's order, Doom family first.
-        val families = entries.groupBy { it.game.family }
+        // Only the games you have; the rest wait behind "Add games".
+        val families = entries.filter { it.state !is EntryState.Locked }.groupBy { it.game.family }
         // Put the cursor on the first game, unless there are pins (then the first pin has it).
         val focusGames = pinned.isEmpty()
         families.entries.forEachIndexed { familyIndex, (family, games) ->
             val firstFamily = focusGames && familyIndex == 0
+            // The "Add games" tile goes at the end of the last row.
+            val addHere = familyIndex == families.size - 1
             item(key = "label-${family.name}") { SectionLabel(family.heading) }
             when (view) {
-                LibraryView.LIST -> itemsIndexed(games, key = { _, e -> e.game.name }) { index, entry ->
-                    val (subtitle, badge) = describe(entry, profiles.count { it.game == entry.game })
-                    WithAccent(accentFor(accent, entry.game)) {
+                LibraryView.LIST -> {
+                    itemsIndexed(games, key = { _, e -> e.game.name }) { index, entry ->
+                        WithAccent(accentFor(accent, entry.game)) {
+                            ListCard(
+                                title = entry.game.title,
+                                picture = rememberArt(entry),
+                                subtitle = describe(entry, profiles.count { it.game == entry.game }),
+                                badge = if (entry.state == EntryState.Bundled) "Free" else null,
+                                focusFirst = firstFamily && index == 0,
+                                actionLabel = "Open",
+                                onSelect = { onOpen(entry) },
+                            )
+                        }
+                    }
+                    if (addHere) item(key = "add-games") {
                         ListCard(
-                            title = entry.game.title,
-                            picture = rememberArt(entry),
-                            subtitle = subtitle,
-                            badge = badge,
-                            badgeColor = if (entry.state is EntryState.Locked) Grey else Accent,
-                            focusFirst = firstFamily && index == 0,
-                            onSelect = { onOpen(entry) },
+                            title = "Add games",
+                            subtitle = "Doom, Heretic, Duke Nukem 3D, Blood and more, from your own files",
+                            onSelect = onAddGames,
                         )
                     }
                 }
@@ -158,6 +178,9 @@ fun HomeScreen(
                                 onOpen = onOpen,
                             )
                         }
+                        if (addHere) item(key = "add-games") {
+                            AddGamesTile(Modifier.size(width = 240.dp, height = 210.dp), onAddGames)
+                        }
                     }
                 }
 
@@ -167,13 +190,17 @@ fun HomeScreen(
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                         val columns = maxOf(2, (maxWidth / 190.dp).toInt())
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            // The games, plus null for the "Add games" tile in the last family.
+                            val cells: List<LibraryEntry?> = if (addHere) games + null else games
                             // chunked(3) turns [a, b, c, d, e] into [[a, b, c], [d, e]]: one list per row.
-                            games.chunked(columns).forEachIndexed { row, rowEntries ->
+                            cells.chunked(columns).forEachIndexed { row, rowEntries ->
                                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                                     rowEntries.forEachIndexed { col, entry ->
-                                        GameEntryTile(
+                                        val cell = Modifier.weight(1f).height(120.dp)
+                                        if (entry == null) AddGamesTile(cell, onAddGames)
+                                        else GameEntryTile(
                                             entry, profiles, accent,
-                                            modifier = Modifier.weight(1f).height(120.dp),
+                                            modifier = cell,
                                             nameSize = 24.sp,
                                             focusFirst = firstFamily && row == 0 && col == 0,
                                             onOpen = onOpen,
@@ -189,29 +216,6 @@ fun HomeScreen(
             }
         }
 
-        // The last row: import and settings, side by side.
-        item(key = "tools") {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ListCard(
-                    title = "Import files",
-                    subtitle = if (modCount == 0) "WADs, PK3s, .deh patches and Build game files" else
-                        "$modCount mod${if (modCount == 1) "" else "s"} imported",
-                    badge = "+",
-                    modifier = Modifier.weight(1f),
-                    onSelect = onImport,
-                )
-                ListCard(
-                    title = "Settings",
-                    subtitle = "Colours, layout, sounds, data folder",
-                    badge = "⚙",
-                    modifier = Modifier.weight(1f),
-                    onSelect = onSettings,
-                )
-            }
-        }
     }
 }
 
@@ -240,6 +244,7 @@ private fun GameEntryTile(
                 count == 1 -> "1 profile"
                 else -> "$count profiles"
             },
+            // Badges only for news: Freedoom is free, a locked game is locked. "Ready" isn't news.
             badge = when (entry.state) {
                 EntryState.Bundled -> "Free"
                 is EntryState.Ready -> null
@@ -254,16 +259,33 @@ private fun GameEntryTile(
     }
 }
 
-/** The List view's grey line under a game's title, and the badge on the right. */
-private fun describe(entry: LibraryEntry, profileCount: Int): Pair<String, String> {
+/** The List view's grey line under a game's title. */
+private fun describe(entry: LibraryEntry, profileCount: Int): String {
     val profiles = when (profileCount) {
         0 -> ""
         1 -> " · 1 profile"
         else -> " · $profileCount profiles"
     }
     return when (val state = entry.state) {
-        EntryState.Bundled -> "Freedoom, free to play$profiles" to "Included"
-        is EntryState.Ready -> state.file.displayName + profiles to "Ready"
-        EntryState.Locked -> lockedHint(entry.game) to "Import to unlock"
+        EntryState.Bundled -> engineName(entry.game.engine) + profiles
+        is EntryState.Ready -> state.file.displayName + profiles
+        EntryState.Locked -> lockedHint(entry.game)
     }
+}
+
+/**
+ * The last tile on the home page: a dashed outline with a +, leading to the games you can add.
+ * Quieter than a game tile on purpose, so your games stay the stars.
+ */
+@Composable
+private fun AddGamesTile(modifier: Modifier, onAddGames: () -> Unit) {
+    GameTile(
+        name = "+",
+        over = "Add games",
+        footer = "Doom, Heretic, Blood and more",
+        dimmed = true,
+        nameSize = 30.sp,
+        modifier = modifier,
+        onSelect = onAddGames,
+    )
 }

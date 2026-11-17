@@ -17,6 +17,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.library.db.GameFile
@@ -28,8 +34,8 @@ import io.github.itsretropup.boomdroid.library.db.Profile
  *   Play
  *   Name: Profile 1                 (A to rename, with the on-screen keyboard)
  *   Load order
- *     1  maps.wad        [▲] [▼] [✕]
- *     2  music.wad       [▲] [▼] [✕]
+ *     1  maps.wad        (A picks it up, then ▲ ▼ move it; X removes it)
+ *     2  music.wad
  *   + Add mod
  *   Engine: [Automatic] [Chocolate Doom] [UZDoom]
  *   Duplicate profile
@@ -65,9 +71,9 @@ fun ProfileScreen(
     ) {
         ListCard(
             title = "Play",
-            subtitle = "${profile.game.title} with ${modCount(mods.size)}, in ${engineName(engine)}",
-            badge = "Play",
+            subtitle = "${profile.game.title} with ${modCount(mods.size)} · ${engineName(engine)}",
             focusFirst = true,
+            actionLabel = "Play",
             onSelect = onPlay,
         )
 
@@ -83,7 +89,7 @@ fun ProfileScreen(
         } else {
             ListCard(
                 title = "Name: ${profile.name}",
-                subtitle = "Press A to rename",
+                actionLabel = "Rename",
                 onSelect = { renaming = true },
             )
         }
@@ -97,31 +103,20 @@ fun ProfileScreen(
             )
         }
         mods.forEachIndexed { index, mod ->
-            // key(mod.id): when a mod moves, its row (and the button you're on) moves with it,
-            // so you can press ▲ several times in a row to move a mod up several places.
+            // key(mod.id): when a mod moves, its row (and the cursor on it) moves with it.
             key(mod.id) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${index + 1}. ${mod.displayName}", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            mod.kind.name.lowercase().replaceFirstChar { it.uppercase() },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    // `position` is where the mod sits in modIds. It can differ from `index` if
-                    // a mod's file was deleted (we hide those rows), so always look it up.
-                    val position = profile.modIds.indexOf(mod.id)
-                    SmallButton("▲") { onChange(profile.moved(position, -1)) }
-                    SmallButton("▼") { onChange(profile.moved(position, +1)) }
-                    SmallButton("✕") { onChange(profile.withoutMod(mod.id)) }
-                }
+                // `position` is where the mod sits in modIds. It can differ from `index` if
+                // a mod's file was deleted (we hide those rows), so always look it up.
+                val position = profile.modIds.indexOf(mod.id)
+                ModRow(
+                    number = index + 1,
+                    mod = mod,
+                    onMove = { step -> onChange(profile.moved(position, step)) },
+                    onRemove = { onChange(profile.withoutMod(mod.id)) },
+                )
             }
         }
-        ListCard(title = "Add mod", badge = "+", onSelect = onAddMod)
+        ListCard(title = "+ Add mod", actionLabel = "Add", onSelect = onAddMod)
 
         EngineChoice(profile, engine, engines, onChange)
 
@@ -129,7 +124,7 @@ fun ProfileScreen(
         ListCard(
             title = "Artwork",
             subtitle = "A picture for this profile's pinned tile, from SteamGridDB",
-            badge = "Pick",
+            actionLabel = "Choose",
             onSelect = onArtwork,
         )
         ListCard(
@@ -140,10 +135,50 @@ fun ProfileScreen(
         ListCard(
             title = if (confirmDelete) "Press A again to delete" else "Delete profile",
             subtitle = "Your mod files and other profiles are kept",
-            badgeColor = Grey,
+            actionLabel = if (confirmDelete) "Delete" else "Select",
             onSelect = { if (confirmDelete) onDelete() else confirmDelete = true },
         )
     }
+}
+
+/**
+ * One mod in the load order: a single stop for the cursor.
+ *
+ * A "picks it up": the row says MOVING, and ▲ ▼ on the D-pad move it up and down the list
+ * instead of moving the cursor. A again (or B) puts it down. X removes it.
+ *
+ * How the D-pad is borrowed: `onPreviewKeyEvent` sees a key press *before* the normal
+ * handlers do (focus movement is one of them). While moving, we act on Up and Down ourselves
+ * and return true ("handled"), so the cursor stays put; the rest of the time we return false
+ * and the D-pad moves the cursor as usual.
+ */
+@Composable
+private fun ModRow(number: Int, mod: GameFile, onMove: (Int) -> Unit, onRemove: () -> Unit) {
+    var moving by remember { mutableStateOf(false) }
+    ListCard(
+        title = "$number. ${mod.displayName}",
+        subtitle = mod.kind.name.lowercase().replaceFirstChar { it.uppercase() },
+        badge = if (moving) "Moving ▲▼" else null,
+        actionLabel = if (moving) "Put down" else "Move",
+        extra = if (moving) emptyMap() else mapOf(PadButton.X to PadAction("Remove", onRemove)),
+        modifier = Modifier
+            .onPreviewKeyEvent { event ->
+                if (!moving) return@onPreviewKeyEvent false
+                val down = event.type == KeyEventType.KeyDown
+                when (event.key) {
+                    Key.DirectionUp -> { if (down) onMove(-1); true }
+                    Key.DirectionDown -> { if (down) onMove(+1); true }
+                    // B puts it down too, instead of leaving the screen.
+                    Key.ButtonB, Key.Back -> { if (!down) moving = false; true }
+                    // Left and Right would move the cursor away mid-move; ignore them.
+                    Key.DirectionLeft, Key.DirectionRight -> true
+                    else -> false
+                }
+            }
+            // Leaving the row (say, by touch) puts the mod down.
+            .onFocusChanged { if (!it.isFocused && !it.hasFocus) moving = false },
+        onSelect = { moving = !moving },
+    )
 }
 
 /**

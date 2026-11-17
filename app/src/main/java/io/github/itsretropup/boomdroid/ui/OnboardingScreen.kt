@@ -77,7 +77,7 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BoomTitle(if (isFirstRun) "Welcome to BoomDroid" else "Data folder")
+            BoomTitle(if (isFirstRun) "Welcome to BoomDroid" else "Data folder", fire = isFirstRun)
             when (step) {
                 is SetupStep.Choose -> ChooseStep(step, current, suggestions, isFirstRun, onPick, onPickOther, onKeepInApp)
                 is SetupStep.NeedsPermission -> PermissionStep(step, onGrant)

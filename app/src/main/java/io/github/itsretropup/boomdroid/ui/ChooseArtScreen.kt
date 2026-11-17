@@ -86,7 +86,7 @@ fun ChooseArtScreen(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            ListCard(title = "Open Settings", badge = "Go", focusFirst = true, onSelect = onOpenSettings)
+            ListCard(title = "Open Settings", focusFirst = true, actionLabel = "Open", onSelect = onOpenSettings)
         } else {
             Search(searchFor, displayName, steamGridKey, onSave, onDone)
         }
@@ -141,7 +141,7 @@ private fun Search(
         ListCard(
             title = "Search: $query",
             subtitle = "Press A to search for something else, like a mod's name",
-            badge = "Edit",
+            actionLabel = "Edit",
             onSelect = { editing = true },
         )
     }
@@ -164,7 +164,7 @@ private fun Search(
                                     result.year?.toString(),
                                     if (result.verified) "Verified" else null,
                                 ).joinToString(" · ").ifEmpty { null },
-                                badge = "Pictures",
+                                actionLabel = "See pictures",
                                 focusFirst = index == 0,
                                 onSelect = { game = result },
                             )
