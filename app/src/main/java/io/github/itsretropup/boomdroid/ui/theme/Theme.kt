@@ -7,9 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -20,7 +18,6 @@ import io.github.itsretropup.boomdroid.settings.AccentChoice
 val BoomOrange = Color(0xFFFF6A1A)
 private val BoomBackground = Color(0xFF14110F)
 private val BoomSurface = Color(0xFF241F1B)
-private val FireYellow = Color(0xFFFFE680)
 
 // --- Fonts -----------------------------------------------------------------------------------
 // Font files live in res/font/. Android turns each file name into an id (R.font.new_rocker),
@@ -89,15 +86,6 @@ fun WithAccent(color: Color, content: @Composable () -> Unit) {
 
 /** The app-wide accent for a choice: its own colour, or BoomDroid orange for "Game colours". */
 fun baseAccent(choice: AccentChoice): Color = choice.argb?.let { Color(it) } ?: BoomOrange
-
-/**
- * The "fire" look of the logo and headings: from pale yellow at the top, through [accent],
- * to a dark version of it at the bottom. lerp ("linear interpolation") mixes two colours:
- * lerp(a, b, 0.3f) is 70% a and 30% b.
- */
-fun fireBrush(accent: Color): Brush = Brush.verticalGradient(
-    listOf(lerp(accent, FireYellow, 0.65f), accent, lerp(accent, Color.Black, 0.45f)),
-)
 
 /**
  * Always dark: handhelds are often played in dim rooms, and dark UI saves battery on OLED

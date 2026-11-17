@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -68,7 +70,7 @@ import android.os.SystemClock
 import io.github.itsretropup.boomdroid.library.Engine
 import io.github.itsretropup.boomdroid.ui.theme.Accent
 import io.github.itsretropup.boomdroid.ui.theme.DoomFont
-import io.github.itsretropup.boomdroid.ui.theme.fireBrush
+import io.github.itsretropup.boomdroid.R
 import kotlinx.coroutines.delay
 
 /*
@@ -392,29 +394,40 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Text in the Doom-style font. With [fire], it gets the "fire" gradient and a hard shadow
- * underneath, like the old game boxes: that's for the BoomDroid logo only, so the logo stands
- * out. Everything else (screen titles, names on tiles) is solid white with a soft shadow that
- * keeps it readable on any picture.
+ * Text in the Doom-style font: screen titles and the names on tiles. Solid white with a soft
+ * shadow, which keeps it readable on any picture. (The fiery look belongs to the logo alone:
+ * see [BoomLogo].)
  */
 @Composable
-fun BoomTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.sp, fire: Boolean = false) {
+fun BoomTitle(text: String, modifier: Modifier = Modifier, size: TextUnit = 32.sp) {
     Text(
         text = text,
         modifier = modifier,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        style = if (fire) TextStyle(
-            fontFamily = DoomFont,
-            fontSize = size,
-            brush = fireBrush(Accent),   // a gradient instead of a single colour
-            shadow = Shadow(color = Color(0xFF2A0703), offset = Offset(3f, 4f), blurRadius = 0f),
-        ) else TextStyle(
+        style = TextStyle(
             fontFamily = DoomFont,
             fontSize = size,
             color = Color.White,
             shadow = Shadow(color = Color.Black.copy(alpha = 0.6f), offset = Offset(0f, 2f), blurRadius = 8f),
         ),
+    )
+}
+
+/**
+ * The BoomDroid logo: Alex's artwork (branding/boomdroid-logo.png, made smaller by
+ * tools/make_logo_assets.py). painterResource loads a picture from res/drawable-nodpi; "nodpi"
+ * tells Android not to rescale it per screen density, because we give it a size here.
+ * Fit: the whole logo shows, as large as fits in [height], with its shape kept.
+ */
+@Composable
+fun BoomLogo(height: Dp, modifier: Modifier = Modifier) {
+    Image(
+        painter = painterResource(R.drawable.boomdroid_wordmark),
+        contentDescription = "BoomDroid",
+        contentScale = ContentScale.Fit,
+        alignment = Alignment.CenterStart,
+        modifier = modifier.height(height),
     )
 }
 

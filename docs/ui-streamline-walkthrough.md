@@ -42,6 +42,13 @@ The game's picture runs across the top with its name over it, fading into the pa
 ## 6. Calmer looks
 
 - **Cursor** (`highlight`): it still grows, glows and tints, but no longer bounces past its size or pulses forever. Impeccable flags endless pulsing because it keeps pulling your eye back to the cursor.
-- **Fire gradient** (`BoomTitle(fire = true)`): only the BoomDroid logo (and the welcome screen) gets it. Screen titles and tile names are solid white with a soft shadow, which reads better over box art and makes the logo stand out.
+- **No more fire-gradient text**: screen titles and tile names are solid white with a soft shadow, which reads better over box art. The fire now lives only in the logo artwork (section 7).
 - **Badges** only carry news: Free, Pinned, Locked, On/Off. "PLAY", "READY", "PICK" and "GO" are gone, because the bar now says what A does.
 - **Grey** is a step lighter (`9A918A`), so small grey text passes the 4.5:1 contrast rule.
+
+## 7. Alex's new logos (`branding/`, `tools/make_logo_assets.py`)
+
+- `branding/` holds the original artwork at full size: `boomdroid-logo.png` (the wordmark) and `bd-logo.png` (the BD monogram).
+- `tools/make_logo_assets.py` makes the smaller copies the app uses, in `res/drawable-nodpi/`. If you change the artwork, run the script again instead of resizing by hand.
+- **Home page and welcome screen:** `BoomLogo` in `Components.kt` draws the wordmark as a picture. It replaces the "BoomDroid" text in the Doom-style font, and the old fire-gradient code (`fireBrush`) is gone because the artwork carries the fire now.
+- **App icon:** `mipmap-anydpi-v26/ic_launcher.xml` is an *adaptive icon*. Launchers cut it into their own shape, so the BD letters sit in the middle 66 of its 108 dp, where every shape shows them. The background layer is black to match the artwork. `ic_launcher_monochrome.png` is the one-colour version Android 13+ tints to match the wallpaper (a "themed icon"). The old vector icon and `tools/make_icon.py` are removed.

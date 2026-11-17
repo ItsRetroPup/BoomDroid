@@ -259,13 +259,13 @@ fun BoomDroidApp(
                 // header, a banner with the game's picture, so it has none here.
                 if (screen !is Screen.Game) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        BoomTitle(
-                            text = title(screen, profiles),
-                            size = if (screen == Screen.Home) 40.sp else 32.sp,
-                            fire = screen == Screen.Home,   // the fire look is the logo's alone
-                            modifier = Modifier.weight(1f),
-                        )
-                        if (screen == Screen.Home) SmallButton("⚙", actionLabel = "Settings", onSelect = openSettings)
+                        if (screen == Screen.Home) {
+                            // The home page shows the logo; every other screen its name.
+                            BoomLogo(height = 52.dp, modifier = Modifier.weight(1f))
+                            SmallButton("⚙", actionLabel = "Settings", onSelect = openSettings)
+                        } else {
+                            BoomTitle(text = title(screen, profiles), size = 32.sp, modifier = Modifier.weight(1f))
+                        }
                     }
                 }
 

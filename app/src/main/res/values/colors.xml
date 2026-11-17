@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="boom_background">#FF14110F</color>
+    <!-- The app icon's background: black, like the BD logo artwork's own. -->
+    <color name="boom_icon_background">#FF000000</color>
     <color name="boom_orange">#FFFF6A1A</color>
 </resources>

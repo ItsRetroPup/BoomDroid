@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.theme.Accent
@@ -77,7 +78,12 @@ fun OnboardingScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            BoomTitle(if (isFirstRun) "Welcome to BoomDroid" else "Data folder", fire = isFirstRun)
+            if (isFirstRun) {
+                BoomLogo(height = 72.dp)
+                BoomTitle("Welcome", size = 28.sp)
+            } else {
+                BoomTitle("Data folder")
+            }
             when (step) {
                 is SetupStep.Choose -> ChooseStep(step, current, suggestions, isFirstRun, onPick, onPickOther, onKeepInApp)
                 is SetupStep.NeedsPermission -> PermissionStep(step, onGrant)
