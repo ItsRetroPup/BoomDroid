@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +32,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.itsretropup.boomdroid.engine.ControlMap
+import io.github.itsretropup.boomdroid.engine.ControlStore
 import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.FreedoomSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.SteamGridDb
@@ -74,6 +79,11 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
     var fetching by remember { mutableStateOf(false) }
     var sounds by remember { mutableStateOf(UiSounds.enabled) }
+    var showFreedoom by remember { mutableStateOf(FreedoomSetting.shown(context)) }
+    // The button layout, loaded when Controls opens and saved after every change.
+    var controls by remember { mutableStateOf(ControlMap.DEFAULT) }
+    // True while the button picker is open inside Controls: B closes the picker, not Controls.
+    var picking by remember { mutableStateOf(false) }
 
     /** "Get box art now": asks SteamGridDB for every game that has none, in the background. */
     fun fetchArt() {
@@ -102,10 +112,11 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
                 // B closes Settings from the list, and cancels from the Confirm question.
                 // In the browser, the browser handles B itself (up a level), so we leave it be.
                 // While files are moving, B does nothing: stopping halfway would be messy.
-                if (event.key != Key.ButtonB || stage is Stage.Browse || typing) return@onPreviewKeyEvent false
+                if (event.key != Key.ButtonB || stage is Stage.Browse || typing || (stage == Stage.Controls && picking)) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyUp) when (stage) {
                     Stage.List -> onClose()
                     is Stage.Confirm -> stage = Stage.List
+                    Stage.Controls -> stage = Stage.List
                     else -> Unit
                 }
                 true
@@ -116,12 +127,26 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
-                        folder, message, apiKey, sounds, fetching,
+                        folder, message, apiKey, sounds, fetching, showFreedoom,
+                        onFreedoom = { showFreedoom = !showFreedoom; FreedoomSetting.setShown(context, showFreedoom) },
+                        onControls = {
+                            message = null
+                            controls = folder?.let { ControlStore.load(it) } ?: ControlMap.DEFAULT
+                            stage = Stage.Controls
+                        },
                         onChangeFolder = { message = null; stage = Stage.Browse },
                         onKey = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                         onTyping = { typing = it },
                         onFetch = ::fetchArt,
                         onSounds = { sounds = !sounds; UiSounds.setEnabled(sounds) },
+                    )
+                    Stage.Controls -> ControlsScreen(
+                        controls,
+                        onChange = { new ->
+                            controls = new
+                            folder?.let { runCatching { ControlStore.save(it, new) } }
+                        },
+                        onPicking = { picking = it },
                     )
                     Stage.Browse -> FolderBrowser(
                         "Choose a new BoomDroid folder",
@@ -152,6 +177,7 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
             HintBar(
                 when (stage) {
                     Stage.List -> if (typing) listOf(Hint("Done", "Finish typing")) else listOf(Hint("A", "Change"), Hint("B", "Close"))
+                    Stage.Controls -> controlsHints(picking)
                     Stage.Browse -> listOf(Hint("A", "Select"), Hint("B", "Up a level"))
                     is Stage.Confirm -> listOf(Hint("A", "Select"), Hint("B", "Cancel"))
                     is Stage.Moving -> emptyList()
@@ -168,6 +194,7 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
 private sealed class Stage {
     data object List : Stage()
     data object Browse : Stage()
+    data object Controls : Stage()
     data class Confirm(val target: File) : Stage()
     data class Moving(val target: File, val move: Boolean) : Stage()
 }
@@ -179,6 +206,9 @@ private fun SettingsList(
     apiKey: String,
     sounds: Boolean,
     fetching: Boolean,
+    showFreedoom: Boolean,
+    onFreedoom: () -> Unit,
+    onControls: () -> Unit,
     onChangeFolder: () -> Unit,
     onKey: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
@@ -188,7 +218,8 @@ private fun SettingsList(
     val first = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val onFocus = { it: Boolean -> if (it) focused = true }
-    Column(Modifier.width(820.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Scrolls, because the list is taller than the screen now. The cursor scrolls it into view.
+    Column(Modifier.width(820.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoomText("Settings", size = 38.sp, weight = FontWeight.ExtraBold)
         Heading("Storage")
         SettingRow(
@@ -198,6 +229,24 @@ private fun SettingsList(
             requester = first,
             onFocus = onFocus,
             onSelect = onChangeFolder,
+        )
+        Heading("Games")
+        SettingRow(
+            label = "Show Freedoom",
+            value = if (showFreedoom) "On" else "Off",
+            detail = "Off hides Freedoom and its profiles. Nothing is deleted. A to switch",
+            requester = null,
+            onFocus = onFocus,
+            onSelect = onFreedoom,
+        )
+        Heading("Controls")
+        SettingRow(
+            label = "Buttons",
+            value = "",
+            detail = "Choose which button fires, runs, uses, jumps and more",
+            requester = null,
+            onFocus = onFocus,
+            onSelect = onControls,
         )
         Heading("Box art")
         TextOption(

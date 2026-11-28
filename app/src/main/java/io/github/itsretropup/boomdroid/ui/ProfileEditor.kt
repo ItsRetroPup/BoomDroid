@@ -111,7 +111,7 @@ fun ProfileEditor(
     onArtChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var draft by remember { mutableStateOf(original ?: Profile(game = data.games.firstOrNull()?.game ?: KnownGame.FREEDOOM1, name = "", engine = Engine.UZDOOM)) }
+    var draft by remember { mutableStateOf(original ?: Profile(game = data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1, name = "", engine = Engine.UZDOOM)) }
     var step by remember { mutableStateOf(EditStep.Game) }
     // True while the on-screen keyboard is typing into a box: then every button goes to the box.
     var typing by remember { mutableStateOf(false) }
@@ -308,11 +308,11 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onChoo
     var anyFocused by remember { mutableStateOf(false) }
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
-        if (data.games.isEmpty()) {
+        if (data.visibleGames.isEmpty()) {
             BoomText("No game files found yet. Import doom2.wad or another game file from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
-            itemsIndexed(data.games, key = { _, it -> it.game.name }) { _, found ->
+            itemsIndexed(data.visibleGames, key = { _, it -> it.game.name }) { _, found ->
                 ListRow(
                     title = found.game.title,
                     detail = "${found.game.kicker} · ${found.file.name}",
@@ -325,7 +325,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onChoo
                 ListRow(
                     title = "+ Import a game file",
                     detail = "Copies it into your BoomDroid folder",
-                    requester = if (data.games.isEmpty()) first else null,
+                    requester = if (data.visibleGames.isEmpty()) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
                     onSelect = onImport,

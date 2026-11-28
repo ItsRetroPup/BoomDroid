@@ -305,7 +305,7 @@ private fun Launcher(
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 HomeScreen(
-                    remember(data) { LibraryCards.profiles(data.book, data.art, data.folder) },
+                    remember(data) { LibraryCards.profiles(data.visibleProfiles, data.art, data.folder) },
                     startAt = startAt,
                     onCursor = onCursor,
                     onGlow = { glow = it },

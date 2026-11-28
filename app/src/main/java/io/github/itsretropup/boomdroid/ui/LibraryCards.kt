@@ -5,7 +5,6 @@ import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.ArtSource
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Profile
-import io.github.itsretropup.boomdroid.library.ProfileBook
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -50,8 +49,8 @@ object LibraryCards {
      * One card per profile, then "+ New profile". A profile's cover is its own picture if it
      * has one, otherwise its game's art ([art]), otherwise a name card in the game's colours.
      */
-    fun profiles(book: ProfileBook, art: Map<KnownGame, ArtSource>, root: java.io.File): List<GameCard> =
-        book.profiles.map { profile ->
+    fun profiles(profiles: List<Profile>, art: Map<KnownGame, ArtSource>, root: java.io.File): List<GameCard> =
+        profiles.map { profile ->
             val (top, bottom) = colours(profile.game)
             val mods = profile.mods.count { it.enabled }
             GameCard(
