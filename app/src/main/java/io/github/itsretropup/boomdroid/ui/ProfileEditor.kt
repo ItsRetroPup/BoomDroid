@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -23,11 +24,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -50,12 +53,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.engine.Engine
+import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.ModRef
 import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.Profile
+import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
+import io.github.itsretropup.boomdroid.ui.components.BoxArt
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.CrumbBar
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
@@ -68,44 +74,57 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import io.github.itsretropup.boomdroid.ui.theme.BoomFonts
 import java.io.File
 
-/** The form's four steps. LB and RB move between them; the pills along the top show where you are. */
-private enum class EditStep(val label: String) { Engine("Engine"), Mods("Mods"), Options("Options"), Name("Name") }
+/** The wizard's six steps. LB and RB move between them; the pills along the top show where you are. */
+private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Art("Box art"), Name("Name") }
 
 /** Doom's five skill levels, for "Start on skill". Index 0 means "show the title screen as usual". */
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
 
 /**
- * Create or edit a profile, as in the approved "Create profile" mock-ups. A short form in four
- * steps: Engine, Mods (and their order), Options, Name. Start saves from any step.
+ * Create or edit a profile: the home page's "+ New profile" card, and X on a profile card.
+ * A wizard in six steps: Game, Engine, Mods (and their order), Options, Box art, Name. Start
+ * saves from any step.
  *
- * (The mock-up asked for the name first. It moved to the end so BoomDroid can suggest one
- * from the mods you picked: add brutalv21.pk3 and the name starts as "Brutal".)
+ * (The name comes last so BoomDroid can suggest one from the mods you picked: add
+ * brutalv21.pk3 and the name starts as "Brutal".)
  *
  * Everything you change goes into [draft], a copy of the profile kept on this screen.
- * Nothing is saved until you press Start (or "Save profile"), so B back out of the form
- * leaves the real profile as it was.
+ * Nothing is saved until you press Start (or "Save profile"), so B back out of the wizard
+ * leaves the real profile as it was. The one exception is the box art picture, which is
+ * written to its file as soon as you pick it; backing out of a NEW profile deletes it again.
  *
  * @param original the profile being edited, or null for a new one.
+ * @param onImport copy a file in from this device (a mod goes into the given game's folder).
+ * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
+ * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
  */
 @Composable
 fun ProfileEditor(
-    game: KnownGame,
     original: Profile?,
     data: AppData,
     toast: ToastState,
     onSave: (Profile) -> Unit,
     onDuplicate: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
-    onImport: () -> Unit,
+    onImport: (KnownGame) -> Unit,
+    onMoveMod: (ModFile, KnownGame) -> Unit,
+    onArtChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var draft by remember { mutableStateOf(original ?: Profile(game = game, name = "", engine = Engine.UZDOOM)) }
-    var step by remember { mutableStateOf(EditStep.Engine) }
+    var draft by remember { mutableStateOf(original ?: Profile(game = data.games.firstOrNull()?.game ?: KnownGame.FREEDOOM1, name = "", engine = Engine.UZDOOM)) }
+    var step by remember { mutableStateOf(EditStep.Game) }
     // True while the on-screen keyboard is typing into a box: then every button goes to the box.
     var typing by remember { mutableStateOf(false) }
     // The position in the load order of the mod being moved, or null when none is.
     var moving by remember { mutableStateOf<Int?>(null) }
-    val taken = data.book.forGame(game).filter { it.id != draft.id }.map { it.name }
+    // Names are unique across the home page, so two cards are never both called "Brutal".
+    val taken = data.book.profiles.filter { it.id != draft.id }.map { it.name }
+
+    /** Leaves without saving. A NEW profile's cover picture is deleted, so nothing is left behind. */
+    fun leave() {
+        if (original == null) Art.profileFile(data.folder, draft.id).delete()
+        onBack()
+    }
 
     fun save() {
         val name = draft.name.trim().ifEmpty { suggestedName(draft, data, taken) }
@@ -122,7 +141,7 @@ fun ProfileEditor(
         moving = to
     }
 
-    val (artTop, _) = LibraryCards.colours(game)
+    val (artTop, _) = LibraryCards.colours(draft.game)
     Box(
         Modifier
             .fillMaxSize()
@@ -159,7 +178,7 @@ fun ProfileEditor(
                     Key.ButtonR1 -> { if (down) step = EditStep.entries.getOrElse(step.ordinal + 1) { step }; true }
                     Key.ButtonStart -> { if (up) save(); true }
                     Key.ButtonB -> {
-                        if (up) { if (step == EditStep.Engine) onBack() else step = EditStep.entries[step.ordinal - 1] }
+                        if (up) { if (step == EditStep.Game) leave() else step = EditStep.entries[step.ordinal - 1] }
                         true
                     }
                     else -> false
@@ -170,24 +189,29 @@ fun ProfileEditor(
         var hints by remember { mutableStateOf(emptyList<Hint>()) }
         LaunchedEffect(step) {
             hints = when (step) {
-                EditStep.Engine -> listOf(Hint("A", "Choose"))
-                EditStep.Mods -> emptyList()
+                EditStep.Game, EditStep.Engine -> listOf(Hint("A", "Choose"))
+                EditStep.Mods, EditStep.Art -> emptyList()
                 EditStep.Options, EditStep.Name -> listOf(Hint("A", "Select"))
             }
         }
         Column(Modifier.fillMaxSize()) {
-            CrumbBar(listOf(game.title, original?.name ?: "New profile"))
+            CrumbBar(listOf(original?.name ?: "New profile"))
             Column(Modifier.weight(1f).padding(start = 56.dp, end = 56.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 StepPills(step, draft)
                 // key(step): each step is built fresh, so its cursor starts on its first item.
                 key(step) {
                     when (step) {
+                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }) { chosen ->
+                            // Mods live in one folder per game, so another game starts with no mods.
+                            draft = if (chosen == draft.game) draft else draft.copy(game = chosen, mods = emptyList())
+                            step = EditStep.Engine
+                        }
                         EditStep.Engine -> EngineStep(draft, data) { engine ->
                             draft = draft.copy(engine = engine)
                             step = EditStep.Mods
                         }
                         EditStep.Mods -> ModsStep(
-                            draft, data, moving, toast, onImport,
+                            draft, data, moving, toast, { onImport(draft.game) }, onMoveMod,
                             onChange = { draft = it },
                             onPickUp = { moving = it },
                             setHints = { hints = it },
@@ -198,6 +222,12 @@ fun ProfileEditor(
                             onTyping = { typing = it },
                             onDuplicate = { onDuplicate(draft) },
                             onDelete = { onDelete(draft) },
+                        )
+                        EditStep.Art -> ArtStep(
+                            draft, data,
+                            onTyping = { typing = it },
+                            onChanged = onArtChanged,
+                            setHints = { hints = it },
                         )
                         EditStep.Name -> NameStep(
                             draft, suggestion = suggestedName(draft, data, taken),
@@ -222,11 +252,12 @@ fun ProfileEditor(
 /**
  * The name BoomDroid offers when you leave it blank: from the first mod ("brutalv21.pk3" ->
  * "Brutal"), or Classic / Modern for a profile without mods. " 2", " 3"... are added if the
- * game already has a profile with that name.
+ * profile already has that name.
  */
 private fun suggestedName(draft: Profile, data: AppData, taken: List<String>): String {
     val firstMod = draft.mods.firstOrNull { it.enabled }?.let { File(it.path).name }
-    val base = firstMod?.let(Mods::suggestName) ?: if (draft.engine == Engine.CHOCOLATE_DOOM) "Classic" else "Modern"
+    val base = firstMod?.let(Mods::suggestName)
+        ?: "${draft.game.title} ${if (draft.engine == Engine.CHOCOLATE_DOOM) "Classic" else "Modern"}"
     if (base !in taken) return base
     var n = 2
     while ("$base $n" in taken) n++
@@ -261,7 +292,48 @@ private fun StepPills(current: EditStep, draft: Profile) {
     }
 }
 
-// --- Step 1: engine ------------------------------------------------------------------
+// --- Step 1: game -------------------------------------------------------------------
+
+/**
+ * Which game this profile plays: one of the games BoomDroid found in iwads/. The cursor starts
+ * on the profile's current game. If none were found there is nothing to pick, so the step says
+ * so and offers to import a game file.
+ */
+@Composable
+private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onChoose: (KnownGame) -> Unit) {
+    val first = remember { FocusRequester() }
+    var anyFocused by remember { mutableStateOf(false) }
+    Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+        if (data.games.isEmpty()) {
+            BoomText("No game files found yet. Import doom2.wad or another game file from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+        }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+            itemsIndexed(data.games, key = { _, it -> it.game.name }) { _, found ->
+                ListRow(
+                    title = found.game.title,
+                    detail = "${found.game.kicker} · ${found.file.name}",
+                    requester = if (found.game == draft.game) first else null,
+                    onFocused = { anyFocused = true },
+                    onSelect = { onChoose(found.game) },
+                )
+            }
+            item(key = "import") {
+                ListRow(
+                    title = "+ Import a game file",
+                    detail = "Copies it into your BoomDroid folder",
+                    requester = if (data.games.isEmpty()) first else null,
+                    dashed = true,
+                    onFocused = { anyFocused = true },
+                    onSelect = onImport,
+                )
+            }
+        }
+    }
+    FocusOnStart(first, key = Unit) { anyFocused }
+}
+
+// --- Step 2: engine ------------------------------------------------------------------
 
 @Composable
 private fun EngineStep(draft: Profile, data: AppData, onChoose: (Engine) -> Unit) {
@@ -315,7 +387,7 @@ private fun EngineStep(draft: Profile, data: AppData, onChoose: (Engine) -> Unit
     FocusOnStart(requesters.getValue(draft.engine), key = Unit) { anyFocused }
 }
 
-// --- Step 2: mods --------------------------------------------------------------------
+// --- Step 3: mods --------------------------------------------------------------------
 
 /**
  * Two columns, like the mock-up. Left: the mods in this profile, in load order. Right: the
@@ -328,6 +400,7 @@ private fun ModsStep(
     moving: Int?,
     toast: ToastState,
     onImport: () -> Unit,
+    onMoveMod: (ModFile, KnownGame) -> Unit,
     onChange: (Profile) -> Unit,
     onPickUp: (Int) -> Unit,
     setHints: (List<Hint>) -> Unit,
@@ -391,9 +464,22 @@ private fun ModsStep(
                             requester = if (draft.mods.isEmpty() && index == 0) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Add"))) },
                             onSelect = {
-                                if (problem != null) toast.show("$problem. Choose UZDoom in step 1 to use it.")
+                                if (problem != null) toast.show("$problem. Choose UZDoom in the Engine step to use it.")
                                 else onChange(draft.copy(mods = draft.mods + ModRef(mod.path)))
                             },
+                        )
+                    }
+                    // Mods sitting straight in mods/ belong to no game yet: A files one under this game.
+                    itemsIndexed(data.looseMods, key = { _, it -> "loose-" + it.path }) { _, mod ->
+                        ModRow(
+                            number = null,
+                            title = mod.name,
+                            detail = "In BoomDroid/mods, no game yet · A moves it into ${draft.game.title}'s folder",
+                            dim = false,
+                            lifted = false,
+                            requester = null,
+                            onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Move into ${draft.game.title}"))) },
+                            onSelect = { onMoveMod(mod, draft.game) },
                         )
                     }
                     item {
@@ -471,7 +557,7 @@ private fun ModRow(
     }
 }
 
-// --- Step 3: options -----------------------------------------------------------------
+// --- Step 4: options -----------------------------------------------------------------
 
 @Composable
 private fun OptionsStep(
@@ -638,7 +724,46 @@ internal fun TextOption(
     }
 }
 
-// --- Step 4: name --------------------------------------------------------------------
+// --- Step 5: box art ----------------------------------------------------------------
+
+/**
+ * The profile's cover: a preview on the left (what its card will look like) and the picker
+ * on the right. Until you choose something the profile uses its game's art.
+ */
+@Composable
+private fun ArtStep(
+    draft: Profile,
+    data: AppData,
+    onTyping: (Boolean) -> Unit,
+    onChanged: () -> Unit,
+    setHints: (List<Hint>) -> Unit,
+) {
+    // Bumps when the cover file changes, so the preview below is read again.
+    var version by remember { mutableIntStateOf(0) }
+    val target = Art.profileFile(data.folder, draft.id)
+    val art = remember(version, draft.game, data.art) { Art.forProfile(data.folder, draft.id, data.art[draft.game]) }
+    val (top, bottom) = LibraryCards.colours(draft.game)
+    Row(horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoomText("Box art", size = 34.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            BoxArt(
+                draft.name.ifBlank { draft.game.title }, top, bottom, art,
+                Modifier.width(170.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            BoxArtSection(
+                usual = SteamGridDb.searchTerm(draft.game),
+                target = target,
+                onChanged = { version++; onChanged() },
+                onTyping = onTyping,
+                setHints = setHints,
+            )
+        }
+    }
+}
+
+// --- Step 6: name --------------------------------------------------------------------
 
 @Composable
 private fun NameStep(
@@ -655,7 +780,7 @@ private fun NameStep(
 
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Name your profile", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
-        BoomText("This is what the hub calls it. A to type a different name.", size = 17.sp, color = BoomColors.TextDim)
+        BoomText("This is what its card on the home page says. A to type a different name.", size = 17.sp, color = BoomColors.TextDim)
         TextOption(
             "Name", draft.name, placeholder = suggestion, big = true,
             onChange = { onChange(draft.copy(name = it.take(40))) }, onTyping = onTyping,

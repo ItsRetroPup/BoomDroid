@@ -1,5 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -11,6 +13,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +35,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.itsretropup.boomdroid.library.Art
-import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.CardRow
@@ -57,21 +59,21 @@ private sealed interface Look {
 }
 
 /**
- * The hub's "Box art" section: pick this game's cover from the ones people have made on
- * SteamGridDB. It searches for the game's usual name first; the search box lets you look for
- * something else. The box starts empty, and covers from every matching game are shown together.
+ * The box art step of the profile wizard: pick the profile's cover from the ones people have
+ * made on SteamGridDB, or use an image from this device. The search box starts empty and looks
+ * for [usual] (the game's usual name) until you type something; covers from every game the
+ * words match are shown together.
  *
- * Picking a cover downloads it into art/steamgriddb/ (the same place automatic downloads go),
- * and "Back to the default" deletes that file. Your own image in art/ always wins, so when you
- * have one the section says so, because a picked cover would otherwise seem to do nothing.
+ * A pick is saved to [target] (art/profiles/<id>.jpg), and "Back to the default" deletes that
+ * file, so the profile shows its game's art again.
  *
- * @param onTyping the hub must know when the keyboard has B, so B types instead of leaving the hub.
- * @param onChanged the cover changed on disk: the app should read the art again.
+ * @param onTyping the wizard must know when the keyboard has B, so B types instead of going back a step.
+ * @param onChanged the cover file changed: the wizard shows the new preview and the app reads the art again.
  */
 @Composable
 fun BoxArtSection(
-    game: KnownGame,
-    root: File,
+    usual: String,
+    target: File,
     onChanged: () -> Unit,
     onTyping: (Boolean) -> Unit,
     setHints: (List<Hint>) -> Unit,
@@ -79,14 +81,39 @@ fun BoxArtSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
-    val usual = remember(game) { SteamGridDb.searchTerm(game) }
     var draft by remember { mutableStateOf("") }        // the box starts empty
     var term by remember { mutableStateOf(usual) }      // what is searched: the usual name until you type something
     var look by remember { mutableStateOf<Look>(Look.Searching) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var picked by remember { mutableIntStateOf(0) }     // bumps after a change, so "yours" is checked again
-    val yours = remember(picked) { Art.yours(root, game) }
+    var picked by remember { mutableIntStateOf(0) }     // bumps after a change, so "Back to the default" appears or goes
+    val hasOwn = remember(picked) { target.isFile }
+    // "Use an image from this device": Android's file picker hands back an address (a Uri) only it
+    // can open, so we copy what it points at into the cover file.
+    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            message = try {
+                withContext(Dispatchers.IO) {
+                    target.parentFile?.mkdirs()
+                    val partial = File(target.parentFile, "${target.name}.partial")
+                    val input = context.contentResolver.openInputStream(uri) ?: error("can't open it")
+                    input.use { source -> partial.outputStream().use { source.copyTo(it) } }
+                    // Check it really is a picture before it replaces anything.
+                    val ok = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        .also { android.graphics.BitmapFactory.decodeFile(partial.path, it) }.outWidth > 0
+                    if (!ok) { partial.delete(); error("that isn't a picture") }
+                    if (!partial.renameTo(target)) { partial.delete(); error("couldn't save it") }
+                }
+                picked++
+                onChanged()
+                "Image saved."
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                "Couldn't use that image: ${e.message}"
+            }
+        }
+    }
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     val focus = { anyFocused = true }
@@ -113,7 +140,8 @@ fun BoxArtSection(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Scrolls up and down, because the search, the covers and the two rows can be taller than the screen.
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (apiKey.isBlank()) {
             BoomText("Covers come from steamgriddb.com. Paste your free API key (Preferences, then API) to browse them.", size = 16.sp, color = BoomColors.TextDim, maxLines = 3)
             TextOption(
@@ -149,10 +177,10 @@ fun BoxArtSection(
                                 message = "Saving…"
                                 scope.launch {
                                     message = try {
-                                        withContext(Dispatchers.IO) { SteamGridDb.download(cover.url, Art.fetchedFile(root, game)) }
+                                        withContext(Dispatchers.IO) { SteamGridDb.download(cover.url, target) }
                                         picked++
                                         onChanged()
-                                        if (Art.yours(root, game) != null) "Saved, but your own image still wins." else "Cover saved."
+                                        "Cover saved."
                                     } catch (e: SteamGridDb.Failure) {
                                         e.message
                                     }
@@ -164,15 +192,18 @@ fun BoxArtSection(
                 }
             }
         }
-        if (yours != null) {
-            BoomText("Your own image (art/${yours.name}) is in use. Remove it to use a SteamGridDB cover.", size = 15.sp, color = BoomColors.Kicker, maxLines = 2)
-        }
-        if (Art.fetchedFile(root, game).isFile && apiKey.isNotBlank()) {
+        ListRow(
+            title = "Use an image from this device",
+            detail = "A PNG, JPG or WEBP. Tall (2:3) pictures fit best",
+            requester = null, onFocused = focus,
+            onSelect = { pickImage.launch(arrayOf("image/*")) },
+        )
+        if (hasOwn) {
             ListRow(
                 title = "Back to the default",
-                detail = "Removes the picked cover",
+                detail = "Uses the game's art again",
                 requester = null, onFocused = focus,
-                onSelect = { Art.fetchedFile(root, game).delete(); picked++; message = "Back to the default."; onChanged() },
+                onSelect = { target.delete(); picked++; message = "Back to the default."; onChanged() },
             )
         }
         message?.let { BoomText(it, size = 15.sp, color = BoomColors.TextDim) }

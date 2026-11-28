@@ -10,15 +10,14 @@ import org.junit.Test
 class ProfilesTest {
 
     @Test
-    fun everyNewGameGetsClassicAndModernOnce() {
-        val book = ProfileBook().withStarters(listOf(KnownGame.DOOM2))
-        assertEquals(listOf("Classic", "Modern"), book.forGame(KnownGame.DOOM2).map { it.name })
-        assertEquals(listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM), book.forGame(KnownGame.DOOM2).map { it.engine })
-
-        // Delete Classic: the next scan must not bring it back.
-        val classic = book.forGame(KnownGame.DOOM2).first()
-        val after = book.remove(classic.id).withStarters(listOf(KnownGame.DOOM2))
-        assertEquals(listOf("Modern"), after.forGame(KnownGame.DOOM2).map { it.name })
+    fun oldStarterProfilesAreRemovedOnceAndYourOwnStay() {
+        val starter = Profile(id = "aaaaaaaa-1", game = KnownGame.DOOM2, name = "Modern", engine = Engine.UZDOOM, starter = true)
+        val mine = Profile(id = "bbbbbbbb-2", game = KnownGame.DOOM2, name = "Brutal", engine = Engine.UZDOOM)
+        val old = ProfileBook(version = 1, profiles = listOf(starter, mine))
+        val now = old.migrated()
+        assertEquals(listOf("Brutal"), now.profiles.map { it.name })
+        assertEquals(ProfileBook.CURRENT_VERSION, now.version)
+        assertEquals(now, now.migrated())
     }
 
     @Test
@@ -47,7 +46,7 @@ class ProfilesTest {
     @Test
     fun profilesSurviveASaveAndLoad() {
         val folder = Files.createTempDirectory("boomdroid").toFile()
-        val book = ProfileBook().withStarters(listOf(KnownGame.FREEDOOM2))
+        val book = ProfileBook()
             .put(Profile(game = KnownGame.FREEDOOM2, name = "Brutal", engine = Engine.UZDOOM, mods = listOf(ModRef("brutalv21.pk3")), skill = 4))
         ProfileStore.save(folder, book)
         assertEquals(book, ProfileStore.load(folder))

@@ -18,8 +18,8 @@ import kotlinx.serialization.json.Json
  * @param mods the load order: first loads first, and a later mod wins where two change the same thing.
  * @param skill 1 to 5 starts a new game straight away on that skill; 0 shows the title screen as usual.
  * @param extraArgs extra command-line words for experts, e.g. "-warp 7" or "+sv_cheats 1".
- * @param starter one of the Classic and Modern profiles every game starts with. Their saves
- *   stay in the folders milestones 2 to 4 used, so nothing you saved before goes missing.
+ * @param starter only in files from older versions, which made a Classic and a Modern profile for
+ *   every game. [ProfileBook.migrated] removes them; the flag is kept so old files can be read.
  * @param lastPlayed when it was last started, in milliseconds since 1970 (0 = never).
  */
 @Serializable
@@ -56,19 +56,12 @@ data class Profile(
 @Serializable
 data class ModRef(val path: String, val enabled: Boolean = true)
 
-/**
- * Everything in profiles.json.
- * @param startersMadeFor games that have already had their Classic and Modern profiles made,
- *   so a starter you delete stays deleted instead of coming back on the next scan.
- */
+/** Everything in profiles.json. */
 @Serializable
 data class ProfileBook(
-    val version: Int = 1,
-    val startersMadeFor: Set<KnownGame> = emptySet(),
+    val version: Int = CURRENT_VERSION,
     val profiles: List<Profile> = emptyList(),
 ) {
-    fun forGame(game: KnownGame): List<Profile> = profiles.filter { it.game == game }
-
     /** Replaces the profile with the same id, or adds it at the end if it's new. */
     fun put(profile: Profile): ProfileBook =
         if (profiles.any { it.id == profile.id }) copy(profiles = profiles.map { if (it.id == profile.id) profile else it })
@@ -84,19 +77,16 @@ data class ProfileBook(
         copy(profiles = profiles.map { if (it.id == id) change(it) else it })
 
     /**
-     * Gives every game in [games] its Classic (Chocolate Doom) and Modern (UZDoom) profiles,
-     * the first time that game is found.
+     * Brings a book saved by an older BoomDroid up to date. Version 2 dropped the Classic and
+     * Modern starter profiles (every game used to get two): the home page now shows only the
+     * profiles you made. Their saves stay on disk, just no longer reachable from a card.
      */
-    fun withStarters(games: Collection<KnownGame>): ProfileBook {
-        val new = games.filter { it !in startersMadeFor }
-        if (new.isEmpty()) return this
-        val starters = new.flatMap { game ->
-            listOf(
-                Profile(game = game, name = "Classic", engine = Engine.CHOCOLATE_DOOM, starter = true),
-                Profile(game = game, name = "Modern", engine = Engine.UZDOOM, starter = true),
-            )
-        }
-        return copy(startersMadeFor = startersMadeFor + new, profiles = profiles + starters)
+    fun migrated(): ProfileBook =
+        if (version >= CURRENT_VERSION) this
+        else copy(version = CURRENT_VERSION, profiles = profiles.filterNot { it.starter })
+
+    companion object {
+        const val CURRENT_VERSION = 2
     }
 }
 
