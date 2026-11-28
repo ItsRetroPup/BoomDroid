@@ -549,7 +549,7 @@ private fun OptionRow(
  * leave the keyboard alone.
  */
 @Composable
-private fun TextOption(
+internal fun TextOption(
     label: String,
     value: String,
     placeholder: String,

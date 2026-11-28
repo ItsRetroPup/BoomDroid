@@ -1,6 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
 import androidx.compose.ui.graphics.Color
+import io.github.itsretropup.boomdroid.library.ArtSource
 import io.github.itsretropup.boomdroid.library.FoundGame
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.ProfileBook
@@ -29,6 +30,8 @@ data class GameCard(
     val isAddCard: Boolean = false,
     /** Which game this card opens (null for "Add game"). */
     val game: KnownGame? = null,
+    /** Its box art (see library/Art.kt), or null for a name card. */
+    val art: ArtSource? = null,
 )
 
 object LibraryCards {
@@ -44,11 +47,11 @@ object LibraryCards {
     }
 
     /** One cover per game found, then the "Add game" card. */
-    fun games(found: List<FoundGame>, book: ProfileBook): List<GameCard> =
+    fun games(found: List<FoundGame>, book: ProfileBook, art: Map<KnownGame, ArtSource>): List<GameCard> =
         found.map { (game, file) ->
             val (top, bottom) = colours(game)
             val count = book.forGame(game).size
-            GameCard(game.title, game.kicker, "${plural(count, "profile")} · ${file.name}", top, bottom, game = game)
+            GameCard(game.title, game.kicker, "${plural(count, "profile")} · ${file.name}", top, bottom, game = game, art = art[game])
         } + GameCard(
             "Add game", "Your library", "Import doom.wad, doom2.wad, tnt.wad or plutonia.wad from this device",
             Color(0xFF2A2D33), Color(0xFF15171B), isAddCard = true,
