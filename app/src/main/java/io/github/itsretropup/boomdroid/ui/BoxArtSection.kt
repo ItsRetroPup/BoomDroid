@@ -47,6 +47,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What the picker is doing, shown in one line under the search box. */
+/** How many matching games' covers are mixed into one row. */
+private const val MAX_GAMES = 5
+
 private sealed interface Look {
     data object Searching : Look
     data class Found(val games: List<SteamGridDb.GameHit>, val covers: List<SteamGridDb.CoverChoice>) : Look
@@ -56,7 +59,7 @@ private sealed interface Look {
 /**
  * The hub's "Box art" section: pick this game's cover from the ones people have made on
  * SteamGridDB. It searches for the game's usual name first; the search box lets you look for
- * something else, and A on "Showing covers for" steps through the other games the site found.
+ * something else. The box starts empty, and covers from every matching game are shown together.
  *
  * Picking a cover downloads it into art/steamgriddb/ (the same place automatic downloads go),
  * and "Back to the default" deletes that file. Your own image in art/ always wins, so when you
@@ -76,10 +79,9 @@ fun BoxArtSection(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
-    var draft by remember { mutableStateOf(SteamGridDb.searchTerm(game)) }
-    var term by remember { mutableStateOf(draft) }      // what was last searched for
-    var which by remember { mutableIntStateOf(0) }      // which of the found games' covers to show
-    var loadedFor by remember { mutableIntStateOf(0) }  // which game's covers [look] holds
+    val usual = remember(game) { SteamGridDb.searchTerm(game) }
+    var draft by remember { mutableStateOf("") }        // the box starts empty
+    var term by remember { mutableStateOf(usual) }      // what is searched: the usual name until you type something
     var look by remember { mutableStateOf<Look>(Look.Searching) }
     var saving by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -91,28 +93,21 @@ fun BoxArtSection(
 
     LaunchedEffect(Unit) { setHints(listOf(Hint("A", "Choose"))) }
 
-    // Asks the site whenever the search words change (and once a key exists).
-    // runCatching would swallow a cancellation, so the failure is caught as Failure only.
+    // Asks the site whenever the search words change (and once a key exists). Covers from every
+    // game the words match are shown together, like a normal search: the site files covers under
+    // games, so "plutonia" gives the covers of every game with that name in it.
+    // Only Failure is caught: catching everything would swallow the cancellation that
+    // LaunchedEffect uses when the words change again.
     LaunchedEffect(apiKey, term) {
         if (apiKey.isBlank()) return@LaunchedEffect
         look = Look.Searching
-        which = 0
-        loadedFor = 0
         look = try {
-            val games = withContext(Dispatchers.IO) { SteamGridDb.searchGames(apiKey, term) }
-            if (games.isEmpty()) Look.Problem("SteamGridDB doesn't know \"$term\". Try other words.")
-            else Look.Found(games, withContext(Dispatchers.IO) { SteamGridDb.covers(apiKey, games[0].id) })
-        } catch (e: SteamGridDb.Failure) {
-            Look.Problem(e.message ?: "Something went wrong")
-        }
-    }
-    // Stepping to another matching game loads its covers.
-    LaunchedEffect(which) {
-        val now = look as? Look.Found ?: return@LaunchedEffect
-        if (which == loadedFor) return@LaunchedEffect  // already holds this game's covers
-        val hit = now.games.getOrNull(which) ?: return@LaunchedEffect
-        look = try {
-            now.copy(covers = withContext(Dispatchers.IO) { SteamGridDb.covers(apiKey, hit.id) }).also { loadedFor = which }
+            val (games, covers) = withContext(Dispatchers.IO) {
+                val games = SteamGridDb.searchGames(apiKey, term).take(MAX_GAMES)
+                games to games.flatMap { SteamGridDb.covers(apiKey, it.id) }.distinctBy { it.url }
+            }
+            if (games.isEmpty()) Look.Problem("SteamGridDB found nothing for \"$term\". Try other words.")
+            else Look.Found(games, covers)
         } catch (e: SteamGridDb.Failure) {
             Look.Problem(e.message ?: "Something went wrong")
         }
@@ -128,11 +123,12 @@ fun BoxArtSection(
             )
         } else {
             TextOption(
-                "Search SteamGridDB", draft, placeholder = "A game's name",
+                "Search SteamGridDB", draft, placeholder = "Searching for $usual. Type to look for something else",
                 onChange = { draft = it },
                 onTyping = { typing ->
                     onTyping(typing)
-                    if (!typing && draft.isNotBlank() && draft != term) term = draft.trim()
+                    // Finished typing: search for the words, or go back to the usual name if the box is empty.
+                    if (!typing) (draft.trim().ifEmpty { usual }).let { if (it != term) term = it }
                 },
                 onFocused = focus, requester = first,
             )
@@ -141,16 +137,11 @@ fun BoxArtSection(
                 Look.Searching -> BoomText("Looking…", size = 16.sp, color = BoomColors.TextDim)
                 is Look.Problem -> BoomText(now.message, size = 16.sp, color = BoomColors.TextDim, maxLines = 2)
                 is Look.Found -> {
-                    val hit = now.games.getOrElse(which) { now.games[0] }
-                    if (now.games.size > 1) {
-                        ListRow(
-                            title = "Showing covers for: ${hit.name}",
-                            detail = "A for the next match (${which + 1} of ${now.games.size})",
-                            requester = null, onFocused = focus,
-                            onSelect = { which = (which + 1) % now.games.size },
-                        )
-                    }
-                    if (now.covers.isEmpty()) BoomText("No portrait covers for ${hit.name}.", size = 16.sp, color = BoomColors.TextDim)
+                    BoomText(
+                        "Covers from: " + now.games.joinToString(", ") { it.name },
+                        size = 15.sp, color = BoomColors.TextDim, maxLines = 2,
+                    )
+                    if (now.covers.isEmpty()) BoomText("No portrait covers found.", size = 16.sp, color = BoomColors.TextDim)
                     CardRow(topRoom = 4.dp, verticalAlignment = Alignment.Top, start = 0.dp) {
                         itemsIndexed(now.covers, key = { _, c -> c.url }) { index, cover ->
                             CoverChoiceCard(cover, enabled = !saving, onFocused = focus) {
