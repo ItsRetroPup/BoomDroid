@@ -22,8 +22,13 @@ import io.github.itsretropup.boomdroid.R
  *
  * Why plain Android Views and not Compose like the launcher? The game screen is SDL's
  * SDLActivity, an older kind of Activity that Compose can't attach to without extra plumbing.
- * A handful of Views is the simplest thing that works, and the D-pad moves between focusable
- * Views on its own.
+ * A handful of Views is the simplest thing that works.
+ *
+ * Why does it keep its own cursor ([selected]) instead of using Android's focus? Android only
+ * moves focus with the D-pad when it is out of "touch mode", and the game screen counts as
+ * touch mode, so the buttons never got the focus and every press fell through to the game
+ * (found on the Thor). Instead, EngineActivity hands every button press to [handleKey] while
+ * the menu is open, and we draw the highlight ourselves. Simple, and nothing can leak through.
  *
  * Sizes use [u], one "design unit": the mock-up was 720 units tall, so u = screen height / 720.
  * That keeps it looking the same as the mock-up on any screen.
@@ -46,6 +51,8 @@ class InGameMenu(
 
     private val u = resources.displayMetrics.heightPixels / 720f
     private val buttons = mutableListOf<Pair<TextView, Action>>()
+    /** Which button the cursor is on. */
+    private var selected = 0
 
     init {
         // The fade: nearly black on the left, where the buttons are, see-through on the right.
@@ -85,29 +92,30 @@ class InGameMenu(
     /** Called each time the menu opens: refresh labels that may have changed, cursor on the first button. */
     fun opened() {
         for ((view, action) in buttons) view.text = action.label()
-        buttons.first().first.requestFocus()
+        select(0)
     }
 
     /**
-     * The menu's buttons. The D-pad moving between buttons is Android's own focus handling;
-     * we only add A (press) and B (back), which Android doesn't treat as "click" on its own.
-     * We act when the button is let go (ACTION_UP), so the release can't reach the game afterwards.
+     * Every button press while the menu is open. D-pad up/down move the cursor (it stops at
+     * the ends), A chooses, B resumes. A and B act when the button is let go (ACTION_UP), so
+     * the release can't reach the game afterwards. Everything else is simply ignored.
      */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    fun handleKey(event: KeyEvent) {
+        val down = event.action == KeyEvent.ACTION_DOWN
+        val up = event.action == KeyEvent.ACTION_UP
         when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (event.action == KeyEvent.ACTION_UP) buttons.firstOrNull { it.first.isFocused }?.second?.run?.invoke()
-                return true
-            }
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> {
-                if (event.action == KeyEvent.ACTION_UP) onBack()
-                return true
-            }
+            KeyEvent.KEYCODE_DPAD_UP -> if (down) select(selected - 1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) select(selected + 1)
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
+                if (up) buttons[selected].second.run()
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (up) onBack()
         }
-        // Everything else: D-pad moves focus. Return true even if nobody used it, so no stray
-        // button press reaches the game while the menu is open.
-        super.dispatchKeyEvent(event)
-        return true
+    }
+
+    /** Moves the cursor to button [index] (kept within the list) and repaints the buttons. */
+    private fun select(index: Int) {
+        selected = index.coerceIn(0, buttons.lastIndex)
+        buttons.forEachIndexed { i, (view, action) -> paintButton(view, action, i == selected) }
     }
 
     // --- Building blocks -----------------------------------------------------------------
@@ -136,20 +144,19 @@ class InGameMenu(
      * Not focused: a faint panel. "Quit to Home" has pink text, as a gentle warning.
      */
     private fun button(action: Action) = text(action.label(), 21f, R.font.inter_semibold, Color.WHITE).apply {
-        isFocusable = true
         setPadding(px(20), px(15), px(20), px(15))
-        val idleText = if (action.danger) Color.rgb(255, 180, 160) else Color.WHITE
-        fun paint(focused: Boolean) {
-            background = GradientDrawable().apply {
-                cornerRadius = 12 * u
-                setColor(if (focused) Color.WHITE else Color.argb(20, 255, 255, 255))
-            }
-            setTextColor(if (focused) Color.rgb(17, 19, 24) else idleText)
-            typeface = resources.getFont(if (focused) R.font.inter_bold else R.font.inter_semibold)
-        }
-        paint(false)
-        setOnFocusChangeListener { _, focused -> paint(focused) }
+        paintButton(this, action, highlighted = false)
         setOnClickListener { action.run() }  // a finger tap, for touch players
+    }
+
+    private fun paintButton(view: TextView, action: Action, highlighted: Boolean) {
+        view.background = GradientDrawable().apply {
+            cornerRadius = 12 * u
+            setColor(if (highlighted) Color.WHITE else Color.argb(20, 255, 255, 255))
+        }
+        val idleText = if (action.danger) Color.rgb(255, 180, 160) else Color.WHITE
+        view.setTextColor(if (highlighted) Color.rgb(17, 19, 24) else idleText)
+        view.typeface = resources.getFont(if (highlighted) R.font.inter_bold else R.font.inter_semibold)
     }
 
     private fun controlsPanel(rows: List<Pair<String, String>>) = LinearLayout(context).apply {

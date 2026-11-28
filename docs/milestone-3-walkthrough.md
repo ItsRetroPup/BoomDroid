@@ -34,7 +34,10 @@ change is that Select now belongs to BoomDroid.
   UZDoom saves and exits on it. Chocolate Doom would ask "are you sure?", so
   `boomdroid_input.c` catches the event and quits straight away, saving its settings.
 - **engine/InGameMenu.kt**: the menu, built from plain Android Views because SDL's screen
-  isn't a Compose screen. Sizes are in design units (screen height / 720), so it matches the
+  isn't a Compose screen. It keeps its own cursor instead of using Android's focus: on the game
+  screen Android stays in "touch mode", where the D-pad doesn't move focus, so in the first
+  build every press fell through to the game. Now EngineActivity hands each press straight to
+  the menu while it's open, and nothing reaches the game. Sizes are in design units (screen height / 720), so it matches the
   approved mock-up on any screen.
 - **engine/TouchControls.kt** plus **org/libsdl/app/TouchPad\*.java**: the touch pad from the
   old build. Every touch becomes a button or stick on a made-up controller that SDL thinks is

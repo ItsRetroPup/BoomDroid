@@ -55,10 +55,12 @@ class TouchControls(
     // Triggers are axes on a real controller, so they get made-up keycodes here and are sent
     // as axis 4 (LT) and 5 (RT) instead of as button presses.
     private val buttons = listOf(
-        Button("A", KeyEvent.KEYCODE_BUTTON_A, 0.86f, 0.82f, 0.085f),
-        Button("B", KeyEvent.KEYCODE_BUTTON_B, 0.94f, 0.64f, 0.075f),
-        Button("X", KeyEvent.KEYCODE_BUTTON_X, 0.78f, 0.64f, 0.075f),
-        Button("Y", KeyEvent.KEYCODE_BUTTON_Y, 0.86f, 0.47f, 0.07f),
+        // The A/B/X/Y diamond sits above Doom's status bar (the bottom sixth of the picture),
+        // so the buttons don't hide your ammo and health.
+        Button("A", KeyEvent.KEYCODE_BUTTON_A, 0.89f, 0.68f, 0.08f),
+        Button("B", KeyEvent.KEYCODE_BUTTON_B, 0.955f, 0.52f, 0.07f),
+        Button("X", KeyEvent.KEYCODE_BUTTON_X, 0.825f, 0.52f, 0.07f),
+        Button("Y", KeyEvent.KEYCODE_BUTTON_Y, 0.89f, 0.36f, 0.065f),
         Button("LT", TRIGGER_LEFT, 0.06f, 0.13f, 0.07f),
         Button("LB", KeyEvent.KEYCODE_BUTTON_L1, 0.17f, 0.13f, 0.065f),
         Button("RB", KeyEvent.KEYCODE_BUTTON_R1, 0.83f, 0.13f, 0.065f),

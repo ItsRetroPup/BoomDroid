@@ -10,6 +10,9 @@ import android.system.Os
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.libsdl.app.SDLActivity
 import org.libsdl.app.TouchPad
 import kotlin.system.exitProcess
@@ -112,7 +115,14 @@ class EngineActivity : SDLActivity() {
      * held, Start opens BoomDroid's menu instead of the game's.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (!::menu.isInitialized || menu.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
+        if (!::menu.isInitialized) return super.dispatchKeyEvent(event)
+        // While the menu is open, every press goes to the menu and none reaches the game.
+        // (Volume keys still change the volume.)
+        if (menu.visibility == View.VISIBLE) {
+            if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return false
+            menu.handleKey(event)
+            return true
+        }
         when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_SELECT -> {
                 selectHeld = event.action == KeyEvent.ACTION_DOWN
@@ -148,7 +158,8 @@ class EngineActivity : SDLActivity() {
         nativePause()
         menuPausedGame = true
         menu.visibility = View.VISIBLE
-        menu.opened()  // takes the focus, so buttons go to the menu, not the game
+        menu.opened()
+        hideSystemBars()
     }
 
     private fun closeMenu() {
@@ -158,8 +169,18 @@ class EngineActivity : SDLActivity() {
             menuPausedGame = false
             nativeResume()
         }
-        // Give the buttons back to the game: SDL listens for them on its surface.
-        mSurface?.requestFocus()
+        hideSystemBars()
+    }
+
+    /**
+     * Keeps Android's status and navigation bars hidden. Showing the menu made Android bring
+     * the status bar back, which shrank the game's window and stretched the paused picture.
+     * "Transient by swipe": a swipe from the edge still shows them for a moment, as in any game.
+     */
+    private fun hideSystemBars() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
     /**
