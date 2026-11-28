@@ -122,7 +122,7 @@ fun BoxArtSection(
         if (apiKey.isBlank()) {
             BoomText("Covers come from steamgriddb.com. Paste your free API key (Preferences, then API) to browse them.", size = 16.sp, color = BoomColors.TextDim, maxLines = 3)
             TextOption(
-                "SteamGridDB key", apiKey, placeholder = "Paste your key",
+                "SteamGridDB key", apiKey, placeholder = "Paste your key", secret = true,
                 onChange = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                 onTyping = onTyping, onFocused = focus, requester = first,
             )
@@ -151,7 +151,7 @@ fun BoxArtSection(
                         )
                     }
                     if (now.covers.isEmpty()) BoomText("No portrait covers for ${hit.name}.", size = 16.sp, color = BoomColors.TextDim)
-                    CardRow(topRoom = 4.dp, verticalAlignment = Alignment.Top) {
+                    CardRow(topRoom = 4.dp, verticalAlignment = Alignment.Top, start = 0.dp) {
                         itemsIndexed(now.covers, key = { _, c -> c.url }) { index, cover ->
                             CoverChoiceCard(cover, enabled = !saving, onFocused = focus) {
                                 saving = true

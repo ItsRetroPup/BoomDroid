@@ -181,6 +181,12 @@ fun BoomDroidApp() {
     // "*/*": any kind of file. Android doesn't know what a .pk3 is, so we can't ask for "mods only".
     val importFiles = { game: KnownGame? -> importFor = game; picker.launch(arrayOf("*/*")) }
 
+    // Declared before the early returns below (Settings, Loading): state remembered after a return
+    // is lost whenever that screen shows instead, which reset the cursor when Settings closed.
+    // Which cover the cursor was on. It lives here, not in the launcher, because the launcher is
+    // thrown away while a hub or Settings is open, and its own memory goes with it.
+    var lastCover by remember { mutableIntStateOf(0) }
+
     val current = data
     if (screen == Screen.Settings) {
         SettingsScreen(
@@ -192,12 +198,6 @@ fun BoomDroidApp() {
         return
     }
     // Until the first scan finishes (a moment), say so.
-    // Declared before the early return below: state remembered after a return is lost whenever
-    // the app shows Loading() (every rescan does), which reset the cursor when Settings closed.
-    // Which cover the cursor was on. It lives here, not in the launcher, because the launcher is
-    // thrown away while a hub or Settings is open, and its own memory goes with it.
-    var lastCover by remember { mutableIntStateOf(0) }
-
     if (current == null) {
         Loading()
         return

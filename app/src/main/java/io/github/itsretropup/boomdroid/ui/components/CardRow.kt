@@ -41,9 +41,10 @@ fun CardRow(
     topRoom: Dp,
     verticalAlignment: Alignment.Vertical = Alignment.Bottom,
     state: LazyListState = rememberLazyListState(),
+    start: Dp = ROW_START,
     content: LazyListScope.() -> Unit,
 ) {
-    val startPx = with(LocalDensity.current) { ROW_START.toPx() }
+    val startPx = with(LocalDensity.current) { start.toPx() }
     val pivot = remember(startPx) {
         object : BringIntoViewSpec {
             override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
@@ -53,7 +54,7 @@ fun CardRow(
     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
         LazyRow(
             state = state,
-            contentPadding = PaddingValues(start = ROW_START, end = ROW_START, top = topRoom, bottom = 12.dp),
+            contentPadding = PaddingValues(start = start, end = ROW_START, top = topRoom, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(22.dp),
             verticalAlignment = verticalAlignment,
             content = content,

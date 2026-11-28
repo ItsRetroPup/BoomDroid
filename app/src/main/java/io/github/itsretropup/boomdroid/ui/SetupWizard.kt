@@ -332,7 +332,7 @@ private fun ArtStep(onTyping: (Boolean) -> Unit, onNext: () -> Unit) {
             "BoomDroid can fetch covers from steamgriddb.com. Make a free account, open Preferences, then API, and paste your key here. You can skip this and add it later in Settings.",
         )
         TextOption(
-            "SteamGridDB key", apiKey,
+            "SteamGridDB key", apiKey, secret = true,
             placeholder = "Leave empty to skip",
             onChange = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
             onTyping = onTyping,

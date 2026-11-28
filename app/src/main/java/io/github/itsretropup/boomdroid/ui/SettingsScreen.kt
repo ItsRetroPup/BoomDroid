@@ -201,7 +201,7 @@ private fun SettingsList(
         )
         Heading("Box art")
         TextOption(
-            "SteamGridDB key (optional: fetches covers for games you add)", apiKey,
+            "SteamGridDB key (optional: fetches covers for games you add)", apiKey, secret = true,
             placeholder = "None. Free at steamgriddb.com, under Preferences, API",
             onChange = onKey, onTyping = onTyping, onFocused = { focused = true },
         )
