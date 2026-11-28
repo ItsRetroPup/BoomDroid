@@ -50,10 +50,16 @@ fun rememberPlay(toast: ToastState): (PinnedProfile) -> Unit {
                             val file = ChocolateDoom.installBundledIwad(context, iwad)
                             when (engine) {
                                 Engine.CHOCOLATE_DOOM ->
-                                    EngineActivity.intent(context, engine, ChocolateDoom.arguments(context, file))
+                                    EngineActivity.intent(
+                                        context, engine, ChocolateDoom.arguments(context, file),
+                                        title = pin.name, subtitle = "${pin.game} · ${pin.engine}",
+                                    )
                                 Engine.UZDOOM -> {
                                     val launch = UzDoom.prepare(context, file)
-                                    EngineActivity.intent(context, engine, launch.args, launch.environment)
+                                    EngineActivity.intent(
+                                        context, engine, launch.args, launch.environment,
+                                        title = pin.name, subtitle = "${pin.game} · ${pin.engine}",
+                                    )
                                 }
                             }
                         }

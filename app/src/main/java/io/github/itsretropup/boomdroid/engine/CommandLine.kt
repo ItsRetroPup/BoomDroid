@@ -29,6 +29,9 @@ object CommandLine {
      *  -config    its settings file (an .ini)
      *  -exec      a file of console commands to run once at start. We use it to set up the
      *             controller the first time (see UzDoom.controlsFile); null means skip it.
+     *  +set       sets a console variable for this run. quicksaverotation 1 makes Quick save
+     *             write to its own rotating slots straight away, with no "pick a slot" or
+     *             "overwrite?" question, so the in-game menu's Quick save is one press.
      */
     fun uzdoom(iwad: String, config: String, saveDir: String, exec: String?): List<String> = buildList {
         // buildList: start with an empty list, add() to it, get a read-only List at the end.
@@ -38,5 +41,6 @@ object CommandLine {
         if (exec != null) {
             add("-exec"); add(exec)
         }
+        add("+set"); add("quicksaverotation"); add("1")
     }
 }
