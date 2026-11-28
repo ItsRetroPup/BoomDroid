@@ -67,8 +67,8 @@ import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The hub's three sections. LB and RB move between them, like the launcher's tabs. */
-private enum class HubTab(val label: String) { Profiles("Profiles"), Mods("Mods"), Saves("Saves") }
+/** The hub's four sections. LB and RB move between them, like the launcher's tabs. */
+private enum class HubTab(val label: String) { Profiles("Profiles"), Mods("Mods"), Saves("Saves"), BoxArt("Box art") }
 
 /**
  * A game's hub, as in the approved "Game hub" mock-up: the cover on the left; on the right the
@@ -88,6 +88,7 @@ fun HubScreen(
     onEdit: (Profile?) -> Unit,
     onImport: () -> Unit,
     onMoveHere: (ModFile) -> Unit,
+    onArtChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(HubTab.Profiles) }
@@ -109,6 +110,8 @@ fun HubScreen(
         }
     }
     var hints by remember { mutableStateOf(emptyList<Hint>()) }
+    // True while the keyboard is typing in the box-art search: then B and the shoulder buttons are the box's.
+    var typing by remember { mutableStateOf(false) }
 
     Box(
         Modifier
@@ -127,6 +130,7 @@ fun HubScreen(
                 )
             }
             .onPreviewKeyEvent { event ->
+                if (typing) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.ButtonL1 -> { if (event.type == KeyEventType.KeyDown) tab = HubTab.entries.getOrElse(tab.ordinal - 1) { tab }; true }
                     Key.ButtonR1 -> { if (event.type == KeyEventType.KeyDown) tab = HubTab.entries.getOrElse(tab.ordinal + 1) { tab }; true }
@@ -148,6 +152,7 @@ fun HubScreen(
                             HubTab.Profiles -> ProfilesSection(profiles, data, onPlay, onEdit) { hints = it }
                             HubTab.Mods -> ModsSection(game, mods, data.looseMods, profiles, onImport, onMoveHere) { hints = it }
                             HubTab.Saves -> SavesSection(saves, onPlay) { hints = it }
+                            HubTab.BoxArt -> BoxArtSection(game, data.folder, onArtChanged, { typing = it }) { hints = it }
                         }
                     }
                 }
@@ -454,7 +459,7 @@ private fun SavesSection(saves: List<Pair<Profile, List<File>>>?, onPlay: (Profi
 
 /** One row in the Mods and Saves lists. */
 @Composable
-private fun ListRow(
+internal fun ListRow(
     title: String,
     detail: String,
     requester: FocusRequester?,

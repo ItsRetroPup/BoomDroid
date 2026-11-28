@@ -33,6 +33,10 @@ object Art {
 
     fun fetchedFile(root: File, game: KnownGame) = File(fetchedFolder(root), "${game.folder}.jpg")
 
+    /** The image you put in art/ yourself for [game] (it beats everything else), or null. */
+    fun yours(root: File, game: KnownGame): File? =
+        EXTENSIONS.map { File(File(root, "art"), "${game.folder}.$it") }.firstOrNull { it.isFile }
+
     /** The art for [game], by the order above, or null if there's none. */
     fun find(root: File, game: KnownGame): ArtSource? {
         val artFolder = File(root, "art")

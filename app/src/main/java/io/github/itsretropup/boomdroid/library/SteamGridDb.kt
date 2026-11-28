@@ -51,6 +51,14 @@ object SteamGridDb {
         val grids = get(key, "$BASE/grids/game/$id?dimensions=600x900&types=static&nsfw=false&humor=false")
         val url = firstGridUrl(grids) ?: throw Failure("SteamGridDB has no cover for ${game.title}")
 
+        download(url, target)
+    }
+
+    /**
+     * Downloads the picture at [url] into [target] (through a temporary name, see [fetch]).
+     * Picture addresses need no key: only questions to the site itself do.
+     */
+    fun download(url: String, target: File) {
         target.parentFile?.mkdirs()
         val partial = File(target.parentFile, "${target.name}.partial")
         val connection = open(url, key = null)
@@ -66,6 +74,48 @@ object SteamGridDb {
         if (partial.length() < 2_000) { partial.delete(); throw Failure("SteamGridDB sent something that isn't a picture") }
         if (!partial.renameTo(target)) { partial.delete(); throw Failure("Couldn't save the cover") }
     }
+
+    /** A game on the site, as the search lists it. */
+    data class GameHit(val id: Int, val name: String)
+
+    /** One cover to choose from: [url] is the full picture, [thumb] a small preview of it. */
+    data class CoverChoice(val url: String, val thumb: String)
+
+    /** Every game in a search answer, best match first. */
+    fun parseGames(body: String): List<GameHit> = runCatching {
+        json.parseToJsonElement(body).jsonObject["data"]?.jsonArray.orEmpty().mapNotNull {
+            val o = it.jsonObject
+            val id = o["id"]?.jsonPrimitive?.int ?: return@mapNotNull null
+            GameHit(id, o["name"]?.jsonPrimitive?.content ?: "Game $id")
+        }
+    }.getOrDefault(emptyList())
+
+    /** Every cover in a grids answer. A missing thumbnail falls back to the full picture. */
+    fun parseCovers(body: String): List<CoverChoice> = runCatching {
+        json.parseToJsonElement(body).jsonObject["data"]?.jsonArray.orEmpty().mapNotNull {
+            val o = it.jsonObject
+            val url = o["url"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            CoverChoice(url, o["thumb"]?.jsonPrimitive?.content ?: url)
+        }
+    }.getOrDefault(emptyList())
+
+    /** Games on the site matching [term]. For the cover picker's search box. */
+    fun searchGames(key: String, term: String): List<GameHit> =
+        parseGames(get(key, "$BASE/search/autocomplete/${URLEncoder.encode(term, "UTF-8").replace("+", "%20")}"))
+
+    /** The portrait covers of one game on the site (at most one page: about 50). */
+    fun covers(key: String, gameId: Int): List<CoverChoice> =
+        parseCovers(get(key, "$BASE/grids/game/$gameId?dimensions=600x900&types=static&nsfw=false&humor=false"))
+
+    /** A small preview picture for the picker's grid, or null if it can't be loaded. */
+    fun thumbnail(url: String): android.graphics.Bitmap? = runCatching {
+        val connection = open(url, key = null)
+        try {
+            connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrNull()
 
     private val json = Json { ignoreUnknownKeys = true }
 

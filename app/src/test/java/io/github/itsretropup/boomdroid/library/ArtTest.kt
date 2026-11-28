@@ -53,4 +53,18 @@ class ArtTest {
         assertEquals("https://cdn.example/grid/a.png", SteamGridDb.firstGridUrl(grids))
         assertNull(SteamGridDb.firstGridUrl("""{"success":true,"data":[]}"""))
     }
+
+    @Test
+    fun pickerAnswersListEveryGameAndCover() {
+        val games = SteamGridDb.parseGames("""{"data":[{"id":1,"name":"DOOM II"},{"id":2},{"name":"no id"}]}""")
+        assertEquals(listOf(SteamGridDb.GameHit(1, "DOOM II"), SteamGridDb.GameHit(2, "Game 2")), games)
+        assertTrue(SteamGridDb.parseGames("not json").isEmpty())
+
+        val covers = SteamGridDb.parseCovers("""{"data":[{"url":"https://x/a.png","thumb":"https://x/a-t.jpg"},{"url":"https://x/b.png"},{"id":3}]}""")
+        assertEquals(
+            listOf(SteamGridDb.CoverChoice("https://x/a.png", "https://x/a-t.jpg"), SteamGridDb.CoverChoice("https://x/b.png", "https://x/b.png")),
+            covers,
+        )
+        assertTrue(SteamGridDb.parseCovers("").isEmpty())
+    }
 }
