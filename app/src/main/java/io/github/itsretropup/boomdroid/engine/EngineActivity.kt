@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.system.Os
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams
 import org.libsdl.app.BoomSDLActivity
@@ -139,6 +140,33 @@ class EngineActivity : BoomSDLActivity() {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    /** Which way the D-pad or stick pointed last time: -1 up, 0 centre, 1 down. */
+    private var lastMenuDirection = 0
+
+    /**
+     * The Thor's D-pad (like many controllers') doesn't send button presses. It reports a "hat":
+     * a tiny stick that can only point straight up, down, left or right, delivered as motion
+     * events like the thumbsticks. adb's test presses are real key events, which is why the
+     * menu worked in testing but not in your hands.
+     *
+     * While the menu is open we read the hat (and the left stick) here and turn each new
+     * push into one cursor step: only when the direction changes, so holding it doesn't race
+     * through the list. Everything is swallowed, so nothing moves in the game behind.
+     */
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (!::menu.isInitialized || menu.visibility != View.VISIBLE) return super.dispatchGenericMotionEvent(event)
+        val hat = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        val stick = event.getAxisValue(MotionEvent.AXIS_Y)
+        val direction = when {
+            hat < -0.5f || stick < -0.6f -> -1
+            hat > 0.5f || stick > 0.6f -> 1
+            else -> 0
+        }
+        if (direction != 0 && direction != lastMenuDirection) menu.moveBy(direction)
+        lastMenuDirection = direction
+        return true
     }
 
     // --- The menu --------------------------------------------------------------------------------

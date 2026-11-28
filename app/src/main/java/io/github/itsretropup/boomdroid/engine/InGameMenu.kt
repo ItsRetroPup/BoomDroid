@@ -112,6 +112,9 @@ class InGameMenu(
         }
     }
 
+    /** Moves the cursor [step] buttons down (or up, if negative). */
+    fun moveBy(step: Int) = select(selected + step)
+
     /** Moves the cursor to button [index] (kept within the list) and repaints the buttons. */
     private fun select(index: Int) {
         selected = index.coerceIn(0, buttons.lastIndex)
