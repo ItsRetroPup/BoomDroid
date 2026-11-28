@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Text the user sees lives here, not in code, so it can be translated later. -->
+<!-- The app's name. Screen text lives in the Kotlin files for now; it moves here
+     if BoomDroid is ever translated. -->
 <resources>
     <string name="app_name">BoomDroid</string>
 </resources>

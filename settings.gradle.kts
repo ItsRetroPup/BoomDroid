@@ -1,4 +1,4 @@
-// settings.gradle.kts — the first file Gradle reads.
+// settings.gradle.kts: the first file Gradle reads.
 // It says WHERE to download plugins and libraries from, and WHICH modules make up the project.
 
 pluginManagement {
@@ -20,10 +20,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "BoomDroid"
 
-// ":app" is the launcher. Later milestones add native engine modules next to it.
+// ":app" is the launcher. The engines (Chocolate Doom in milestone 2, UZDoom after it)
+// will join as their own modules, because each has its own C/C++ build.
 include(":app")
-// UZDoom, the second engine (milestone 6): its own module because it has its own native build.
-include(":uzdoom")
-// Raze, the third engine: the Build engine games (Duke Nukem 3D, Blood, Shadow Warrior...).
-// Its own module for the same reason as UZDoom's.
-include(":raze")
+include(":uzdoom")   // the UZDoom engine: its own module because its C++ build is large and self-contained

@@ -46,29 +46,4 @@ object Ini {
         lines.addAll(end, missing.map { (name, value) -> "$name=$value" })
         return lines.joinToString("\n", postfix = "\n")
     }
-
-    /**
-     * Returns [text] with [section] holding exactly [lines], replacing whatever was in it.
-     * For lists like Raze's search folders, where the same name (Path=) appears once per
-     * folder, so [merge]'s "one value per name" doesn't fit. Everything else stays as it was.
-     */
-    fun replaceSection(text: String, section: String, lines: List<String>): String {
-        val all = if (text.isEmpty()) mutableListOf() else text.lines().toMutableList()
-        if (all.lastOrNull() == "") all.removeAt(all.lastIndex)
-
-        val header = "[$section]"
-        val start = all.indexOfFirst { it.trim().equals(header, ignoreCase = true) }
-        if (start == -1) {
-            if (all.isNotEmpty()) all += ""
-            all += header
-            all += lines
-        } else {
-            val end = (start + 1 until all.size).firstOrNull { all[it].trim().startsWith("[") } ?: all.size
-            // Keep the blank line that separates this section from the next one.
-            val replacement = if (end < all.size) lines + "" else lines
-            for (i in end - 1 downTo start + 1) all.removeAt(i)
-            all.addAll(start + 1, replacement)
-        }
-        return all.joinToString("\n", postfix = "\n")
-    }
 }

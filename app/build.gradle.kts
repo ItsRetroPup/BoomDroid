@@ -6,7 +6,6 @@ plugins {
     alias(libs.plugins.android.application)  // "this module produces an installable APK"
     alias(libs.plugins.kotlin.android)       // compile Kotlin for Android
     alias(libs.plugins.kotlin.compose)       // the Compose compiler, which turns @Composable functions into UI code
-    alias(libs.plugins.ksp)                  // runs Room's code generator at build time
 }
 
 // --- Freedoom -------------------------------------------------------------------------
@@ -62,30 +61,27 @@ android {
     namespace = "io.github.itsretropup.boomdroid"  // package used for the generated R class
     compileSdk = 35                                // Android API we compile against (Android 15)
 
-    // The NDK is the toolkit that compiles C/C++ for Android. Pinning the version means
-    // your computer and GitHub's build machines produce the same .so files.
+    // The NDK is the toolkit that compiles C for Android. Pinning its version means every
+    // computer produces the same engine libraries (.so files).
     ndkVersion = "27.3.13750724"
 
     defaultConfig {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
-        minSdk = 26        // Android 8.0: older than any AYN or Retroid handheld, so all of them are covered
-        targetSdk = 35     // we have tested against Android 15 behaviour
-        versionCode = 7    // whole number Android uses to tell which build is newer
-        versionName = "0.8.5-raze"  // human-readable version shown to players
+        minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
+        targetSdk = 35     // we test against Android 15 behaviour
+        versionCode = 100  // whole number Android uses to tell which build is newer (old app was < 100)
+        versionName = "0.2.0-chocolate"  // human-readable version shown to players
 
         ndk {
-            // Which CPU types to build C code for. The AYN Thor, AYN Odin and Retroid Pocket Duo
-            // are all 64-bit ARM, and so is the emulator on Apple-silicon Macs. Building only
-            // this one keeps builds fast and the APK small. (Add "x86_64" for an Intel PC emulator.)
+            // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket
+            // Duo are all 64-bit ARM. Building only that one keeps builds fast and the APK small.
             abiFilters += "arm64-v8a"
         }
     }
 
-    // Every APK must be signed, and Android only lets you install an update over an app
-    // signed with the SAME key. Normally each computer (and each GitHub build machine) makes
-    // its own random debug key, so a GitHub APK can't install over a local one or even over
-    // the previous GitHub APK. Sharing one debug key in the repo fixes that.
-    // This key is for debug builds only. Releases will use a private key kept out of git.
+    // Every APK must be signed, and Android only installs an update over an app signed with
+    // the SAME key. Sharing one debug key in the repo means every debug build, from any
+    // computer, installs over the last one. Releases will use a private key kept out of git.
     signingConfigs {
         getByName("debug") {
             storeFile = file("debug.keystore")  // app/debug.keystore
@@ -100,8 +96,7 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         release {
-            // Shrinking is off for now; we turn it on (with rules for the engines) before a public release.
-            isMinifyEnabled = false
+            isMinifyEnabled = false  // shrinking comes later, with rules for the engines
         }
     }
 
@@ -114,7 +109,7 @@ android {
         compose = true  // enable Jetpack Compose for this module
     }
 
-    // Tells Gradle to run CMake to build our C code, and where its recipe is.
+    // Tells Gradle to run CMake to build the C engines, and where the recipe is.
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -124,8 +119,8 @@ android {
 
     packaging {
         jniLibs {
-            // All three modules build libSDL2.so from the same SDL source with the same
-            // settings (the uzdoom and raze engines link against it). Keep one copy.
+            // The app and the uzdoom module both build libSDL2.so from the same SDL source
+            // with the same settings (UZDoom links against it). Keep one copy.
             pickFirsts += "**/libSDL2.so"
         }
     }
@@ -135,17 +130,11 @@ android {
             // SDL's Java half (SDLActivity and friends) lives inside the SDL submodule.
             // Adding its folder here compiles it into our app without copying any files.
             java.srcDir("../third_party/SDL/android-project/app/src/main/java")
-            // The Freedoom files downloaded by the task below become APK assets
+            // The Freedoom files that prepareFreedoom unpacks become APK assets
             // (files packed inside the APK that the app can read at run time).
             assets.srcDir(freedoomAssetsDir)
         }
     }
-}
-
-// Room writes a JSON description of the database tables here for each version
-// (app/schemas/.../2.json). ProfileSchemaTest reads it to check our hand-written migration.
-ksp {
-    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 kotlin {
@@ -156,28 +145,17 @@ kotlin {
 }
 
 dependencies {
-    implementation(project(":uzdoom"))                // the UZDoom engine and its data files
-    implementation(project(":raze"))                  // the Raze engine (Build games) and its data files
+    implementation(project(":uzdoom"))                // the UZDoom engine (libuzdoom.so) and its data files
     implementation(libs.androidx.core.ktx)
-    implementation(libs.kotlinx.coroutines.android)   // run slow work (copying WADs) off the UI thread
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
+    implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread
 
     // The BOM sets versions, so the Compose libraries below don't need their own.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.material3)   // ready-made Material buttons, cards, colours
+    implementation(libs.androidx.compose.foundation)  // layouts, text, focus, clickable: our own look, no Material
     implementation(libs.androidx.compose.ui.tooling.preview)
-    debugImplementation(libs.androidx.compose.ui.tooling) // @Preview support in Android Studio, debug builds only
-    implementation(libs.androidx.lifecycle.runtime.ktx) // lifecycleScope, for the import coroutine
+    debugImplementation(libs.androidx.compose.ui.tooling) // @Preview support in Android Studio
 
-    // Room, the game library database. "ksp" means: run this at BUILD time. Room's compiler
-    // reads our @Entity/@Dao/@Database classes and writes the SQL code behind them for us.
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)            // suspend functions and Flow support
-    ksp(libs.androidx.room.compiler)
-
-    testImplementation(libs.junit)                    // app/src/test: tests that run on the build machine
-    // Android has a JSON reader (org.json) built in, but in tests on a PC it's only an empty
-    // stand-in. This adds the real one, for SteamGridDbTest.
-    testImplementation(libs.org.json)
+    testImplementation(libs.junit)                    // app/src/test: tests that run on the computer
 }
