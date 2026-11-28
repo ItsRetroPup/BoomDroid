@@ -384,7 +384,7 @@ private fun ModsStep(
                         val problem = mod.problemWith(draft.engine)
                         ModRow(
                             number = null,
-                            title = mod.path,
+                            title = mod.name,
                             detail = problem ?: "${mod.type} · ${formatSize(mod.sizeBytes)}",
                             dim = problem != null,
                             lifted = false,

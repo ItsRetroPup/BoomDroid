@@ -71,7 +71,7 @@ private enum class HubTab(val label: String) { Profiles("Profiles"), Mods("Mods"
  * A game's hub, as in the approved "Game hub" mock-up: the cover on the left; on the right the
  * title, a summary line, and three sections.
  *   Profiles  your ways to play it. A plays, X edits. "New profile" is last.
- *   Mods      the mods that suit this game, and "Import a file from this device".
+ *   Mods      the mods in this game's own folder, and "Import a file from this device".
  *   Saves     each profile's saved games.
  *
  * The hub only shows things and reports button presses; BoomDroidApp does the work (saving
@@ -84,6 +84,7 @@ fun HubScreen(
     onPlay: (Profile) -> Unit,
     onEdit: (Profile?) -> Unit,
     onImport: () -> Unit,
+    onMoveHere: (ModFile) -> Unit,
     onBack: () -> Unit,
 ) {
     var tab by remember { mutableStateOf(HubTab.Profiles) }
@@ -137,21 +138,12 @@ fun HubScreen(
                 Cover(game, artTop, artBottom)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                     BoomText(game.title, size = 56.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
-                    BoomText(
-                        listOf(
-                            game.kicker,
-                            LibraryCards.plural(profiles.size, "profile"),
-                            LibraryCards.plural(mods.size, "mod"),
-                            LibraryCards.plural(saves.orEmpty().sumOf { it.second.size }, "save"),
-                        ).joinToString(" · "),
-                        size = 18.sp, color = BoomColors.TextDim,
-                    )
                     TabRow(tab)
                     // key(tab): each section is built fresh when you switch, so its cursor starts on its first item.
                     key(tab) {
                         when (tab) {
                             HubTab.Profiles -> ProfilesSection(profiles, data, onPlay, onEdit) { hints = it }
-                            HubTab.Mods -> ModsSection(mods, profiles, onImport) { hints = it }
+                            HubTab.Mods -> ModsSection(game, mods, data.looseMods, profiles, onImport, onMoveHere) { hints = it }
                             HubTab.Saves -> SavesSection(saves, onPlay) { hints = it }
                         }
                     }
@@ -332,12 +324,22 @@ private fun LoadOrder(profile: Profile?, data: AppData) {
 
 // --- Mods ----------------------------------------------------------------------------
 
+/**
+ * The mods in this game's own folder (mods/doom2 for Doom II), then any "loose" mods sitting
+ * straight in mods/, which A moves into this game's folder, then "Import a file".
+ */
 @Composable
-private fun ModsSection(mods: List<ModFile>, profiles: List<Profile>, onImport: () -> Unit, setHints: (List<Hint>) -> Unit) {
+private fun ModsSection(
+    game: KnownGame,
+    mods: List<ModFile>,
+    loose: List<ModFile>,
+    profiles: List<Profile>,
+    onImport: () -> Unit,
+    onMoveHere: (ModFile) -> Unit,
+    setHints: (List<Hint>) -> Unit,
+) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
-    var onImportRow by remember { mutableStateOf(mods.isEmpty()) }
-    LaunchedEffect(onImportRow) { setHints(if (onImportRow) listOf(Hint("A", "Import")) else emptyList()) }
 
     LazyColumn(
         Modifier.fillMaxWidth(),
@@ -347,7 +349,7 @@ private fun ModsSection(mods: List<ModFile>, profiles: List<Profile>, onImport: 
         if (mods.isEmpty()) {
             item {
                 BoomText(
-                    "No mods for this game yet. Copy WADs or PK3s into BoomDroid/mods, or import one.",
+                    "No mods for ${game.title} yet. Copy them into BoomDroid/mods/${game.folder}, or import one.",
                     Modifier.padding(bottom = 6.dp), size = 16.sp, color = BoomColors.TextDim, maxLines = 2,
                 )
             }
@@ -355,7 +357,7 @@ private fun ModsSection(mods: List<ModFile>, profiles: List<Profile>, onImport: 
         itemsIndexed(mods, key = { _, it -> it.path }) { index, mod ->
             val usedBy = profiles.filter { p -> p.mods.any { it.path == mod.path } }.map { it.name }
             ListRow(
-                title = mod.path,
+                title = mod.name,
                 detail = listOfNotNull(
                     mod.type,
                     formatSize(mod.sizeBytes),
@@ -363,17 +365,34 @@ private fun ModsSection(mods: List<ModFile>, profiles: List<Profile>, onImport: 
                     if (usedBy.isEmpty()) "not in a profile yet" else "used by ${usedBy.joinToString(", ")}",
                 ).joinToString(" · "),
                 requester = if (index == 0) first else null,
-                onFocused = { anyFocused = true; onImportRow = false },
+                onFocused = { anyFocused = true; setHints(emptyList()) },
                 onSelect = {},
             )
         }
-        item {
+        if (loose.isNotEmpty()) {
+            item(key = "loose-head") {
+                BoomText(
+                    "Not in a game's folder yet · A moves it into ${game.title}'s",
+                    Modifier.padding(top = 10.dp), size = 15.sp, weight = FontWeight.Bold, color = BoomColors.Kicker,
+                )
+            }
+            itemsIndexed(loose, key = { _, it -> "loose-" + it.path }) { index, mod ->
+                ListRow(
+                    title = mod.name,
+                    detail = "${mod.type} · ${formatSize(mod.sizeBytes)} · in BoomDroid/mods",
+                    requester = if (mods.isEmpty() && index == 0) first else null,
+                    onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Move into ${game.title}"))) },
+                    onSelect = { onMoveHere(mod) },
+                )
+            }
+        }
+        item(key = "import") {
             ListRow(
                 title = "+ Import a file from this device",
-                detail = "Copies it into your BoomDroid folder",
-                requester = if (mods.isEmpty()) first else null,
+                detail = "Copies it into BoomDroid/mods/${game.folder}",
+                requester = if (mods.isEmpty() && loose.isEmpty()) first else null,
                 dashed = true,
-                onFocused = { anyFocused = true; onImportRow = true },
+                onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Import"))) },
                 onSelect = onImport,
             )
         }

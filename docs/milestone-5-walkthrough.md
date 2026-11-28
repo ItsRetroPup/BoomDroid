@@ -9,8 +9,10 @@ The launcher is now **one screen of game covers**. Alex dropped the Home tab and
 
 ## What to try on the Thor
 
-1. Copy a mod into `BoomDroid/mods` from your Mac (Brutal Doom's `brutalv21.pk3`, or a map
-   pack like `eviternity.wad`). Or use **Import a file** later on.
+1. Each game has its own mods folder: `BoomDroid/mods/doom2` for Doom II, `mods/doom`,
+   `mods/tnt`, `mods/plutonia`, `mods/freedoom1`, `mods/freedoom2`. Copy a mod into one from
+   your Mac, or use **Import a file** in that game's hub. Mods left straight in `mods/` show in
+   every hub's Mods section under "Not in a game's folder yet": A moves one into that game.
 2. **The launcher**: A on a game opens its hub. LB and RB move between Profiles, Mods and Saves.
 3. **Profiles**: A plays and X edits. **New profile** is the last card.
 4. The profile form has four steps. LB and RB move between them, B goes back one, and Start saves:
@@ -41,13 +43,17 @@ The launcher is now **one screen of game covers**. Alex dropped the Home tab and
 
 ### Mods (library/Mods.kt, Importer.kt)
 - **Mods.scan** finds `.wad .pk3 .pk7 .zip .deh .bex` files in `mods/`, including folders inside it.
-- **Needs UZDoom?** PK3, PK7 and ZIP files always do. A WAD does if it contains lumps only
-  ZDoom-family engines understand, such as DECORATE, ZSCRIPT or TEXTMAP.
-- **Which games?** Map names decide: MAP01-style maps are for Doom II, TNT, Plutonia and
-  Freedoom 2; E1M1-style maps are for Doom and Freedoom 1. A mod with no maps, like a weapons
-  mod, suits every game. For a PK3, the maps are the files in its `maps/` folder.
+- **One folder per game** (Alex's choice): a hub shows exactly what's in its game's folder.
+  BoomDroid used to guess from the maps inside each mod, but a weapons mod has no maps, so it
+  turned up in every hub.
+- **A folder counts as one mod.** Some mods come unzipped, as a folder with zscript and maps/
+  inside (KYIV). UZDoom loads such a folder like a PK3. BoomDroid used to count every file inside.
+- **Needs UZDoom?** PK3, PK7, ZIP files and folders always do. A WAD does if it contains lumps
+  only ZDoom-family engines understand, such as DECORATE, ZSCRIPT or TEXTMAP.
+- **Moving a loose mod** renames it into the game's folder (instant), and every profile that
+  used it is pointed at the new place.
 - **Importer** copies files from Android's file picker into the folder: game files go into
-  `iwads/`, mods into `mods/`. It never overwrites a file, using "name (2).wad" instead.
+  `iwads/`, mods into the hub's game folder. It never overwrites a file, using "name (2).wad" instead.
 
 ### Starting a game (engine/Game.kt, CommandLine.kt)
 - **Game** is the doorway between the launcher and the engines. The launcher fills one in from a

@@ -10,7 +10,8 @@ import java.io.File
  * BoomDroid folder, so everything lives in one place (and a mod still works if you later
  * delete it from Downloads).
  *
- * A game file (an IWAD such as doom2.wad) goes into iwads/, a mod into mods/.
+ * A game file (an IWAD such as doom2.wad) goes into iwads/. A mod goes into the folder of the
+ * game whose hub you imported it from (mods/doom2/), or straight into mods/ from "Add game".
  * Anything else is refused with a reason.
  *
  * Why does the picker hand us a Uri (content://...) and not a path? Android's picker can show
@@ -23,13 +24,13 @@ object Importer {
     data class Outcome(val name: String, val copiedTo: File?, val message: String?)
 
     /** Call from a background thread: copying a big mod takes a moment. */
-    fun copyIn(context: Context, uris: List<Uri>, folder: File): List<Outcome> = uris.map { uri ->
+    fun copyIn(context: Context, uris: List<Uri>, folder: File, game: KnownGame?): List<Outcome> = uris.map { uri ->
         val name = displayName(context, uri) ?: "imported-${System.currentTimeMillis()}"
-        runCatching { importOne(context, uri, name, folder) }
+        runCatching { importOne(context, uri, name, folder, game) }
             .getOrElse { Outcome(name, null, "Couldn't copy $name: ${it.message}") }
     }
 
-    private fun importOne(context: Context, uri: Uri, name: String, folder: File): Outcome {
+    private fun importOne(context: Context, uri: Uri, name: String, folder: File, game: KnownGame?): Outcome {
         val ext = name.substringAfterLast('.', "").lowercase()
         if (ext !in Mods.EXTENSIONS) return Outcome(name, null, "$name isn't a WAD, PK3, PK7, ZIP or DEH file")
 
@@ -39,7 +40,12 @@ object Importer {
         input.use { source -> temp.outputStream().use { source.copyTo(it) } }
 
         val isGame = ext == "wad" && WadInspector.identify(temp) != null
-        val target = freeName(File(folder, if (isGame) "iwads" else "mods").apply { mkdirs() }, name)
+        val dir = when {
+            isGame -> File(folder, "iwads")
+            game != null -> Mods.folderFor(folder, game)
+            else -> File(folder, "mods")
+        }
+        val target = freeName(dir.apply { mkdirs() }, name)
         // renameTo can't cross storages (app cache -> SD card), so fall back to copying.
         if (!temp.renameTo(target)) {
             temp.copyTo(target)

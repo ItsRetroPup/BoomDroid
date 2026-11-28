@@ -38,6 +38,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
+import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
 import io.github.itsretropup.boomdroid.library.StorageAccess
@@ -132,11 +133,13 @@ fun BoomDroidApp() {
 
     // "Import a file from this device": Android's file picker. When you've picked, the files
     // are copied into the BoomDroid folder in the background, then everything is scanned again.
+    // importFor: the game whose hub asked, so its mods go into that game's folder.
+    var importFor by remember { mutableStateOf<KnownGame?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         toast.show("Copying ${LibraryCards.plural(uris.size, "file")}…")
         scope.launch {
-            val outcomes = withContext(Dispatchers.IO) { Importer.copyIn(context, uris, here) }
+            val outcomes = withContext(Dispatchers.IO) { Importer.copyIn(context, uris, here, importFor) }
             val copied = outcomes.mapNotNull { it.copiedTo }
             toast.show(
                 outcomes.firstNotNullOfOrNull { it.message }
@@ -146,7 +149,7 @@ fun BoomDroidApp() {
         }
     }
     // "*/*": any kind of file. Android doesn't know what a .pk3 is, so we can't ask for "mods only".
-    val importFiles = { picker.launch(arrayOf("*/*")) }
+    val importFiles = { game: KnownGame? -> importFor = game; picker.launch(arrayOf("*/*")) }
 
     val current = data
     if (screen == Screen.Settings) {
@@ -167,14 +170,27 @@ fun BoomDroidApp() {
             Screen.Launcher, Screen.Settings -> Launcher(
                 current,
                 onOpenHub = { game -> screen = Screen.Hub(game) },
-                onAddGame = importFiles,
+                onAddGame = { importFiles(null) },
                 onOpenSettings = { screen = Screen.Settings },
             )
             is Screen.Hub -> HubScreen(
                 now.game, current,
                 onPlay = play,
                 onEdit = { profile -> screen = Screen.Editor(now.game, profile?.id) },
-                onImport = importFiles,
+                onImport = { importFiles(now.game) },
+                onMoveHere = { mod ->
+                    scope.launch {
+                        val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, now.game) }
+                        if (moved == null) {
+                            toast.show("Couldn't move ${mod.name}")
+                        } else {
+                            // Profiles that already used it follow it to its new place.
+                            change { it.renameMod(mod.path, moved) }
+                            toast.show("Moved ${mod.name} into ${now.game.title}'s mods")
+                            scans++
+                        }
+                    }
+                },
                 onBack = { screen = Screen.Launcher },
             )
             is Screen.Editor -> {
@@ -200,7 +216,7 @@ fun BoomDroidApp() {
                         toast.show("Deleted ${profile.name}")
                         back()
                     },
-                    onImport = importFiles,
+                    onImport = { importFiles(now.game) },
                     onBack = back,
                 )
             }

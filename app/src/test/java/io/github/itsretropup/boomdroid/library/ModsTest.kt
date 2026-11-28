@@ -12,12 +12,43 @@ import org.junit.Test
 
 class ModsTest {
 
+    private fun tempDir(): File = Files.createTempDirectory("boomdroid").toFile()
+
     @Test
-    fun mapNamesTellWhichGamesAModSuits() {
-        assertEquals(setOf(KnownGame.DOOM2, KnownGame.TNT, KnownGame.PLUTONIA, KnownGame.FREEDOOM2), Mods.gamesFor(setOf("MAP01", "MAP02")))
-        assertEquals(setOf(KnownGame.DOOM, KnownGame.FREEDOOM1), Mods.gamesFor(setOf("E1M1")))
-        assertNull(Mods.gamesFor(setOf("DSPISTOL", "D_RUNNIN")))   // no maps: suits every game
-        assertNull(Mods.gamesFor(setOf("E1M1", "MAP01")))          // both kinds: suits every game
+    fun eachGameSeesOnlyItsOwnFolderAndLooseModsAreKeptApart() {
+        val root = tempDir()
+        File(root, "mods/doom2").mkdirs(); File(root, "mods/doom2/eviternity.wad").writeText("x")
+        File(root, "mods/doom").mkdirs(); File(root, "mods/doom/sigil.wad").writeText("x")
+        File(root, "mods/brutal.pk3").writeText("x")          // loose: straight in mods/
+        File(root, "mods/doom2/readme.txt").writeText("x")    // not a mod file
+
+        val mods = Mods.scan(root).associateBy { it.path }
+        assertEquals(setOf("doom2/eviternity.wad", "doom/sigil.wad", "brutal.pk3"), mods.keys)
+        assertEquals(KnownGame.DOOM2, mods.getValue("doom2/eviternity.wad").game)
+        assertEquals(KnownGame.DOOM, mods.getValue("doom/sigil.wad").game)
+        assertNull(mods.getValue("brutal.pk3").game)
+    }
+
+    @Test
+    fun anUnzippedModFolderIsOneModNotOnePerFile() {
+        val root = tempDir()
+        val kyiv = File(root, "mods/doom/KYIV.8").apply { mkdirs() }
+        File(kyiv, "zscript.zs").writeText("x")
+        File(kyiv, "maps").mkdirs(); File(kyiv, "maps/E6M1.wad").writeText("x"); File(kyiv, "maps/E6M2.wad").writeText("x")
+
+        val mods = Mods.scan(root)
+        assertEquals(listOf("doom/KYIV.8"), mods.map { it.path })
+        assertNotNull(mods[0].problemWith(Engine.CHOCOLATE_DOOM))   // folders are UZDoom only
+        assertEquals("Folder", mods[0].type)
+    }
+
+    @Test
+    fun movingALooseModPutsItInTheGamesFolder() {
+        val root = tempDir()
+        File(root, "mods").mkdirs(); File(root, "mods/brutal.pk3").writeText("x")
+        val loose = Mods.scan(root).single()
+        assertEquals("doom2/brutal.pk3", Mods.moveInto(root, loose, KnownGame.DOOM2))
+        assertEquals(KnownGame.DOOM2, Mods.scan(root).single().game)
     }
 
     @Test
@@ -29,25 +60,17 @@ class ModsTest {
     }
 
     @Test
-    fun pk3sNeedUzdoomAndAreMatchedByTheirMapsFolder() {
-        val dir = Files.createTempDirectory("mods").toFile()
-        val pk3 = File(dir, "maps.pk3")
-        ZipOutputStream(pk3.outputStream()).use { zip ->
-            zip.putNextEntry(ZipEntry("maps/MAP01.wad")); zip.write(1); zip.closeEntry()
-            zip.putNextEntry(ZipEntry("decorate.txt")); zip.write(1); zip.closeEntry()
-        }
-        val mod = Mods.inspect(pk3, "maps.pk3")
+    fun pk3sNeedUzdoomAndPatchesLoadInBoth() {
+        val dir = tempDir()
+        val pk3 = File(dir, "weapons.pk3")
+        ZipOutputStream(pk3.outputStream()).use { zip -> zip.putNextEntry(ZipEntry("decorate.txt")); zip.write(1); zip.closeEntry() }
+        val mod = Mods.inspect(pk3, "weapons.pk3", null)
         assertNotNull(mod.problemWith(Engine.CHOCOLATE_DOOM))
         assertNull(mod.problemWith(Engine.UZDOOM))
-        assertEquals(false, mod.suits(KnownGame.DOOM))
-        assertEquals(true, mod.suits(KnownGame.DOOM2))
-    }
 
-    @Test
-    fun patchesLoadInBothEngines() {
-        val deh = File(Files.createTempDirectory("mods").toFile(), "fix.deh").apply { writeText("Patch File for DeHackEd v3.0") }
-        val mod = Mods.inspect(deh, "fix.deh")
-        assertNull(mod.problemWith(Engine.CHOCOLATE_DOOM))
-        assertEquals(true, mod.isPatch)
+        val deh = File(dir, "fix.deh").apply { writeText("Patch File for DeHackEd v3.0") }
+        val patch = Mods.inspect(deh, "fix.deh", null)
+        assertNull(patch.problemWith(Engine.CHOCOLATE_DOOM))
+        assertEquals(true, patch.isPatch)
     }
 }

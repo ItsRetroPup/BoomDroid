@@ -2,39 +2,40 @@ package io.github.itsretropup.boomdroid.library
 
 import io.github.itsretropup.boomdroid.engine.Engine
 import java.io.File
-import java.util.zip.ZipFile
 
 /**
- * One mod file found in the BoomDroid folder's mods/ (or a folder inside it).
+ * One mod found in the BoomDroid folder.
  *
- * @param path where it is, relative to mods/ ("brutalv21.pk3", "maps/eviternity.wad").
- *   Profiles remember mods by this path, so the whole BoomDroid folder can move and they still match.
+ * @param path where it is, relative to mods/ ("doom2/brutalv21.pk3"). Profiles remember mods by
+ *   this path, so the whole BoomDroid folder can move and they still match.
+ * @param game the game whose folder it's in (mods/doom2/ is Doom II's), or null for a "loose"
+ *   mod sitting straight in mods/, which no hub shows until you move it into a game's folder.
  * @param uzdoomOnly why Chocolate Doom can't load it ("PK3 files need UZDoom"), or null if it can.
- * @param games which games it is for, or null if it suits any (see [Mods.gamesFor]).
  */
 data class ModFile(
     val path: String,
     val file: File,
     val sizeBytes: Long,
     val uzdoomOnly: String?,
-    val games: Set<KnownGame>?,
+    val game: KnownGame?,
 ) {
     val name: String get() = file.name
-    val type: String get() = file.extension.uppercase()
+    val type: String get() = if (file.isDirectory) "Folder" else file.extension.uppercase()
 
     /** Is this a DeHackEd patch? Those load with -deh instead of -file. */
-    val isPatch: Boolean get() = file.extension.lowercase() in Mods.PATCHES
+    val isPatch: Boolean get() = file.isFile && file.extension.lowercase() in Mods.PATCHES
 
     /** Why [engine] can't load this mod, or null if it can. */
     fun problemWith(engine: Engine): String? = if (engine == Engine.CHOCOLATE_DOOM) uzdoomOnly else null
-
-    fun suits(game: KnownGame): Boolean = games == null || game in games
 }
 
 /**
- * Finds the mods in mods/ and works out two things about each, by looking inside it:
- *  - can Chocolate Doom load it, or does it need UZDoom?
- *  - which games is it for (a Doom II map pack won't work in Doom)?
+ * Finds the mods. Each game has its own folder inside mods/, named after the game
+ * (mods/doom, mods/doom2, mods/tnt, mods/plutonia, mods/freedoom1, mods/freedoom2), and a
+ * game's hub shows exactly what's in its folder. Alex chose this over BoomDroid guessing from
+ * the files, which put every weapons mod in every hub.
+ *
+ * For each mod it also works out whether Chocolate Doom can load it, or whether it needs UZDoom.
  */
 object Mods {
 
@@ -53,63 +54,67 @@ object Mods {
      */
     private val ZDOOM_LUMPS = listOf("DECORATE", "ZSCRIPT", "ZMAPINFO", "GLDEFS", "TEXTMAP", "SNDINFO", "KEYCONF", "LOCKDEFS")
 
-    /** Every mod in [folder]/mods, sorted by name. Call from a background thread: it opens files. */
-    fun scan(folder: File): List<ModFile> {
-        val mods = File(folder, "mods")
-        return mods.walkTopDown()
-            .filter { it.isFile && it.extension.lowercase() in EXTENSIONS }
-            .mapNotNull { file -> runCatching { inspect(file, file.relativeTo(mods).path) }.getOrNull() }
-            .sortedBy { it.path.lowercase() }
-            .toList()
+    /** A game's own mods folder. */
+    fun folderFor(root: File, game: KnownGame) = File(root, "mods/${game.folder}")
+
+    /**
+     * Every mod: those in each game's folder, then the loose ones straight in mods/.
+     * Call from a background thread: it opens files.
+     */
+    fun scan(root: File): List<ModFile> {
+        val mods = File(root, "mods")
+        val gameFolders = KnownGame.entries.map { it.folder }.toSet()
+        val perGame = KnownGame.entries.flatMap { game ->
+            entries(folderFor(root, game)).mapNotNull { inspectOrNull(it, it.relativeTo(mods).path, game) }
+        }
+        val loose = entries(mods)
+            .filterNot { it.isDirectory && it.name in gameFolders }  // the game folders themselves
+            .mapNotNull { inspectOrNull(it, it.relativeTo(mods).path, null) }
+        return (perGame + loose).sortedBy { it.path.lowercase() }
     }
 
-    fun inspect(file: File, path: String): ModFile {
+    /**
+     * The mods directly inside [dir]: each mod file, and each folder, which counts as ONE mod.
+     *
+     * Why not every file at any depth? Some mods come unzipped, as a folder holding zscript,
+     * maps/ and so on (KYIV is one). UZDoom loads such a folder like a PK3. Counting the files
+     * inside it as separate mods made one mod show up as fourteen (Alex spotted it on the Thor).
+     */
+    fun entries(dir: File): List<File> =
+        dir.listFiles().orEmpty().filter {
+            !it.name.startsWith(".") && (it.isDirectory || it.extension.lowercase() in EXTENSIONS)
+        }
+
+    private fun inspectOrNull(file: File, path: String, game: KnownGame?): ModFile? =
+        runCatching { inspect(file, path, game) }.getOrNull()
+
+    fun inspect(file: File, path: String, game: KnownGame?): ModFile {
+        if (file.isDirectory) {
+            // A folder mod: like an unzipped PK3, so only UZDoom loads it.
+            val size = file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            return ModFile(path, file, size, "Folder mods need UZDoom", game)
+        }
         val ext = file.extension.lowercase()
-        // The map names inside: from a WAD's lump list, or from a package's maps/ folder.
-        val (uzdoomOnly, maps) = when (ext) {
-            in PACKAGES -> "${ext.uppercase()} files need UZDoom" to packageMaps(file)
+        val uzdoomOnly = when (ext) {
+            in PACKAGES -> "${ext.uppercase()} files need UZDoom"
             "wad" -> {
                 val lumps = WadInspector.lumpNames(file) ?: emptySet()
-                val zdoom = ZDOOM_LUMPS.firstOrNull { it in lumps }
-                (zdoom?.let { "Uses UZDoom features ($it)" }) to lumps
+                ZDOOM_LUMPS.firstOrNull { it in lumps }?.let { "Uses UZDoom features ($it)" }
             }
-            else -> null to emptySet()  // .deh patches: Chocolate Doom loads them fine
+            else -> null  // .deh patches: Chocolate Doom loads them fine
         }
-        return ModFile(path, file, file.length(), uzdoomOnly, gamesFor(maps))
+        return ModFile(path, file, file.length(), uzdoomOnly, game)
     }
 
     /**
-     * Which games a mod's maps belong to, from the map names:
-     *   MAP01...MAP32  Doom II-style: Doom II, TNT, Plutonia, Freedoom 2
-     *   E1M1...E4M9    Doom-style:    Doom, Freedoom 1
-     * A mod with no maps (a weapons mod, a music pack) or with both kinds suits every game: null.
+     * Moves a loose mod (straight in mods/) into [game]'s folder. Returns its new path inside
+     * mods/, or null if it couldn't be moved. Never overwrites: a clash gets "name (2).pk3".
+     * Moving within one folder tree is a rename, so it's instant even for a big mod.
      */
-    fun gamesFor(names: Set<String>): Set<KnownGame>? {
-        val mapStyle = names.any { MAP_XX.matches(it) }
-        val episodeStyle = names.any { EXMY.matches(it) }
-        return when {
-            mapStyle && !episodeStyle -> setOf(KnownGame.DOOM2, KnownGame.TNT, KnownGame.PLUTONIA, KnownGame.FREEDOOM2)
-            episodeStyle && !mapStyle -> setOf(KnownGame.DOOM, KnownGame.FREEDOOM1)
-            else -> null
-        }
-    }
-
-    private val MAP_XX = Regex("MAP\\d\\d")
-    private val EXMY = Regex("E\\dM\\d")
-
-    /**
-     * Map names in a PK3 (a zip): each map is a file in its maps/ folder, like maps/MAP01.wad.
-     * PK7 files are 7-Zip archives, which Java can't open, so for those we just don't know (any game).
-     */
-    private fun packageMaps(file: File): Set<String> {
-        if (file.extension.lowercase() == "pk7") return emptySet()
-        return ZipFile(file).use { zip ->
-            zip.entries().asSequence()
-                .map { it.name.replace('\\', '/') }
-                .filter { it.startsWith("maps/", ignoreCase = true) }
-                .map { it.substringAfterLast('/').substringBefore('.').uppercase() }
-                .toSet()
-        }
+    fun moveInto(root: File, mod: ModFile, game: KnownGame): String? {
+        val dir = folderFor(root, game).apply { mkdirs() }
+        val target = Importer.freeName(dir, mod.name)
+        return if (mod.file.renameTo(target)) target.relativeTo(File(root, "mods")).path else null
     }
 
     /**

@@ -27,8 +27,11 @@ data class AppData(
     /** The game file for [game], or null if it isn't in iwads/ any more. */
     fun iwad(game: KnownGame): File? = games.firstOrNull { it.game == game }?.file
 
-    /** The mods that suit [game] (see Mods.gamesFor). */
-    fun modsFor(game: KnownGame): List<ModFile> = mods.filter { it.suits(game) }
+    /** The mods in [game]'s own folder. */
+    fun modsFor(game: KnownGame): List<ModFile> = mods.filter { it.game == game }
+
+    /** Mods sitting straight in mods/, not in any game's folder yet. */
+    val looseMods: List<ModFile> get() = mods.filter { it.game == null }
 
     companion object {
         /**
@@ -37,6 +40,8 @@ data class AppData(
          */
         fun load(context: Context, folder: File): AppData {
             val games = Library.scan(context, folder)
+            // Each game you have gets its mods folder, so it's there ready when you copy files in.
+            for (found in games) Mods.folderFor(folder, found.game).mkdirs()
             val mods = Mods.scan(folder)
             val saved = ProfileStore.load(folder)
             val book = saved.withStarters(games.map { it.game })
