@@ -2,6 +2,7 @@
  * boomdroid_input.c: BoomDroid's controller tweaks for Chocolate Doom.
  *   1. A *and* the right trigger fire.
  *   2. Y answers "yes" to the game's Y/N questions (like "quit to DOS? press y").
+ *   3. BoomDroid's "Quit to Home" quits straight away, saving settings.
  *
  * --- 1. A fires too -----------------------------------------------------------------
  * Chocolate Doom maps each action (fire, use, run...) to exactly one controller button.
@@ -26,6 +27,7 @@
 #include "doomtype.h"
 #include "d_event.h"
 #include "m_controls.h"
+#include "i_system.h"   /* I_Quit */
 
 /* The original SDL function. The linker connects this name to the real one. */
 Sint16 __real_SDL_GameControllerGetAxis(SDL_GameController *pad, SDL_GameControllerAxis axis);
@@ -69,6 +71,18 @@ static int hide_y_until_released = 0;
 
 boolean __wrap_M_Responder(event_t *ev)
 {
+    /*
+     * --- 3. Quit to Home ---
+     * BoomDroid's in-game menu quits by sending SDL's "quit" event, the one a PC window's close
+     * button sends. Chocolate Doom turns that into ev_quit and asks "are you sure?". On Android
+     * only BoomDroid sends it, and you already chose Quit, so we skip the question. I_Quit saves
+     * your settings (default.cfg, chocolate-doom.cfg) and ends the engine, like quitting from
+     * Doom's own menu does.
+     */
+    if (ev->type == ev_quit) {
+        I_Quit();
+    }
+
     /* joybautomap is the "virtual button" number of the automap (Y in our settings).
        ev->data1 holds one bit per virtual button: bit N is set while button N is held. */
     if (ev->type == ev_joystick && joybautomap >= 0) {

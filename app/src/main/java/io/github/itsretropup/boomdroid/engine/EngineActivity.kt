@@ -2,9 +2,16 @@ package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
 import android.content.Intent
+import android.hardware.input.InputManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.system.Os
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup.LayoutParams
 import org.libsdl.app.SDLActivity
+import org.libsdl.app.TouchPad
 import kotlin.system.exitProcess
 
 /**
@@ -13,8 +20,9 @@ import kotlin.system.exitProcess
  *
  * We don't write the Kotlin-to-C plumbing ourselves. SDL's own [SDLActivity] (Java, from the
  * SDL submodule) already does it: it creates the drawing surface, loads our .so files,
- * forwards controller input to C, and calls the C `main()` on a background thread. We only
- * fill in the two hooks that say *which* library to run and *with what arguments*.
+ * forwards controller input to C, and calls the C `main()` on a background thread. We fill in
+ * the hooks that say *which* library to run and *with what arguments*, and add BoomDroid's own
+ * layers on top of the game: the in-game menu and the touch controls.
  *
  * It runs in its own process (`android:process=":engine"` in the manifest), so when the C
  * code exits or crashes, the launcher carries on.
@@ -37,6 +45,12 @@ class EngineActivity : SDLActivity() {
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */
     override fun getArguments(): Array<String> = intent.getStringArrayExtra(EXTRA_ARGS) ?: emptyArray()
 
+    private lateinit var menu: InGameMenu
+    private var touchControls: TouchControls? = null
+    /** Shows or hides the touch controls by hand, from the menu. null = automatic. */
+    private var touchWanted: Boolean? = null
+    private val handler = Handler(Looper.getMainLooper())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Music fix. Before playing a song, Chocolate Doom writes it to a temporary file and
         // reads it back. It puts that file in the folder named by the TMPDIR environment
@@ -49,10 +63,152 @@ class EngineActivity : SDLActivity() {
         for (entry in intent.getStringArrayExtra(EXTRA_ENV).orEmpty()) {
             Os.setenv(entry.substringBefore('='), entry.substringAfter('='), true)
         }
+        // The made-up touch controller has to be in place before SDL starts, because SDL picks
+        // its controller code once, in super.onCreate. Real controllers are listed first, so the
+        // engines still use the built-in pad when there is one.
+        TouchPad.install()
         super.onCreate(savedInstanceState)
+        if (mBrokenLibraries) return  // SDL couldn't load the engine and is showing its own error
+
+        // Our layers, on top of SDL's game surface. addContentView adds a view over the
+        // existing screen instead of replacing it. Touch controls first, so the menu covers them.
+        val touch = TouchControls(this, Controls.touchLabels(engine), onMenu = ::openMenu)
+        addContentView(touch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        touchControls = touch
+        menu = InGameMenu(
+            this,
+            title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
+            subtitle = intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
+            controls = Controls.help(engine),
+            actions = listOf(
+                InGameMenu.Action({ "Resume" }) { closeMenu() },
+                InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F6) },
+                InGameMenu.Action({ "Load a save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F3) },
+                InGameMenu.Action({ if (touchShowing()) "Hide touch controls" else "Show touch controls" }) {
+                    touchWanted = !touchShowing()
+                    refreshTouchControls()
+                    closeMenu()
+                },
+                InGameMenu.Action({ "Quit to Home" }, danger = true) { quitToHome() },
+            ),
+            onBack = ::closeMenu,
+        )
+        addContentView(menu, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        refreshTouchControls()
+
+        // A controller connected or disconnected mid-game: hide or show the touch controls.
+        getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, null)
     }
 
+    // --- Select + Start opens the menu ---------------------------------------------------------
+
+    private var selectHeld = false
+    /** After Start opened the menu, its "let go" must not reach the game either. */
+    private var swallowStartUp = false
+
+    /**
+     * Every button press passes through here first, before SDL sends it to the game.
+     * Select does nothing in either engine's layout, so we keep it for ourselves: while it's
+     * held, Start opens BoomDroid's menu instead of the game's.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (!::menu.isInitialized || menu.visibility == View.VISIBLE) return super.dispatchKeyEvent(event)
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_SELECT -> {
+                selectHeld = event.action == KeyEvent.ACTION_DOWN
+                return true
+            }
+            KeyEvent.KEYCODE_BUTTON_START -> {
+                if (event.action == KeyEvent.ACTION_DOWN && selectHeld) {
+                    swallowStartUp = true
+                    openMenu()
+                    return true
+                }
+                if (event.action == KeyEvent.ACTION_UP && swallowStartUp) {
+                    swallowStartUp = false
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    // --- The menu --------------------------------------------------------------------------------
+
+    private var menuPausedGame = false
+
+    /**
+     * Shows the menu and freezes the game. nativePause is what SDL itself calls when you leave
+     * the app: the game's thread stops at its next frame and sound pauses, so you can't be
+     * shot while choosing. Every nativePause must be matched by one nativeResume.
+     */
+    private fun openMenu() {
+        if (menu.visibility == View.VISIBLE) return
+        selectHeld = false
+        nativePause()
+        menuPausedGame = true
+        menu.visibility = View.VISIBLE
+        menu.opened()  // takes the focus, so buttons go to the menu, not the game
+    }
+
+    private fun closeMenu() {
+        if (menu.visibility != View.VISIBLE) return
+        menu.visibility = View.GONE
+        if (menuPausedGame) {
+            menuPausedGame = false
+            nativeResume()
+        }
+        // Give the buttons back to the game: SDL listens for them on its surface.
+        mSurface?.requestFocus()
+    }
+
+    /**
+     * Presses and releases a keyboard key in the game: F6 is quick save and F3 is the load
+     * menu in both engines. The short gap lets the game, just woken up, see the key go down.
+     */
+    private fun tapKey(keycode: Int) {
+        handler.postDelayed({ onNativeKeyDown(keycode) }, 100)
+        handler.postDelayed({ onNativeKeyUp(keycode) }, 180)
+    }
+
+    /**
+     * Asks the engine to quit the way a PC window's close button does (SDL's "quit" event), so
+     * it saves its settings first. UZDoom does this by itself; for Chocolate Doom,
+     * boomdroid_input.c turns the event into an immediate quit instead of the "are you sure?"
+     * question. When the engine's main() ends, SDL closes this screen, and you're back Home.
+     */
+    private fun quitToHome() {
+        menu.visibility = View.GONE
+        if (menuPausedGame) {
+            menuPausedGame = false
+            nativeResume()
+        }
+        nativeSendQuit()
+        // Safety net: if the engine hasn't quit after 3 seconds, close the screen anyway.
+        handler.postDelayed({ if (!isFinishing) finish() }, 3_000)
+    }
+
+    // --- Touch controls -------------------------------------------------------------------------
+
+    private fun touchShowing() = touchControls?.visibility == View.VISIBLE
+
+    /** Automatic: touch controls only without a controller, unless you chose in the menu. */
+    private fun refreshTouchControls() {
+        val show = touchWanted ?: !TouchControls.controllerConnected()
+        touchControls?.visibility = if (show) View.VISIBLE else View.GONE
+    }
+
+    private val deviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = refreshTouchControls()
+        override fun onInputDeviceRemoved(deviceId: Int) = refreshTouchControls()
+        override fun onInputDeviceChanged(deviceId: Int) = refreshTouchControls()
+    }
+
+    // --- Leaving -----------------------------------------------------------------------------------
+
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (touchControls != null) getSystemService(InputManager::class.java).unregisterInputDeviceListener(deviceListener)
         super.onDestroy()
         // C code keeps its global variables for as long as the process lives, and Doom engines
         // assume they start fresh. Ending the engine process when the game closes guarantees
@@ -65,12 +221,26 @@ class EngineActivity : SDLActivity() {
         private const val EXTRA_ENGINE = "io.github.itsretropup.boomdroid.extra.ENGINE"
         private const val EXTRA_ARGS = "io.github.itsretropup.boomdroid.extra.ENGINE_ARGS"
         private const val EXTRA_ENV = "io.github.itsretropup.boomdroid.extra.ENGINE_ENV"
+        private const val EXTRA_TITLE = "io.github.itsretropup.boomdroid.extra.TITLE"
+        private const val EXTRA_SUBTITLE = "io.github.itsretropup.boomdroid.extra.SUBTITLE"
 
-        /** The Intent the launcher uses to start [engine] with [args] and [environment]. */
-        fun intent(context: Context, engine: Engine, args: List<String>, environment: Map<String, String> = emptyMap()): Intent =
+        /**
+         * The Intent the launcher uses to start [engine] with [args] and [environment].
+         * [title] and [subtitle] head the in-game menu ("Classic", "Freedoom 1 · Chocolate Doom").
+         */
+        fun intent(
+            context: Context,
+            engine: Engine,
+            args: List<String>,
+            environment: Map<String, String> = emptyMap(),
+            title: String = "",
+            subtitle: String = "",
+        ): Intent =
             Intent(context, EngineActivity::class.java)
                 .putExtra(EXTRA_ENGINE, engine.name)
                 .putExtra(EXTRA_ARGS, args.toTypedArray())
                 .putExtra(EXTRA_ENV, environment.map { (name, value) -> "$name=$value" }.toTypedArray())
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_SUBTITLE, subtitle)
     }
 }

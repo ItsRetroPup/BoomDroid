@@ -16,8 +16,8 @@ git history before this restart.
 | --- | --- | --- |
 | 0 | Plan and clickable design mock-up | Done |
 | 1 | App skeleton: Home and Games tabs, controller focus, fonts, logo | Done |
-| 2 | Chocolate Doom, then UZDoom, start Freedoom | This branch |
-| 3 | Controls in game, touch overlay | |
+| 2 | Chocolate Doom, then UZDoom, start Freedoom | Done |
+| 3 | Controls in game, in-game menu, touch overlay | This branch |
 | 4 | Setup wizard and library scan | |
 | 5 | Game hubs, profiles and mods | |
 | 6 | Box art, pinned profiles, polish | |
@@ -25,7 +25,7 @@ git history before this restart.
 | 8 | v0.9 beta release | |
 
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
-[milestone 2](docs/milestone-2-walkthrough.md).
+[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md).
 
 ## Building
 

@@ -103,13 +103,18 @@ object UzDoom {
         "use_joystick" to "true",
     )
 
-    /** Bump when [CONTROLS] changes, so everyone gets the new layout once. 1 = milestone 2. */
-    private const val CONTROLS_VERSION = 1
+    /**
+     * Bump when [CONTROLS] changes, so everyone gets the new layout once.
+     *   1 = milestone 2
+     *   2 = Select freed up for BoomDroid's in-game menu (Select + Start)
+     */
+    private const val CONTROLS_VERSION = 2
 
     /**
      * The controller layout, as UZDoom console commands: `bind <button> <action>`. A `+` action
      * is held (fires while the button is down). Same layout as Chocolate Doom, plus jump on X:
      *   A and RT fire, LT runs, B uses, X jumps, Y automap, LB/RB weapons, Start menu.
+     * Select is unbound: EngineActivity keeps it for BoomDroid's menu (Select + Start).
      * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks.
      */
     private val CONTROLS = listOf(
@@ -122,7 +127,7 @@ object UzDoom {
         "bind lshoulder weapprev",
         "bind rshoulder weapnext",
         "bind pad_start menu_main",
-        "bind pad_back togglemap",
+        "unbind pad_back",   // UZDoom's default puts the automap here too; Y already has it
     )
 
     /**
