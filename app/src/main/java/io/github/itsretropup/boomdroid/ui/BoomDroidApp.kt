@@ -46,6 +46,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import io.github.itsretropup.boomdroid.ui.components.BoomLogo
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.focusOutline
@@ -156,9 +160,9 @@ fun BoomDroidApp() {
         SettingsScreen(onFolderChanged = { folder = it }, onClose = { screen = Screen.Launcher })
         return
     }
-    // Until the first scan finishes (a moment), show just the background.
+    // Until the first scan finishes (a moment), say so.
     if (current == null) {
-        Box(Modifier.fillMaxSize().background(BoomColors.Background))
+        Loading()
         return
     }
     val play = rememberPlay(toast, current) { started ->
@@ -269,6 +273,30 @@ private fun Launcher(
             HintBar(GamesHints)
         }
     }
+}
+
+/**
+ * Shown while the first scan runs. It holds the cursor (focusable) so B doesn't fall through
+ * to Android and close the app while you wait: a screen with nothing focused gets no buttons.
+ */
+@Composable
+private fun Loading() {
+    val requester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(BoomColors.Background)
+            .focusRequester(requester)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        BoomLogo(height = 64.dp)
+        BoomText("Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
+    }
+    FocusOnStart(requester, key = Unit) { focused }
 }
 
 /**
