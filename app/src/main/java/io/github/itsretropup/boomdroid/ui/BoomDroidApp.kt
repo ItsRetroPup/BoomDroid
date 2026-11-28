@@ -64,7 +64,10 @@ fun BoomDroidApp() {
         SetupWizard(onDone = { setUp = true })
         return
     }
-    val folder = DataFolder.get(context) ?: return
+    // The folder is kept as state, so changing it in Settings rebuilds the launcher for the new one.
+    var folder by remember { mutableStateOf(DataFolder.get(context)) }
+    val here = folder ?: return
+    var settingsOpen by remember { mutableStateOf(false) }
 
     // The library scan. It runs again every time BoomDroid comes back to the front ("resumed"),
     // so games you copied over USB, or a game you just quit, are picked up straight away.
@@ -80,21 +83,26 @@ fun BoomDroidApp() {
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(scans) {
+    // Keyed on the folder as well: a new folder from Settings means a fresh scan.
+    LaunchedEffect(scans, here) {
         if (scans == 0) return@LaunchedEffect
-        found = runCatching { withContext(Dispatchers.IO) { Library.scan(context, folder) } }.getOrDefault(found ?: emptyList())
+        found = runCatching { withContext(Dispatchers.IO) { Library.scan(context, here) } }.getOrDefault(found ?: emptyList())
+    }
+    if (settingsOpen) {
+        SettingsScreen(onFolderChanged = { folder = it }, onClose = { settingsOpen = false })
+        return
     }
     // Until the first scan finishes (a moment), show just the background.
     val games = found ?: run { Box(Modifier.fillMaxSize().background(BoomColors.Background)); return }
-    Launcher(games, folder)
+    Launcher(games, here, onOpenSettings = { settingsOpen = true })
 }
 
 /**
  * The launcher itself: background, top bar, the current tab, the hint bar and the toast.
- * [found] is the library scan's result, and [folder] the BoomDroid folder.
+ * [found] is the library scan's result, and [folder] the BoomDroid folder. Start opens Settings.
  */
 @Composable
-private fun Launcher(found: List<FoundGame>, folder: File) {
+private fun Launcher(found: List<FoundGame>, folder: File, onOpenSettings: () -> Unit) {
     var tab by remember { mutableStateOf(Tab.Home) }
     var glow by remember { mutableStateOf(BoomColors.Background) }
     val toast = remember { ToastState() }
@@ -116,7 +124,7 @@ private fun Launcher(found: List<FoundGame>, folder: File) {
                     Key.ButtonL1 -> { tab = tab.previous(); true }
                     Key.ButtonR1 -> { tab = tab.next(); true }
                     Key.ButtonB -> if (tab != Tab.Home) { tab = Tab.Home; true } else false
-                    Key.ButtonStart -> { toast.show("Settings arrive in milestone 7"); true }
+                    Key.ButtonStart -> { onOpenSettings(); true }
                     else -> false
                 }
             },

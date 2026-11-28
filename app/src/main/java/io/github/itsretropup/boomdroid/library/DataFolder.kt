@@ -28,16 +28,25 @@ object DataFolder {
     fun get(context: Context): File? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null)?.let(::File)
 
+    /** Creates [folder] and its subfolders, without choosing it yet. Returns false if they can't be created. */
+    fun prepare(folder: File): Boolean {
+        for (name in SUBFOLDERS) File(folder, name).mkdirs()
+        return SUBFOLDERS.all { File(folder, it).isDirectory }
+    }
+
     /** Remembers [folder] and creates it and its subfolders. Returns false if it can't be created. */
     fun choose(context: Context, folder: File): Boolean {
-        for (name in SUBFOLDERS) File(folder, name).mkdirs()
-        if (!SUBFOLDERS.all { File(folder, it).isDirectory }) return false
+        if (!prepare(folder)) return false
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, folder.absolutePath).apply()
         return true
     }
 
-    /** One place the folder could live: the built-in storage or an SD card. */
-    data class Place(val name: String, val folder: File, val removable: Boolean, val freeBytes: Long)
+    /**
+     * One place the folder could live: the built-in storage or an SD card.
+     * [root] is the storage's top folder (/storage/emulated/0), [folder] the suggested
+     * BoomDroid folder on it.
+     */
+    data class Place(val name: String, val root: File, val folder: File, val removable: Boolean, val freeBytes: Long)
 
     /**
      * Where the folder could go. Android doesn't simply list "the SD card's path", but it does
@@ -52,6 +61,7 @@ object DataFolder {
             val free = runCatching { StatFs(root).availableBytes }.getOrDefault(0L)
             Place(
                 name = if (index == 0) "Internal storage" else "SD card",
+                root = File(root),
                 folder = File(root, "BoomDroid"),
                 removable = index > 0,
                 freeBytes = free,

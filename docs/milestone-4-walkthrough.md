@@ -58,6 +58,20 @@ found. The new **BD** icon and **BOOMDROID** wordmark replace the old text logo.
 - **LibraryCards.kt** (was SampleData.kt): turns the scan into Games-tab covers and, until
   profiles arrive in milestone 5, Classic and Modern pins on Home for each game found.
 
+### Choosing your own folder (added before merging)
+- **FolderBrowser.kt**: a D-pad folder picker. It starts with your storages; inside a folder
+  you get "Use this folder", "Make a BoomDroid folder here", then the folders inside. B goes
+  up a level. We list folders ourselves (we already have All files access) because Android's
+  own picker is touch-first, refuses some folders, and gives a `content://` address the C
+  engines can't open.
+- **SetupWizard.kt**: the Folder step has a third card, "Somewhere else", which opens the browser.
+- **SettingsScreen.kt**: Start now opens Settings, with one setting so far: the BoomDroid
+  folder. After picking a new one you choose "Move my files" or "Just switch".
+- **FolderMover.kt**: moves only BoomDroid's own subfolders, one file at a time. Same storage:
+  an instant rename. Internal to SD card: copy, then delete the original only once the copy
+  is complete. It never overwrites a file already in the new folder. The new folder is only
+  remembered once everything has moved, so a failure leaves you on the old one.
+
 ### Engines
 - Settings and saves now go in the BoomDroid folder (`configs/`, `saves/`) instead of the
   app's private folder. Your milestone 2 and 3 test saves stay in the old place.

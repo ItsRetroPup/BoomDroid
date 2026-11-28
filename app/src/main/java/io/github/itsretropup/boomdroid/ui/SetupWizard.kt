@@ -66,7 +66,7 @@ private enum class Step(val label: String) { Welcome("Welcome"), Access("File ac
  * The first-run setup wizard, as in the approved "Setup" mock-up:
  *   1. Welcome     the logo and one line about BoomDroid
  *   2. File access switch on "All files access" (the engines open files by path)
- *   3. Folder      where the BoomDroid folder lives: internal storage or SD card
+ *   3. Folder      where the BoomDroid folder lives: internal storage, SD card, or any folder
  *   4. Scan        create the folders, copy Freedoom in, find your games
  *
  * A goes forward, B goes back a step. [onDone] is called after the scan, and BoomDroidApp
@@ -77,6 +77,8 @@ fun SetupWizard(onDone: () -> Unit) {
     val context = LocalContext.current
     var step by remember { mutableStateOf(Step.Welcome) }
     var granted by remember { mutableStateOf(StorageAccess.granted(context)) }
+    // True while the folder browser is open on the Folder step. It handles B itself then.
+    var browsing by remember { mutableStateOf(false) }
 
     // When you come back from Android's Settings page, check the permission again. A
     // lifecycle observer is told when the screen is paused and resumed; ON_RESUME is "back".
@@ -111,7 +113,7 @@ fun SetupWizard(onDone: () -> Unit) {
                 )
             }
             .onPreviewKeyEvent { event ->
-                if (event.key == Key.ButtonB && event.type == KeyEventType.KeyUp && step != Step.Welcome && step != Step.Scan) {
+                if (event.key == Key.ButtonB && event.type == KeyEventType.KeyUp && !browsing && step != Step.Welcome && step != Step.Scan) {
                     step = Step.entries[step.ordinal - 1]
                     true
                 } else {
@@ -131,7 +133,7 @@ fun SetupWizard(onDone: () -> Unit) {
                             if (StorageAccess.usesSettingsPage) StorageAccess.openSettings(context)
                             else askLegacy.launch(StorageAccess.LEGACY_PERMISSIONS)
                         }
-                        Step.Folder -> FolderStep { step = Step.Scan }
+                        Step.Folder -> FolderStep(browsing, onBrowse = { browsing = it }) { browsing = false; step = Step.Scan }
                         Step.Scan -> ScanStep(onDone)
                     }
                 }
@@ -140,7 +142,8 @@ fun SetupWizard(onDone: () -> Unit) {
                 when (step) {
                     Step.Welcome -> listOf(Hint("A", "Get started"))
                     Step.Access -> listOf(Hint("A", "Allow"), Hint("B", "Back"))
-                    Step.Folder -> listOf(Hint("A", "Use this folder"), Hint("B", "Back"))
+                    Step.Folder -> if (browsing) listOf(Hint("A", "Select"), Hint("B", "Up a level"))
+                        else listOf(Hint("A", "Use this folder"), Hint("B", "Back"))
                     Step.Scan -> listOf(Hint("A", "Start playing"))
                 },
             )
@@ -199,12 +202,27 @@ private fun AccessStep(onAllow: () -> Unit) {
 }
 
 /**
- * Two cards side by side, internal storage and (when there is one) the SD card. The cursor
- * starts on internal storage, marked "Recommended" because it loads fastest.
+ * The cards side by side: internal storage, the SD card (when there is one), and "Somewhere
+ * else", which opens the [FolderBrowser] so you can pick any folder. The cursor starts on
+ * internal storage, marked "Recommended" because it loads fastest.
+ *
+ * [browsing] is kept by the wizard, not here, because the wizard's B button must know about
+ * it: while browsing, B means "up a level" rather than "back a step".
  */
 @Composable
-private fun FolderStep(onChosen: () -> Unit) {
+private fun FolderStep(browsing: Boolean, onBrowse: (Boolean) -> Unit, onChosen: () -> Unit) {
     val context = LocalContext.current
+    if (browsing) {
+        FolderBrowser(
+            "Choose your BoomDroid folder",
+            onPick = { folder ->
+                if (DataFolder.choose(context, folder)) { onChosen(); null }
+                else "Couldn't create folders in ${folder.path}. Try another folder."
+            },
+            onCancel = { onBrowse(false) },
+        )
+        return
+    }
     val places = remember { DataFolder.places(context) }
     var error by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
@@ -212,47 +230,29 @@ private fun FolderStep(onChosen: () -> Unit) {
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Title("Where should your BoomDroid folder live?", "Games, mods, saves and box art all go in this one folder. You can copy files into it from a computer.")
-        Row(Modifier.padding(top = 34.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Row(Modifier.padding(top = 34.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             places.forEachIndexed { index, place ->
-                var focused by remember { mutableStateOf(false) }
-                val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
-                Column(
-                    Modifier
-                        .width(420.dp)
-                        .focusOutline(outline, corner = 16.dp)
-                        .selectable(
-                            onFocusChange = { focused = it; if (it) anyFocused = true },
-                            onSelect = {
-                                if (DataFolder.choose(context, place.folder)) onChosen()
-                                else error = "Couldn't create ${place.folder.path}. Is the card full or read-only?"
-                            },
-                            focusRequester = if (index == 0) first else null,
-                        )
-                        .background(
-                            if (index == 0) Brush.linearGradient(listOf(Color(0xE6A3360C), Color(0xE64A1406)))
-                            else Brush.linearGradient(listOf(BoomColors.Surface, BoomColors.Surface)),
-                            RoundedCornerShape(16.dp),
-                        )
-                        .padding(26.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        BoomText(place.name, size = 26.sp, weight = FontWeight.ExtraBold)
-                        if (index == 0) {
-                            BoomText(
-                                "Recommended",
-                                Modifier.background(BoomColors.Text, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
-                                size = 13.sp, weight = FontWeight.Bold, color = BoomColors.OnWhite,
-                            )
-                        }
-                    }
-                    BoomText(place.folder.path, size = 16.sp, color = BoomColors.TextDim)
-                    BoomText(
+                FolderCard(
+                    title = place.name,
+                    lines = listOf(
+                        place.folder.path,
                         "${formatSize(place.freeBytes)} free · " + if (place.removable) "easy to swap between devices" else "fastest loading",
-                        size = 16.sp, color = BoomColors.TextDim,
-                    )
+                    ),
+                    recommended = index == 0,
+                    requester = if (index == 0) first else null,
+                    onFocused = { anyFocused = true },
+                ) {
+                    if (DataFolder.choose(context, place.folder)) onChosen()
+                    else error = "Couldn't create ${place.folder.path}. Is the card full or read-only?"
                 }
             }
+            FolderCard(
+                title = "Somewhere else",
+                lines = listOf("Pick any folder on internal storage or the SD card", "Handy if you already keep your WADs somewhere"),
+                recommended = false,
+                requester = null,
+                onFocused = { anyFocused = true },
+            ) { onBrowse(true) }
         }
         Row(Modifier.padding(top = 30.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             BoomText("We'll create", size = 15.sp, color = BoomColors.TextDim)
@@ -267,6 +267,45 @@ private fun FolderStep(onChosen: () -> Unit) {
         error?.let { BoomText(it, Modifier.padding(top = 16.dp), size = 16.sp, color = BoomColors.Kicker) }
     }
     FocusOnStart(first, key = Unit) { anyFocused }
+}
+
+/** One choice on the Folder step. The recommended one gets the orange fill and a badge. */
+@Composable
+private fun FolderCard(
+    title: String,
+    lines: List<String>,
+    recommended: Boolean,
+    requester: FocusRequester?,
+    onFocused: () -> Unit,
+    onSelect: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
+    Column(
+        Modifier
+            .width(370.dp)
+            .focusOutline(outline, corner = 16.dp)
+            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onSelect, focusRequester = requester)
+            .background(
+                if (recommended) Brush.linearGradient(listOf(Color(0xE6A3360C), Color(0xE64A1406)))
+                else Brush.linearGradient(listOf(BoomColors.Surface, BoomColors.Surface)),
+                RoundedCornerShape(16.dp),
+            )
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BoomText(title, size = 24.sp, weight = FontWeight.ExtraBold)
+            if (recommended) {
+                BoomText(
+                    "Recommended",
+                    Modifier.background(BoomColors.Text, RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                    size = 13.sp, weight = FontWeight.Bold, color = BoomColors.OnWhite,
+                )
+            }
+        }
+        for (line in lines) BoomText(line, size = 15.sp, color = BoomColors.TextDim, maxLines = 2)
+    }
 }
 
 /**
