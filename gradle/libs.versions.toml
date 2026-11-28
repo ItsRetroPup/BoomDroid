@@ -9,6 +9,7 @@ coreKtx = "1.16.0"
 activityCompose = "1.10.1"
 composeBom = "2025.06.00"      # "Bill of materials": picks matching versions for all Compose libraries
 coroutines = "1.10.2"          # Kotlin coroutines: easy background work (copying Freedoom)
+serialization = "1.9.0"       # kotlinx.serialization: turns Kotlin classes into JSON and back (profiles.json)
 junit = "4.13.2"               # unit tests that run on your computer, no handheld needed
 
 [libraries]
@@ -20,6 +21,7 @@ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "u
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "serialization" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
@@ -27,3 +29,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

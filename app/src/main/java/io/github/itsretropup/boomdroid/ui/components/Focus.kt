@@ -31,7 +31,7 @@ import kotlinx.coroutines.delay
  *  1. focusRequester: lets code move the cursor here on purpose (see [FocusOnStart]).
  *  2. onFocusChanged: tells the caller when the cursor arrives or leaves, so it can draw the
  *     outline and update the hero banner. It must come BEFORE clickable to hear about it.
- *  3. onKeyEvent for the A button (and X, when the caller gives [onX]). Compose's clickable reacts to Enter and the D-pad centre,
+ *  3. onKeyEvent for the A button (and X and Y, when the caller gives [onX] / [onY]). Compose's clickable reacts to Enter and the D-pad centre,
  *     but handheld A buttons send their own key code (BUTTON_A), so we catch it ourselves.
  *     We act when the button is RELEASED (KeyUp), and swallow both press and release so
  *     Android doesn't also treat the press as some other key.
@@ -43,6 +43,7 @@ fun Modifier.selectable(
     onSelect: () -> Unit,
     focusRequester: FocusRequester? = null,
     onX: (() -> Unit)? = null,
+    onY: (() -> Unit)? = null,
 ): Modifier = this
     .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
     .onFocusChanged { onFocusChange(it.isFocused) }
@@ -54,6 +55,10 @@ fun Modifier.selectable(
             }
             event.key == Key.ButtonX && onX != null -> {
                 if (event.type == KeyEventType.KeyUp) onX()
+                true
+            }
+            event.key == Key.ButtonY && onY != null -> {
+                if (event.type == KeyEventType.KeyUp) onY()
                 true
             }
             else -> false  // not ours: let D-pad movement and other handlers see it

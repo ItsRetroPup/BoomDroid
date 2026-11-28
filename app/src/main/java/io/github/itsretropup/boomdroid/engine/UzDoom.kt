@@ -16,19 +16,20 @@ object UzDoom {
     /** What [EngineActivity] needs: the words for `main()`, and environment variables to set first. */
     data class Launch(val args: List<String>, val environment: Map<String, String>)
 
-    fun prepare(context: Context, iwad: File): Launch {
+    fun prepare(context: Context, game: Game): Launch {
         val engineDir = installEngineFiles(context)
         val root = ChocolateDoom.dataFolder(context)
         val configDir = File(root, "configs/uzdoom").apply { mkdirs() }
         val config = File(configDir, "uzdoom.ini")
         config.writeText(Ini.merge(if (config.exists()) config.readText() else "", "GlobalSettings", GLOBAL_SETTINGS))
-        val saveDir = File(root, "saves/uzdoom/${iwad.nameWithoutExtension}").apply { mkdirs() }
+        game.saveDir.mkdirs()
 
         val args = CommandLine.uzdoom(
-            iwad = iwad.absolutePath,
+            iwad = game.iwad.absolutePath,
             config = config.absolutePath,
-            saveDir = saveDir.absolutePath,
+            saveDir = game.saveDir.absolutePath,
             exec = controlsFile(configDir)?.absolutePath,
+            content = game.content,
         )
         return Launch(args, environment(engineDir, configDir))
     }

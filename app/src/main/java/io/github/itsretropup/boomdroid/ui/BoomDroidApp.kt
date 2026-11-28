@@ -1,31 +1,23 @@
 package io.github.itsretropup.boomdroid.ui
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.background
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import io.github.itsretropup.boomdroid.library.DataFolder
-import io.github.itsretropup.boomdroid.library.FoundGame
-import io.github.itsretropup.boomdroid.library.Library
-import io.github.itsretropup.boomdroid.library.StorageAccess
-import io.github.itsretropup.boomdroid.ui.components.BoomText
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,20 +31,60 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.Importer
+import io.github.itsretropup.boomdroid.library.KnownGame
+import io.github.itsretropup.boomdroid.library.Mods
+import io.github.itsretropup.boomdroid.library.ProfileBook
+import io.github.itsretropup.boomdroid.library.ProfileStore
+import io.github.itsretropup.boomdroid.library.StorageAccess
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import io.github.itsretropup.boomdroid.ui.components.BoomLogo
+import io.github.itsretropup.boomdroid.ui.components.BoomText
+import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
+import io.github.itsretropup.boomdroid.ui.components.focusOutline
+import io.github.itsretropup.boomdroid.ui.components.selectable
 import io.github.itsretropup.boomdroid.ui.components.HintBar
 import io.github.itsretropup.boomdroid.ui.components.Toast
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import io.github.itsretropup.boomdroid.ui.components.TopBar
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * The whole app: the setup wizard the first time, then the launcher.
+ * Which screen is showing. A sealed class is a closed list of kinds, like an enum, except each
+ * kind can carry its own information: a hub knows its game, the profile form knows which profile.
+ */
+private sealed class Screen {
+    data object Launcher : Screen()
+    data object Settings : Screen()
+    data class Hub(val game: KnownGame) : Screen()
+    /** [profileId] null = a new profile. */
+    data class Editor(val game: KnownGame, val profileId: String?) : Screen()
+}
+
+/**
+ * The whole app: the setup wizard the first time, then the launcher, the hubs, the profile
+ * form and Settings.
  *
- * The launcher owns the things that are shared by both tabs:
- *  - which tab is showing (LB and RB change it, B goes back to Home),
- *  - the background glow colour (the tabs report the colour of whatever the cursor is on),
- *  - the toast.
+ * It owns the things every screen shares:
+ *  - [AppData]: the games, mods and profiles, read again each time BoomDroid comes to the front,
+ *  - which screen is showing,
+ *  - changes to profiles, which it saves to profiles.json straight away,
+ *  - the file picker for "Import a file", and the toast.
  */
 @Composable
 fun BoomDroidApp() {
@@ -64,14 +96,16 @@ fun BoomDroidApp() {
         SetupWizard(onDone = { setUp = true })
         return
     }
-    // The folder is kept as state, so changing it in Settings rebuilds the launcher for the new one.
+    // The folder is kept as state, so changing it in Settings rebuilds everything for the new one.
     var folder by remember { mutableStateOf(DataFolder.get(context)) }
     val here = folder ?: return
-    var settingsOpen by remember { mutableStateOf(false) }
+    var screen by remember { mutableStateOf<Screen>(Screen.Launcher) }
+    val toast = remember { ToastState() }
+    val scope = rememberCoroutineScope()
 
-    // The library scan. It runs again every time BoomDroid comes back to the front ("resumed"),
-    // so games you copied over USB, or a game you just quit, are picked up straight away.
-    var found by remember { mutableStateOf<List<FoundGame>?>(null) }
+    // The scan. It runs again every time BoomDroid comes back to the front ("resumed"), so
+    // files you copied over USB, or the save you just made, are picked up straight away.
+    var data by remember { mutableStateOf<AppData?>(null) }
     var scans by remember { mutableIntStateOf(0) }
     val lifecycle = (context as ComponentActivity).lifecycle
     DisposableEffect(lifecycle) {
@@ -86,28 +120,137 @@ fun BoomDroidApp() {
     // Keyed on the folder as well: a new folder from Settings means a fresh scan.
     LaunchedEffect(scans, here) {
         if (scans == 0) return@LaunchedEffect
-        found = runCatching { withContext(Dispatchers.IO) { Library.scan(context, here) } }.getOrDefault(found ?: emptyList())
+        // Why the CancellationException line? LaunchedEffect cancels this block when `scans`
+        // changes again before it finishes (BoomDroid resumes, then you move a mod: two scans
+        // back to back). Cancelling a coroutine works by throwing a CancellationException
+        // inside it. runCatching catches every exception, so it caught that one too and showed
+        // "Couldn't read your BoomDroid folder: StandaloneCoroutine was cancelled". A cancelled
+        // scan isn't an error: the newer scan is already on its way, so we pass it on and stop.
+        runCatching { withContext(Dispatchers.IO) { AppData.load(context, here) } }
+            .onSuccess { data = it }
+            .onFailure {
+                if (it is CancellationException) throw it
+                toast.show("Couldn't read your BoomDroid folder: ${it.message}")
+            }
     }
-    if (settingsOpen) {
-        SettingsScreen(onFolderChanged = { folder = it }, onClose = { settingsOpen = false })
+
+    /**
+     * Changes the profiles and saves them. profiles.json is a few kilobytes, so writing it
+     * right here on the main thread takes well under a millisecond.
+     */
+    fun change(edit: (ProfileBook) -> ProfileBook) {
+        val now = data ?: return
+        val book = edit(now.book)
+        data = now.copy(book = book)
+        runCatching { ProfileStore.save(here, book) }.onFailure { toast.show("Couldn't save your profiles: ${it.message}") }
+    }
+
+    // "Import a file from this device": Android's file picker. When you've picked, the files
+    // are copied into the BoomDroid folder in the background, then everything is scanned again.
+    // importFor: the game whose hub asked, so its mods go into that game's folder.
+    var importFor by remember { mutableStateOf<KnownGame?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        toast.show("Copying ${LibraryCards.plural(uris.size, "file")}…")
+        scope.launch {
+            val outcomes = withContext(Dispatchers.IO) { Importer.copyIn(context, uris, here, importFor) }
+            val copied = outcomes.mapNotNull { it.copiedTo }
+            toast.show(
+                outcomes.firstNotNullOfOrNull { it.message }
+                    ?: if (copied.size == 1) "Added ${copied[0].name} to ${copied[0].parentFile?.name}/" else "Added ${copied.size} files",
+            )
+            scans++
+        }
+    }
+    // "*/*": any kind of file. Android doesn't know what a .pk3 is, so we can't ask for "mods only".
+    val importFiles = { game: KnownGame? -> importFor = game; picker.launch(arrayOf("*/*")) }
+
+    val current = data
+    if (screen == Screen.Settings) {
+        SettingsScreen(onFolderChanged = { folder = it }, onClose = { screen = Screen.Launcher })
         return
     }
-    // Until the first scan finishes (a moment), show just the background.
-    val games = found ?: run { Box(Modifier.fillMaxSize().background(BoomColors.Background)); return }
-    Launcher(games, here, onOpenSettings = { settingsOpen = true })
+    // Until the first scan finishes (a moment), say so.
+    if (current == null) {
+        Loading()
+        return
+    }
+    val play = rememberPlay(toast, current) { started ->
+        change { book -> book.update(started.id) { it.copy(lastPlayed = System.currentTimeMillis()) } }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        when (val now = screen) {
+            Screen.Launcher, Screen.Settings -> Launcher(
+                current,
+                onOpenHub = { game -> screen = Screen.Hub(game) },
+                onAddGame = { importFiles(null) },
+                onOpenSettings = { screen = Screen.Settings },
+            )
+            is Screen.Hub -> HubScreen(
+                now.game, current,
+                onPlay = play,
+                onEdit = { profile -> screen = Screen.Editor(now.game, profile?.id) },
+                onImport = { importFiles(now.game) },
+                onMoveHere = { mod ->
+                    scope.launch {
+                        val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, now.game) }
+                        if (moved == null) {
+                            toast.show("Couldn't move ${mod.name}")
+                        } else {
+                            // Profiles that already used it follow it to its new place.
+                            change { it.renameMod(mod.path, moved) }
+                            toast.show("Moved ${mod.name} into ${now.game.title}'s mods")
+                            scans++
+                        }
+                    }
+                },
+                onBack = { screen = Screen.Launcher },
+            )
+            is Screen.Editor -> {
+                val back = { screen = Screen.Hub(now.game) }
+                ProfileEditor(
+                    now.game,
+                    original = current.book.profiles.firstOrNull { it.id == now.profileId },
+                    data = current,
+                    toast = toast,
+                    onSave = { profile ->
+                        change { it.put(profile) }
+                        toast.show("Saved ${profile.name}")
+                        back()
+                    },
+                    onDuplicate = { profile ->
+                        val copy = profile.duplicate()
+                        change { it.put(copy) }
+                        toast.show("Made ${copy.name}")
+                        back()
+                    },
+                    onDelete = { profile ->
+                        change { it.remove(profile.id) }
+                        toast.show("Deleted ${profile.name}")
+                        back()
+                    },
+                    onImport = { importFiles(now.game) },
+                    onBack = back,
+                )
+            }
+        }
+        Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
+    }
 }
 
 /**
- * The launcher itself: background, top bar, the current tab, the hint bar and the toast.
- * [found] is the library scan's result, and [folder] the BoomDroid folder. Start opens Settings.
+ * The launcher itself: background, top bar, your game covers and the hint bar.
+ * Start opens Settings.
  */
 @Composable
-private fun Launcher(found: List<FoundGame>, folder: File, onOpenSettings: () -> Unit) {
-    var tab by remember { mutableStateOf(Tab.Home) }
+private fun Launcher(
+    data: AppData,
+    onOpenHub: (KnownGame) -> Unit,
+    onAddGame: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     var glow by remember { mutableStateOf(BoomColors.Background) }
-    val toast = remember { ToastState() }
-    val play = rememberPlay(toast)
-
     // Fade between glow colours instead of jumping, as the cursor moves.
     val glowNow by animateColorAsState(glow, tween(400), label = "glow")
 
@@ -119,38 +262,51 @@ private fun Launcher(found: List<FoundGame>, folder: File, onOpenSettings: () ->
             // That's where buttons that work anywhere on the screen belong.
             // Returning true means "handled": the card underneath never sees it.
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.ButtonL1 -> { tab = tab.previous(); true }
-                    Key.ButtonR1 -> { tab = tab.next(); true }
-                    Key.ButtonB -> if (tab != Tab.Home) { tab = Tab.Home; true } else false
-                    Key.ButtonStart -> { onOpenSettings(); true }
-                    else -> false
+                if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart) {
+                    onOpenSettings()
+                    true
+                } else {
+                    false
                 }
             },
     ) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(selected = tab)
-            // `when` picks which screen to build. Switching tab throws the old screen away and
-            // builds the new one, which puts the cursor on its first card (FocusOnStart).
+            TopBar()
             Box(Modifier.weight(1f)) {
-                when (tab) {
-                    // remember(found): rebuild the cards only when the scan's result changes.
-                    Tab.Home -> {
-                        val pins = remember(found) { LibraryCards.pins(found) }
-                        if (pins.isEmpty()) {
-                            BoomText("No games found. Copy WADs into ${folder.path}/iwads", Modifier.padding(56.dp))
-                        } else {
-                            HomeScreen(pins, onGlow = { glow = it }, toast = toast, onPlay = play)
-                        }
-                    }
-                    Tab.Games -> GamesScreen(remember(found) { LibraryCards.games(found, folder) }, onGlow = { glow = it }, toast = toast)
-                }
+                // remember(data): rebuild the covers only when the scan or the profiles change.
+                GamesScreen(
+                    remember(data) { LibraryCards.games(data.games, data.book) },
+                    onGlow = { glow = it },
+                    onOpen = { card -> card.game?.let(onOpenHub) ?: onAddGame() },
+                )
             }
-            HintBar(if (tab == Tab.Home) HomeHints else GamesHints)
+            HintBar(GamesHints)
         }
-        Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
     }
+}
+
+/**
+ * Shown while the first scan runs. It holds the cursor (focusable) so B doesn't fall through
+ * to Android and close the app while you wait: a screen with nothing focused gets no buttons.
+ */
+@Composable
+private fun Loading() {
+    val requester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(BoomColors.Background)
+            .focusRequester(requester)
+            .onFocusChanged { focused = it.isFocused }
+            .focusable(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        BoomLogo(height = 64.dp)
+        BoomText("Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
+    }
+    FocusOnStart(requester, key = Unit) { focused }
 }
 
 /**

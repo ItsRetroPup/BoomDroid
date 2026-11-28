@@ -23,22 +23,22 @@ object ChocolateDoom {
         DataFolder.get(context) ?: context.getExternalFilesDir(null) ?: context.filesDir
 
     /**
-     * Prepares the settings and save folder and returns the command line for [iwad].
-     * Saves get a folder per game for now (per profile in milestone 5): a save from one game
-     * can't be loaded in another, so mixing them would fill the load menu with broken saves.
+     * Prepares the settings and the save folder, and returns the command line for [game].
+     * The profile chose the save folder and the mods (see [Game]).
      */
-    fun arguments(context: Context, iwad: File): List<String> {
+    fun arguments(context: Context, game: Game): List<String> {
         val root = dataFolder(context)
         val configDir = File(root, "configs/chocolate-doom").apply { mkdirs() }
         val mainConfig = File(configDir, "default.cfg")
         val extraConfig = File(configDir, "chocolate-doom.cfg")
         applyDefaults(configDir, mainConfig, extraConfig)
-        val saveDir = File(root, "saves/chocolate-doom/${iwad.nameWithoutExtension}").apply { mkdirs() }
+        game.saveDir.mkdirs()
         return CommandLine.chocolateDoom(
-            iwad = iwad.absolutePath,
+            iwad = game.iwad.absolutePath,
             mainConfig = mainConfig.absolutePath,
             extraConfig = extraConfig.absolutePath,
-            saveDir = saveDir.absolutePath,
+            saveDir = game.saveDir.absolutePath,
+            content = game.content,
         )
     }
 

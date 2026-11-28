@@ -5,68 +5,80 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.Engine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
+import io.github.itsretropup.boomdroid.engine.Game
 import io.github.itsretropup.boomdroid.engine.UzDoom
+import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Returns the function the Home tab calls when you press A on a pinned profile.
+ * Returns the function to call when you press A on a profile in a hub.
  *
  * Starting a game takes two steps:
- *  1. Get the files ready: write the settings, and for UZDoom copy its own data files out
- *     of the APK the first time. That's file work, so it runs on a background thread
- *     (Dispatchers.IO); doing it on the main thread would freeze the screen meanwhile.
+ *  1. Get the files ready: work out the mods and save folder ([Game.of]), write the engine's
+ *     settings, and for UZDoom copy its own data files out of the APK the first time. That's
+ *     file work, so it runs on a background thread (Dispatchers.IO); doing it on the main
+ *     thread would freeze the screen meanwhile.
  *  2. Back on the main thread, start EngineActivity with the command line.
  *
  * rememberCoroutineScope gives us a scope tied to this screen: if the screen went away
  * mid-copy, the work would be cancelled instead of starting a game nobody asked for.
+ *
+ * @param onStarted told which profile started, so its "last played" time can be saved.
  */
 @Composable
-fun rememberPlay(toast: ToastState): (PinnedProfile) -> Unit {
+fun rememberPlay(toast: ToastState, data: AppData, onStarted: (Profile) -> Unit): (Profile) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    // rememberUpdatedState: the function we return is made once, but should always see the
+    // newest scan, not the one from when it was made.
+    val latest by rememberUpdatedState(data)
     // Ignore extra A presses while a game is already starting.
     var starting by remember { mutableStateOf(false) }
 
-    return { pin ->
-        val iwad = pin.iwad
+    return { profile ->
+        val iwad = latest.iwad(profile.game)
+        val missing = profile.mods.count { it.enabled && it.path !in latest.modsByPath }
         when {
             starting -> Unit
-            iwad == null || !iwad.exists() -> toast.show("Can't find the game file for ${pin.game}")
+            iwad == null || !iwad.exists() -> toast.show("Can't find the game file for ${profile.game.title}")
             else -> {
                 starting = true
-                toast.show("Starting ${pin.game}…")
+                toast.show(if (missing > 0) "Starting without ${LibraryCards.plural(missing, "missing mod")}…" else "Starting ${profile.name}…")
                 scope.launch {
                     try {
-                        val engine = Engine.entries.first { it.displayName == pin.engine }
+                        val title = profile.name
+                        val subtitle = "${profile.game.title} · ${profile.engine.displayName}"
                         val intent = withContext(Dispatchers.IO) {
-                            val file = iwad
-                            when (engine) {
+                            val game = Game.of(profile, iwad, latest.folder, latest.modsByPath)
+                            when (profile.engine) {
                                 Engine.CHOCOLATE_DOOM ->
                                     EngineActivity.intent(
-                                        context, engine, ChocolateDoom.arguments(context, file),
-                                        title = pin.name, subtitle = "${pin.game} · ${pin.engine}",
+                                        context, profile.engine, ChocolateDoom.arguments(context, game),
+                                        title = title, subtitle = subtitle,
                                     )
                                 Engine.UZDOOM -> {
-                                    val launch = UzDoom.prepare(context, file)
+                                    val launch = UzDoom.prepare(context, game)
                                     EngineActivity.intent(
-                                        context, engine, launch.args, launch.environment,
-                                        title = pin.name, subtitle = "${pin.game} · ${pin.engine}",
+                                        context, profile.engine, launch.args, launch.environment,
+                                        title = title, subtitle = subtitle,
                                     )
                                 }
                             }
                         }
+                        onStarted(profile)
                         context.startActivity(intent)
                     } catch (e: Exception) {
                         // e.g. storage full. Say so instead of crashing the launcher.
-                        toast.show("Couldn't start ${pin.game}: ${e.message}")
+                        toast.show("Couldn't start ${profile.name}: ${e.message}")
                     } finally {
                         starting = false
                     }

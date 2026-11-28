@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 
 /**
- * The big banner at the top of the Home and Games tabs. It always describes the item the
+ * The big banner at the top of the launcher. It always describes the item the
  * cursor is on, so moving along the row changes it.
  *
  * @param primary the main action, on a white pill (A).
