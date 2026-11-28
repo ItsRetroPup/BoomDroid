@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -141,7 +142,7 @@ fun BoxArtSection(
     }
 
     // Scrolls up and down, because the search, the covers and the two rows can be taller than the screen.
-    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (apiKey.isBlank()) {
             BoomText("Covers come from steamgriddb.com. Paste your free API key (Preferences, then API) to browse them.", size = 16.sp, color = BoomColors.TextDim, maxLines = 3)
             TextOption(

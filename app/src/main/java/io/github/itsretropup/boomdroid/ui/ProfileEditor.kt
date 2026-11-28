@@ -470,14 +470,14 @@ private fun ModsStep(
                         )
                     }
                     // Mods sitting straight in mods/ belong to no game yet: A files one under this game.
-                    itemsIndexed(data.looseMods, key = { _, it -> "loose-" + it.path }) { _, mod ->
+                    itemsIndexed(data.looseMods, key = { _, it -> "loose-" + it.path }) { index, mod ->
                         ModRow(
                             number = null,
                             title = mod.name,
                             detail = "In BoomDroid/mods, no game yet · A moves it into ${draft.game.title}'s folder",
                             dim = false,
                             lifted = false,
-                            requester = null,
+                            requester = if (draft.mods.isEmpty() && available.isEmpty() && index == 0) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Move into ${draft.game.title}"))) },
                             onSelect = { onMoveMod(mod, draft.game) },
                         )
@@ -490,7 +490,7 @@ private fun ModsStep(
                             dim = false,
                             lifted = false,
                             dashed = true,
-                            requester = if (draft.mods.isEmpty() && available.isEmpty()) first else null,
+                            requester = if (draft.mods.isEmpty() && available.isEmpty() && data.looseMods.isEmpty()) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Import"))) },
                             onSelect = onImport,
                         )
