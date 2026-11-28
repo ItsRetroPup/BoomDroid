@@ -23,3 +23,4 @@ rootProject.name = "BoomDroid"
 // ":app" is the launcher. The engines (Chocolate Doom in milestone 2, UZDoom after it)
 // will join as their own modules, because each has its own C/C++ build.
 include(":app")
+include(":uzdoom")   // the UZDoom engine: its own module because its C++ build is large and self-contained

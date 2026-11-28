@@ -23,4 +23,20 @@ object CommandLine {
             "-extraconfig", extraConfig,
             "-savedir", saveDir,
         )
+
+    /**
+     * UZDoom's options. Almost the same as Chocolate Doom's:
+     *  -config    its settings file (an .ini)
+     *  -exec      a file of console commands to run once at start. We use it to set up the
+     *             controller the first time (see UzDoom.controlsFile); null means skip it.
+     */
+    fun uzdoom(iwad: String, config: String, saveDir: String, exec: String?): List<String> = buildList {
+        // buildList: start with an empty list, add() to it, get a read-only List at the end.
+        add("-iwad"); add(iwad)
+        add("-config"); add(config)
+        add("-savedir"); add(saveDir)
+        if (exec != null) {
+            add("-exec"); add(exec)
+        }
+    }
 }

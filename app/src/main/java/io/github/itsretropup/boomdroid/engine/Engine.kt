@@ -11,6 +11,6 @@ enum class Engine(val displayName: String) {
     /** Plays exactly like the 1990s DOS games. Loads WADs and .deh patches. */
     CHOCOLATE_DOOM("Chocolate Doom"),
 
-    /** Modern renderer, mouse-look, PK3 mods. Second half of milestone 2. */
+    /** Modern renderer, mouse-look, jumping, PK3 mods. */
     UZDOOM("UZDoom"),
 }

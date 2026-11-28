@@ -1,4 +1,4 @@
-# Milestone 2 walkthrough, part 1: Chocolate Doom plays Freedoom
+# Milestone 2 walkthrough: Chocolate Doom and UZDoom play Freedoom
 
 Part 1 puts a real engine behind the Play button. On the Home tab the two **Classic · Freedoom**
 pins now start Chocolate Doom with the bundled Freedoom. The other pins still show a message
@@ -68,3 +68,22 @@ the app's own folder, `Android/data/io.github.itsretropup.boomdroid/files/`:
   and the `prepareFreedoom` task that downloads Freedoom 0.13.0 once, checks its fingerprint,
   and packs the WADs into the APK.
 - **AndroidManifest.xml**: the engine screen, its own process, and OpenGL ES 2.0.
+
+## Part 2: UZDoom
+
+The **Modern · Freedoom 1** and **Modern · Freedoom 2** pins start the same Freedoom in UZDoom:
+modern renderer, smooth mouse-look on the right stick, and **X** jumps.
+
+- **uzdoom/** is a second Gradle module. Each module can run only one CMake build, and UZDoom's
+  big C++ build has to be the top of its own CMake project, so it gets a module of its own. The
+  app depends on it, and its `libuzdoom.so` and data files are merged into the APK.
+  - **boomdroid.cmake** runs inside UZDoom's build: it adds SDL, OpenAL Soft (3D sound) and the
+    music codecs, and switches off desktop-only parts.
+  - **host-build.cmake** first builds UZDoom's helper tools *for the Mac* and packs its
+    resource files (uzdoom.pk3 and friends). They're tools the build runs, not part of the app.
+  - **boomdroid_uzdoom.c** answers a few Linux calls that Android forbids or lacks, using the
+    same `--wrap` trick as Chocolate Doom's input tweaks.
+- **engine/UzDoom.kt**: copies UZDoom's data files out of the APK, writes the settings it must
+  have on Android (OpenGL ES, no touch-as-mouse), sets Linux-style folders (HOME, APPDIR) as
+  environment variables, and runs our controller layout once with `-exec`.
+- **engine/Ini.kt**: edits UZDoom's .ini settings file, changing only the lines we set.

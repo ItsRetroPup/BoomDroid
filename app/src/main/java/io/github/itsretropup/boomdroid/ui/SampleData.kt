@@ -65,9 +65,10 @@ object SampleData {
     val pins = listOf(
         PinnedProfile("Classic", "Freedoom 1", "Chocolate Doom", 0, "never", Color(0xFF1F4466), Color(0xFF0A1522), bundledIwad = "freedoom1.wad"),
         PinnedProfile("Classic", "Freedoom 2", "Chocolate Doom", 0, "never", Color(0xFF2B3A70), Color(0xFF0D1126), bundledIwad = "freedoom2.wad"),
+        PinnedProfile("Modern", "Freedoom 1", "UZDoom", 0, "never", Color(0xFF1F4466), Color(0xFF0A1522), bundledIwad = "freedoom1.wad"),
+        PinnedProfile("Modern", "Freedoom 2", "UZDoom", 0, "never", Color(0xFF2B3A70), Color(0xFF0D1126), bundledIwad = "freedoom2.wad"),
         PinnedProfile("Brutal Doom", "Doom II", "UZDoom", 2, "today at 14:02", Color(0xFFA3360C), Color(0xFF3A1005)),
         PinnedProfile("Classic", "Doom", "Chocolate Doom", 0, "3 days ago", Color(0xFF7A2410), Color(0xFF2A0C06)),
         PinnedProfile("Sigil", "Doom", "UZDoom", 1, "last week", Color(0xFF6A1020), Color(0xFF22060C)),
-        PinnedProfile("Modern", "Freedoom 2", "UZDoom", 0, "never", Color(0xFF2B3A70), Color(0xFF0D1126)),
     )
 }

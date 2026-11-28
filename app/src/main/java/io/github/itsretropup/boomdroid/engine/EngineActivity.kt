@@ -30,7 +30,8 @@ class EngineActivity : SDLActivity() {
      */
     override fun getLibraries(): Array<String> = when (engine) {
         Engine.CHOCOLATE_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
-        Engine.UZDOOM -> error("UZDoom comes in the second half of milestone 2")
+        // UZDoom is one big libuzdoom.so from the uzdoom module, with its own sound code.
+        Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
     }
 
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */
@@ -43,6 +44,11 @@ class EngineActivity : SDLActivity() {
         // An environment variable is a name=value setting the whole process can read (C reads
         // it with getenv()). It has to be set before super.onCreate, where SDL starts the C code.
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+        // Any others the launcher asked for (UZDoom needs several: see UzDoom.environment).
+        // They travel as "NAME=value" strings, because an Intent carries a list of strings easily.
+        for (entry in intent.getStringArrayExtra(EXTRA_ENV).orEmpty()) {
+            Os.setenv(entry.substringBefore('='), entry.substringAfter('='), true)
+        }
         super.onCreate(savedInstanceState)
     }
 
@@ -58,11 +64,13 @@ class EngineActivity : SDLActivity() {
         // Intent keys, prefixed with our package so they can't clash with anyone else's.
         private const val EXTRA_ENGINE = "io.github.itsretropup.boomdroid.extra.ENGINE"
         private const val EXTRA_ARGS = "io.github.itsretropup.boomdroid.extra.ENGINE_ARGS"
+        private const val EXTRA_ENV = "io.github.itsretropup.boomdroid.extra.ENGINE_ENV"
 
-        /** The Intent the launcher uses to start [engine] with [args]. */
-        fun intent(context: Context, engine: Engine, args: List<String>): Intent =
+        /** The Intent the launcher uses to start [engine] with [args] and [environment]. */
+        fun intent(context: Context, engine: Engine, args: List<String>, environment: Map<String, String> = emptyMap()): Intent =
             Intent(context, EngineActivity::class.java)
                 .putExtra(EXTRA_ENGINE, engine.name)
                 .putExtra(EXTRA_ARGS, args.toTypedArray())
+                .putExtra(EXTRA_ENV, environment.map { (name, value) -> "$name=$value" }.toTypedArray())
     }
 }

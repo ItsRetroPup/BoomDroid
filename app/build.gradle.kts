@@ -117,6 +117,14 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // The app and the uzdoom module both build libSDL2.so from the same SDL source
+            // with the same settings (UZDoom links against it). Keep one copy.
+            pickFirsts += "**/libSDL2.so"
+        }
+    }
+
     sourceSets {
         getByName("main") {
             // SDL's Java half (SDLActivity and friends) lives inside the SDL submodule.
@@ -137,6 +145,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":uzdoom"))                // the UZDoom engine (libuzdoom.so) and its data files
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread

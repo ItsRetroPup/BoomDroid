@@ -12,4 +12,16 @@ class CommandLineTest {
             args,
         )
     }
+
+    @Test
+    fun uzdoomRunsControlsOnlyWhenGiven() {
+        assertEquals(
+            listOf("-iwad", "/i.wad", "-config", "/u.ini", "-savedir", "/s", "-exec", "/c.cfg"),
+            CommandLine.uzdoom("/i.wad", "/u.ini", "/s", "/c.cfg"),
+        )
+        assertEquals(
+            listOf("-iwad", "/i.wad", "-config", "/u.ini", "-savedir", "/s"),
+            CommandLine.uzdoom("/i.wad", "/u.ini", "/s", null),
+        )
+    }
 }
