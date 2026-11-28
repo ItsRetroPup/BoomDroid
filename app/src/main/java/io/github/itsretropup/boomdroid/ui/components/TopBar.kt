@@ -3,6 +3,7 @@ package io.github.itsretropup.boomdroid.ui.components
 import android.content.Context
 import android.os.BatteryManager
 import android.text.format.DateFormat
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import io.github.itsretropup.boomdroid.R
 import io.github.itsretropup.boomdroid.ui.Tab
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
-import io.github.itsretropup.boomdroid.ui.theme.BoomFonts
 import java.util.Date
 import kotlinx.coroutines.delay
 
@@ -48,10 +50,14 @@ fun TopBar(selected: Tab) {
     }
 }
 
-/** "BoomDroid" in the Doom-style font, filled with the fire gradient. */
+/**
+ * The BOOMDROID wordmark (a picture: res/drawable-nodpi/boomdroid_wordmark.webp).
+ * painterResource loads a picture from the app's resources; setting only the height lets the
+ * width follow the picture's own shape. contentDescription is what a screen reader says.
+ */
 @Composable
-fun BoomLogo(modifier: Modifier = Modifier) {
-    BoomText("BoomDroid", modifier, size = 30.sp, family = BoomFonts.NewRocker, brush = BoomColors.LogoFire)
+fun BoomLogo(modifier: Modifier = Modifier, height: Dp = 40.dp) {
+    Image(painterResource(R.drawable.boomdroid_wordmark), contentDescription = "BoomDroid", modifier.height(height))
 }
 
 /**

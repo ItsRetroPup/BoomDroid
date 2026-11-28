@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The manifest tells Android what is inside the APK: its screens (activities),
      the hardware it needs, and how it appears in the launcher.
-     No storage permission yet: until the setup wizard (milestone 4), BoomDroid keeps its
-     files in its own app folder, which needs none. -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+     Storage: the engines open the BoomDroid folder by path, so the app needs real file access
+     (see library/StorageAccess.kt). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Handhelds have touch screens and gamepads, but BoomDroid REQUIRES neither,
          so it still installs on a phone. -->
@@ -13,9 +14,22 @@
     <uses-feature android:glEsVersion="0x00020000" />
     <!-- SDL can rumble controllers. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Android 11+: "All files access", which the setup wizard asks you to switch on.
+         tools:ignore silences the build's Google Play warning; BoomDroid ships on GitHub. -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <!-- Android 10: the classic storage permissions. Newer Android ignores them. -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
 
     <application
         android:allowBackup="true"
+        android:requestLegacyExternalStorage="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

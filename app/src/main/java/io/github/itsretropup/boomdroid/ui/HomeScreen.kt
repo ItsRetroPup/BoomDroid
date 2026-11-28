@@ -32,11 +32,10 @@ val HomeHints = listOf(Hint("A", "Play"), Hint("X", "Open hub"), Hint("LB / RB",
  * Works the same way as [GamesScreen]; see the comments there.
  */
 @Composable
-fun HomeScreen(onGlow: (Color) -> Unit, toast: ToastState, onPlay: (PinnedProfile) -> Unit) {
-    val pins = SampleData.pins
+fun HomeScreen(pins: List<PinnedProfile>, onGlow: (Color) -> Unit, toast: ToastState, onPlay: (PinnedProfile) -> Unit) {
     var current by remember { mutableIntStateOf(0) }
     var anyFocused by remember { mutableStateOf(false) }
-    val pin = pins[current]
+    val pin = pins[current.coerceAtMost(pins.lastIndex)]  // the list can shrink after a rescan
 
     LaunchedEffect(current) { onGlow(pin.artTop) }
 

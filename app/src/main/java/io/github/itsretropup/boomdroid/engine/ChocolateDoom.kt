@@ -1,51 +1,26 @@
 package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
+import io.github.itsretropup.boomdroid.library.DataFolder
 import java.io.File
 
 /**
  * Everything the launcher does before Chocolate Doom can start:
- *  1. put the game's IWAD where the C code can open it,
- *  2. write controller-friendly settings the first time,
+ *  1. write controller-friendly settings the first time,
+ *  2. pick the save folder,
  *  3. build the command line.
  *
  * It's an `object` (one shared instance) because it keeps no state of its own; it only works
- * on files. Call it from a background thread, because copying a 28 MB WAD takes a moment.
+ * on files. Call it from a background thread.
  */
 object ChocolateDoom {
 
     /**
-     * Where BoomDroid keeps its files for now: the app's own folder on shared storage
-     * (Android/data/io.github.itsretropup.boomdroid/files). It needs no permission, and you
-     * can see it over USB. In milestone 4 the setup wizard lets you choose the real
-     * BoomDroid folder, and this function is the one place that changes.
+     * The BoomDroid folder the setup wizard chose (see DataFolder). The app's own folder is only
+     * a fallback that the launcher never actually reaches: it runs the wizard first.
      */
-    fun dataFolder(context: Context): File = context.getExternalFilesDir(null) ?: context.filesDir
-
-    /**
-     * Copies a bundled IWAD (e.g. "freedoom1.wad") out of the APK into iwads/ and returns it.
-     *
-     * Why copy? Assets live *inside* the APK, which is a zip file. Kotlin can read them through
-     * Android's AssetManager, but the C engine uses plain `fopen()`, which needs a real file.
-     */
-    fun installBundledIwad(context: Context, fileName: String): File {
-        val dir = File(dataFolder(context), "iwads").apply { mkdirs() }
-        val target = File(dir, fileName)
-
-        // Only copy when the file is missing, or the app was updated since we copied it
-        // (a new APK might bring a newer Freedoom).
-        val appUpdatedAt = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-        if (target.exists() && target.lastModified() >= appUpdatedAt) return target
-
-        // Copy to a temporary name, then rename. Renaming is instant, so if the copy is cut
-        // short (app killed, storage full) we never leave half a WAD behind for the engine.
-        val partial = File(dir, "$fileName.partial")
-        context.assets.open("freedoom/$fileName").use { input ->
-            partial.outputStream().use { output -> input.copyTo(output) }
-        }
-        if (!partial.renameTo(target)) error("Could not save $fileName")
-        return target
-    }
+    fun dataFolder(context: Context): File =
+        DataFolder.get(context) ?: context.getExternalFilesDir(null) ?: context.filesDir
 
     /**
      * Prepares the settings and save folder and returns the command line for [iwad].
@@ -54,7 +29,7 @@ object ChocolateDoom {
      */
     fun arguments(context: Context, iwad: File): List<String> {
         val root = dataFolder(context)
-        val configDir = File(root, "config/chocolate-doom").apply { mkdirs() }
+        val configDir = File(root, "configs/chocolate-doom").apply { mkdirs() }
         val mainConfig = File(configDir, "default.cfg")
         val extraConfig = File(configDir, "chocolate-doom.cfg")
         applyDefaults(configDir, mainConfig, extraConfig)

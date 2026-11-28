@@ -20,8 +20,8 @@ import kotlinx.coroutines.withContext
  * Returns the function the Home tab calls when you press A on a pinned profile.
  *
  * Starting a game takes two steps:
- *  1. Get the files ready: copy Freedoom (and for UZDoom its own data files) out of the APK
- *     the first time, and write the settings. That's file work, so it runs on a background thread
+ *  1. Get the files ready: write the settings, and for UZDoom copy its own data files out
+ *     of the APK the first time. That's file work, so it runs on a background thread
  *     (Dispatchers.IO); doing it on the main thread would freeze the screen meanwhile.
  *  2. Back on the main thread, start EngineActivity with the command line.
  *
@@ -36,10 +36,10 @@ fun rememberPlay(toast: ToastState): (PinnedProfile) -> Unit {
     var starting by remember { mutableStateOf(false) }
 
     return { pin ->
-        val iwad = pin.bundledIwad
+        val iwad = pin.iwad
         when {
             starting -> Unit
-            iwad == null -> toast.show("Your own Doom files arrive in milestone 4")
+            iwad == null || !iwad.exists() -> toast.show("Can't find the game file for ${pin.game}")
             else -> {
                 starting = true
                 toast.show("Starting ${pin.game}…")
@@ -47,7 +47,7 @@ fun rememberPlay(toast: ToastState): (PinnedProfile) -> Unit {
                     try {
                         val engine = Engine.entries.first { it.displayName == pin.engine }
                         val intent = withContext(Dispatchers.IO) {
-                            val file = ChocolateDoom.installBundledIwad(context, iwad)
+                            val file = iwad
                             when (engine) {
                                 Engine.CHOCOLATE_DOOM ->
                                     EngineActivity.intent(

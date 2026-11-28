@@ -17,15 +17,16 @@ git history before this restart.
 | 0 | Plan and clickable design mock-up | Done |
 | 1 | App skeleton: Home and Games tabs, controller focus, fonts, logo | Done |
 | 2 | Chocolate Doom, then UZDoom, start Freedoom | Done |
-| 3 | Controls in game, in-game menu, touch overlay | This branch |
-| 4 | Setup wizard and library scan | |
+| 3 | Controls in game, in-game menu, touch overlay | Done |
+| 4 | Setup wizard, library scan, new logos | This branch |
 | 5 | Game hubs, profiles and mods | |
 | 6 | Box art, pinned profiles, polish | |
 | 7 | Settings | |
 | 8 | v0.9 beta release | |
 
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
-[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md).
+[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
+[milestone 4](docs/milestone-4-walkthrough.md).
 
 ## Building
 
@@ -37,7 +38,7 @@ Open the folder in Android Studio, or from a terminal:
 
 ## Licences
 
-BoomDroid is GPLv3 (see LICENSE). The logo font New Rocker and the interface font Inter are
+BoomDroid is GPLv3 (see LICENSE). The interface font Inter is
 under the SIL Open Font License (copies in `app/src/main/assets/licenses`). Chocolate Doom and
 SDL_net are GPLv2+, UZDoom is GPLv3, OpenAL Soft and libsndfile are LGPL, SDL and SDL_mixer are zlib-licensed, and Freedoom is BSD-licensed (its
 COPYING.txt is packed into the APK next to the WADs).

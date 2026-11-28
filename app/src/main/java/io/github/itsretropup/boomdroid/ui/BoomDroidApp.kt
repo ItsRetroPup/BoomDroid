@@ -1,5 +1,21 @@
 package io.github.itsretropup.boomdroid.ui
 
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.FoundGame
+import io.github.itsretropup.boomdroid.library.Library
+import io.github.itsretropup.boomdroid.library.StorageAccess
+import io.github.itsretropup.boomdroid.ui.components.BoomText
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -31,15 +47,54 @@ import io.github.itsretropup.boomdroid.ui.components.TopBar
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 
 /**
- * The whole launcher: background, top bar, the current tab, the hint bar and the toast.
+ * The whole app: the setup wizard the first time, then the launcher.
  *
- * It owns the things that are shared by both tabs:
+ * The launcher owns the things that are shared by both tabs:
  *  - which tab is showing (LB and RB change it, B goes back to Home),
  *  - the background glow colour (the tabs report the colour of whatever the cursor is on),
  *  - the toast.
  */
 @Composable
 fun BoomDroidApp() {
+    val context = LocalContext.current
+    // Set up = a BoomDroid folder is chosen and we may read it. Otherwise: the setup wizard.
+    // (If you take file access away later in Android's settings, the wizard comes back.)
+    var setUp by remember { mutableStateOf(DataFolder.get(context) != null && StorageAccess.granted(context)) }
+    if (!setUp) {
+        SetupWizard(onDone = { setUp = true })
+        return
+    }
+    val folder = DataFolder.get(context) ?: return
+
+    // The library scan. It runs again every time BoomDroid comes back to the front ("resumed"),
+    // so games you copied over USB, or a game you just quit, are picked up straight away.
+    var found by remember { mutableStateOf<List<FoundGame>?>(null) }
+    var scans by remember { mutableIntStateOf(0) }
+    val lifecycle = (context as ComponentActivity).lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (!StorageAccess.granted(context)) setUp = false else scans++
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(scans) {
+        if (scans == 0) return@LaunchedEffect
+        found = runCatching { withContext(Dispatchers.IO) { Library.scan(context, folder) } }.getOrDefault(found ?: emptyList())
+    }
+    // Until the first scan finishes (a moment), show just the background.
+    val games = found ?: run { Box(Modifier.fillMaxSize().background(BoomColors.Background)); return }
+    Launcher(games, folder)
+}
+
+/**
+ * The launcher itself: background, top bar, the current tab, the hint bar and the toast.
+ * [found] is the library scan's result, and [folder] the BoomDroid folder.
+ */
+@Composable
+private fun Launcher(found: List<FoundGame>, folder: File) {
     var tab by remember { mutableStateOf(Tab.Home) }
     var glow by remember { mutableStateOf(BoomColors.Background) }
     val toast = remember { ToastState() }
@@ -72,8 +127,16 @@ fun BoomDroidApp() {
             // builds the new one, which puts the cursor on its first card (FocusOnStart).
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    Tab.Home -> HomeScreen(onGlow = { glow = it }, toast = toast, onPlay = play)
-                    Tab.Games -> GamesScreen(onGlow = { glow = it }, toast = toast)
+                    // remember(found): rebuild the cards only when the scan's result changes.
+                    Tab.Home -> {
+                        val pins = remember(found) { LibraryCards.pins(found) }
+                        if (pins.isEmpty()) {
+                            BoomText("No games found. Copy WADs into ${folder.path}/iwads", Modifier.padding(56.dp))
+                        } else {
+                            HomeScreen(pins, onGlow = { glow = it }, toast = toast, onPlay = play)
+                        }
+                    }
+                    Tab.Games -> GamesScreen(remember(found) { LibraryCards.games(found, folder) }, onGlow = { glow = it }, toast = toast)
                 }
             }
             HintBar(if (tab == Tab.Home) HomeHints else GamesHints)

@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
@@ -25,6 +26,7 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomFonts
  *
  * @param brush paints the letters with a gradient instead of one colour (the logo's fire).
  * @param maxLines long names are cut with "…" instead of wrapping onto a second line.
+ * @param align where each line sits: Start (left), Center or End.
  */
 @Composable
 fun BoomText(
@@ -37,6 +39,7 @@ fun BoomText(
     letterSpacing: TextUnit = 0.em,
     brush: Brush? = null,
     maxLines: Int = 1,
+    align: TextAlign = TextAlign.Start,
 ) {
     val style = TextStyle(
         fontFamily = family,
@@ -45,6 +48,7 @@ fun BoomText(
         letterSpacing = letterSpacing,
         // Line height a little above the font size keeps big titles tight, like the mock-up.
         lineHeight = size * 1.1f,
+        textAlign = align,
     )
     BasicText(
         text = text,
