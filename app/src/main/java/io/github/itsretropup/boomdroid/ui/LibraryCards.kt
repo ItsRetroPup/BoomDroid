@@ -12,7 +12,7 @@ import java.util.Locale
 
 /**
  * Turns the library scan (the games really found in your BoomDroid folder) and your profiles
- * into the cards the two tabs show.
+ * into the covers the launcher shows.
  */
 
 /** One base game on the Games tab. */
@@ -30,30 +30,6 @@ data class GameCard(
     /** Which game this card opens (null for "Add game"). */
     val game: KnownGame? = null,
 )
-
-/** One pinned profile on the Home tab. */
-data class PinnedProfile(
-    val name: String,
-    val game: String,
-    val engine: String,
-    val modCount: Int,
-    val lastPlayed: String,
-    val artTop: Color,
-    val artBottom: Color,
-    /** The game file this pin starts. */
-    val iwad: File? = null,
-    /** The profile this pin starts, and its game (for X: open the hub). */
-    val profileId: String = "",
-    val gameKey: KnownGame? = null,
-) {
-    /** "UZDoom · 2 mods", "Chocolate Doom" (no mods: nothing to say). */
-    val details: String
-        get() = when (modCount) {
-            0 -> engine
-            1 -> "$engine · 1 mod"
-            else -> "$engine · $modCount mods"
-        }
-}
 
 object LibraryCards {
 
@@ -77,24 +53,6 @@ object LibraryCards {
             "Add game", "Your library", "Import doom.wad, doom2.wad, tnt.wad or plutonia.wad from this device",
             Color(0xFF2A2D33), Color(0xFF15171B), isAddCard = true,
         )
-
-    /**
-     * Your pinned profiles, for the Home tab: the most recently played first, so what you
-     * play most sits nearest. A profile whose game file has gone missing is left out.
-     */
-    fun pins(found: List<FoundGame>, book: ProfileBook): List<PinnedProfile> {
-        val files = found.associate { it.game to it.file }
-        return book.profiles
-            .filter { it.pinned && it.game in files }
-            .sortedByDescending { it.lastPlayed }
-            .map { profile ->
-                val (top, bottom) = colours(profile.game)
-                PinnedProfile(
-                    profile.name, profile.game.title, profile.engine.displayName, profile.mods.count { it.enabled },
-                    whenPlayed(profile.lastPlayed), top, bottom, files[profile.game], profile.id, profile.game,
-                )
-            }
-    }
 
     /** "1 profile", "3 profiles". */
     fun plural(count: Int, word: String): String = if (count == 1) "1 $word" else "$count ${word}s"

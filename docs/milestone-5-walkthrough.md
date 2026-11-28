@@ -2,14 +2,17 @@
 
 Every game now has a **hub**, where you manage its profiles, mods and saves. A **profile** is
 one way to play a game: an engine, a list of mods in load order, and a few options. Every game
-starts with **Classic** (Chocolate Doom) and **Modern** (UZDoom), and Modern starts pinned to Home.
+starts with **Classic** (Chocolate Doom) and **Modern** (UZDoom).
+
+The launcher is now **one screen of game covers**. Alex dropped the Home tab and pinning
+(28 November): every game starts from its hub.
 
 ## What to try on the Thor
 
 1. Copy a mod into `BoomDroid/mods` from your Mac (Brutal Doom's `brutalv21.pk3`, or a map
    pack like `eviternity.wad`). Or use **Import a file** later on.
-2. **Games** tab: A on a game opens its hub. LB and RB move between Profiles, Mods and Saves.
-3. **Profiles**: A plays, X edits, Y pins or unpins. **New profile** is the last card.
+2. **The launcher**: A on a game opens its hub. LB and RB move between Profiles, Mods and Saves.
+3. **Profiles**: A plays and X edits. **New profile** is the last card.
 4. The profile form has four steps. LB and RB move between them, B goes back one, and Start saves:
    - **Engine**: Chocolate Doom or UZDoom.
    - **Mods**: the left column is this profile's load order, and the right column is everything
@@ -20,7 +23,6 @@ starts with **Classic** (Chocolate Doom) and **Modern** (UZDoom), and Modern sta
      When you're editing, Duplicate and Delete are here too.
    - **Name**: a suggestion from the first mod ("brutalv21.pk3" becomes "Brutal"). A to type.
 5. Play the new profile, save, quit. The hub's **Saves** section lists that save under the profile.
-6. **Home**: your pinned profiles, the most recently played first. Y unpins and X opens the hub.
 
 ## The pieces
 
@@ -59,6 +61,8 @@ starts with **Classic** (Chocolate Doom) and **Modern** (UZDoom), and Modern sta
   comes to the front, so every screen redraws together.
 - **BoomDroidApp**: which screen is showing (a `sealed class Screen`), saving profile changes,
   and the file picker.
+- **GamesScreen**: the launcher's one screen, the game covers (Home.kt, Tab.kt and the tab
+  switcher are gone).
 - **HubScreen**: the hub from the mock-up.
 - **ProfileEditor**: the four-step form. Your changes stay in a `draft` copy until you save, so
   backing out changes nothing. Typing boxes start as plain rows and turn into a text box only

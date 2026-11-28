@@ -14,7 +14,6 @@ class ProfilesTest {
         val book = ProfileBook().withStarters(listOf(KnownGame.DOOM2))
         assertEquals(listOf("Classic", "Modern"), book.forGame(KnownGame.DOOM2).map { it.name })
         assertEquals(listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM), book.forGame(KnownGame.DOOM2).map { it.engine })
-        assertEquals(listOf(false, true), book.forGame(KnownGame.DOOM2).map { it.pinned })  // Modern starts on Home
 
         // Delete Classic: the next scan must not bring it back.
         val classic = book.forGame(KnownGame.DOOM2).first()

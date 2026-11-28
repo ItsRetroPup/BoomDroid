@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.ui.GameCard
-import io.github.itsretropup.boomdroid.ui.PinnedProfile
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 
 /** How long the focus animations take. Short and smooth, no bounce ("calm and quiet"). */
@@ -96,51 +95,6 @@ private fun coverBackground(game: GameCard): Modifier =
     } else {
         Modifier.background(Brush.linearGradient(listOf(game.artTop, game.artBottom)))
     }
-
-/**
- * A pinned profile on the Home tab: landscape 16:9, so it looks different from the portrait
- * game covers, with the profile's name and details underneath.
- */
-@Composable
-fun PinCard(
-    pin: PinnedProfile,
-    onFocused: () -> Unit,
-    onSelect: () -> Unit,
-    onX: () -> Unit,
-    onY: () -> Unit,
-    focusRequester: FocusRequester? = null,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (focused) 1.08f else 1f, tween(FOCUS_MS), label = "grow")
-    val width = 256.dp
-    val outline by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS), label = "outline")
-    val shape = RoundedCornerShape(12.dp)
-
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            Modifier
-                .width(width)
-                .aspectRatio(16f / 9f)
-                .growFromBottom(grow)
-                .focusOutline(outline, corner = 12.dp)
-                .selectable(
-                    onFocusChange = { isFocused -> focused = isFocused; if (isFocused) onFocused() },
-                    onSelect = onSelect,
-                    focusRequester = focusRequester,
-                    onX = onX,
-                    onY = onY,
-                )
-                .clip(shape)
-                .background(Brush.linearGradient(listOf(pin.artTop, pin.artBottom)))
-                .padding(14.dp),
-            contentAlignment = Alignment.BottomStart,
-        ) {
-            BoomText(pin.game.uppercase(), size = 20.sp, weight = FontWeight.ExtraBold)
-        }
-        BoomText(pin.name, Modifier.width(width), weight = FontWeight.Bold)
-        BoomText(pin.details, Modifier.width(width), size = 14.sp, color = BoomColors.TextQuiet)
-    }
-}
 
 /**
  * Draws the card [scale] times bigger, growing upwards from its bottom-centre so the cards

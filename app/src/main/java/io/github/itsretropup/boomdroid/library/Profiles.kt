@@ -31,7 +31,6 @@ data class Profile(
     val mods: List<ModRef> = emptyList(),
     val skill: Int = 0,
     val extraArgs: String = "",
-    val pinned: Boolean = false,
     val starter: Boolean = false,
     val lastPlayed: Long = 0,
 ) {
@@ -49,8 +48,8 @@ data class Profile(
         return File(root, "saves/${engine.folder}/$name")
     }
 
-    /** A copy with a new id, for "Duplicate". Copies start unpinned and are never starters. */
-    fun duplicate(): Profile = copy(id = UUID.randomUUID().toString(), name = "$name copy", pinned = false, starter = false, lastPlayed = 0)
+    /** A copy with a new id, for "Duplicate". Copies are never starters. */
+    fun duplicate(): Profile = copy(id = UUID.randomUUID().toString(), name = "$name copy", starter = false, lastPlayed = 0)
 }
 
 /** A mod in a profile's load order, by its path inside mods/. [enabled] = false keeps its place but skips it. */
@@ -82,7 +81,7 @@ data class ProfileBook(
 
     /**
      * Gives every game in [games] its Classic (Chocolate Doom) and Modern (UZDoom) profiles,
-     * the first time that game is found. Modern starts pinned, so Home has something on it.
+     * the first time that game is found.
      */
     fun withStarters(games: Collection<KnownGame>): ProfileBook {
         val new = games.filter { it !in startersMadeFor }
@@ -90,7 +89,7 @@ data class ProfileBook(
         val starters = new.flatMap { game ->
             listOf(
                 Profile(game = game, name = "Classic", engine = Engine.CHOCOLATE_DOOM, starter = true),
-                Profile(game = game, name = "Modern", engine = Engine.UZDOOM, starter = true, pinned = true),
+                Profile(game = game, name = "Modern", engine = Engine.UZDOOM, starter = true),
             )
         }
         return copy(startersMadeFor = startersMadeFor + new, profiles = profiles + starters)

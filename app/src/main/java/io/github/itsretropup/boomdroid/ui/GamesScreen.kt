@@ -21,10 +21,11 @@ import io.github.itsretropup.boomdroid.ui.components.Hero
 import io.github.itsretropup.boomdroid.ui.components.Hint
 
 /** The hints for this tab's bottom bar. BoomDroidApp shows them. */
-val GamesHints = listOf(Hint("A", "Open hub"), Hint("B", "Home"), Hint("LB / RB", "Tabs"), Hint("Start", "Settings"))
+val GamesHints = listOf(Hint("A", "Open hub"), Hint("Start", "Settings"))
 
 /**
- * The Games tab: a hero banner for the game under the cursor, and a row of box-art covers.
+ * The launcher's one screen (it used to be the Games tab, next to a Home tab of pinned
+ * profiles, until Alex asked for just the games): a hero banner for the game under the cursor, and a row of box-art covers.
  *
  * @param games the covers to show (see LibraryCards.games); never empty, "Add game" is always last.
  * @param onGlow tells BoomDroidApp which colour to tint the background with.

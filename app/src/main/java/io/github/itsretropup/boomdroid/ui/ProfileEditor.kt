@@ -654,7 +654,7 @@ private fun NameStep(
 
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Name your profile", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
-        BoomText("This is what Home and the hub call it. A to type a different name.", size = 17.sp, color = BoomColors.TextDim)
+        BoomText("This is what the hub calls it. A to type a different name.", size = 17.sp, color = BoomColors.TextDim)
         TextOption(
             "Name", draft.name, placeholder = suggestion, big = true,
             onChange = { onChange(draft.copy(name = it.take(40))) }, onTyping = onTyping,

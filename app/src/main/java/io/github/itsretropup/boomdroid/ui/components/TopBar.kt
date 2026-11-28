@@ -28,14 +28,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.R
-import io.github.itsretropup.boomdroid.ui.Tab
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import java.util.Date
 import kotlinx.coroutines.delay
 
-/** The strip across the top: logo on the left, tabs in the middle, clock and battery on the right. */
+/** The strip across the top: logo on the left, clock and battery on the right. */
 @Composable
-fun TopBar(selected: Tab) {
+fun TopBar() {
     // A Box lets three things share one space; each is pinned to its own side with align().
     // That keeps the tabs exactly centred however wide the logo or the clock is.
     Box(
@@ -45,7 +44,6 @@ fun TopBar(selected: Tab) {
             .padding(horizontal = 56.dp),
     ) {
         BoomLogo(Modifier.align(Alignment.CenterStart))
-        TabSwitcher(selected, Modifier.align(Alignment.Center))
         StatusText(Modifier.align(Alignment.CenterEnd))
     }
 }
@@ -82,32 +80,6 @@ fun CrumbBar(crumbs: List<String>) {
 @Composable
 fun BoomLogo(modifier: Modifier = Modifier, height: Dp = 40.dp) {
     Image(painterResource(R.drawable.boomdroid_wordmark), contentDescription = "BoomDroid", modifier.height(height))
-}
-
-/**
- * The "Home | Games" pill. The selected tab is a white pill with dark text.
- * It only SHOWS the tab; LB and RB change it (see BoomDroidApp), so it never takes focus.
- */
-@Composable
-private fun TabSwitcher(selected: Tab, modifier: Modifier = Modifier) {
-    Row(
-        modifier
-            .background(BoomColors.Surface, RoundedCornerShape(24.dp))
-            .padding(5.dp),
-    ) {
-        // Tab.entries: every value of the enum, in order.
-        for (tab in Tab.entries) {
-            val isSelected = tab == selected
-            BoomText(
-                tab.label,
-                Modifier
-                    .background(if (isSelected) BoomColors.Text else Color.Transparent, RoundedCornerShape(20.dp))
-                    .padding(horizontal = 22.dp, vertical = 8.dp),
-                weight = FontWeight.SemiBold,
-                color = if (isSelected) BoomColors.OnWhite else BoomColors.TextDim,
-            )
-        }
-    }
 }
 
 /**

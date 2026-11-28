@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Returns the function to call when you press A on a profile (on Home or in a hub).
+ * Returns the function to call when you press A on a profile in a hub.
  *
  * Starting a game takes two steps:
  *  1. Get the files ready: work out the mods and save folder ([Game.of]), write the engine's

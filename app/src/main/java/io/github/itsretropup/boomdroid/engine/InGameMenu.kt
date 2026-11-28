@@ -140,7 +140,7 @@ class InGameMenu(
 
     /**
      * A big rounded button. Focused: white with dark text (the launcher's focus look).
-     * Not focused: a faint panel. "Quit to Home" has pink text, as a gentle warning.
+     * Not focused: a faint panel. "Quit to BoomDroid" has pink text, as a gentle warning.
      */
     private fun button(action: Action) = text(action.label(), 21f, R.font.inter_semibold, Color.WHITE).apply {
         setPadding(px(20), px(15), px(20), px(15))

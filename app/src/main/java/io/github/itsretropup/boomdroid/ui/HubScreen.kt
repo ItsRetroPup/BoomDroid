@@ -70,7 +70,7 @@ private enum class HubTab(val label: String) { Profiles("Profiles"), Mods("Mods"
 /**
  * A game's hub, as in the approved "Game hub" mock-up: the cover on the left; on the right the
  * title, a summary line, and three sections.
- *   Profiles  your ways to play it. A plays, X edits, Y pins to Home. "New profile" is last.
+ *   Profiles  your ways to play it. A plays, X edits. "New profile" is last.
  *   Mods      the mods that suit this game, and "Import a file from this device".
  *   Saves     each profile's saved games.
  *
@@ -83,7 +83,6 @@ fun HubScreen(
     data: AppData,
     onPlay: (Profile) -> Unit,
     onEdit: (Profile?) -> Unit,
-    onTogglePin: (Profile) -> Unit,
     onImport: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -151,7 +150,7 @@ fun HubScreen(
                     // key(tab): each section is built fresh when you switch, so its cursor starts on its first item.
                     key(tab) {
                         when (tab) {
-                            HubTab.Profiles -> ProfilesSection(profiles, data, onPlay, onEdit, onTogglePin) { hints = it }
+                            HubTab.Profiles -> ProfilesSection(profiles, data, onPlay, onEdit) { hints = it }
                             HubTab.Mods -> ModsSection(mods, profiles, onImport) { hints = it }
                             HubTab.Saves -> SavesSection(saves, onPlay) { hints = it }
                         }
@@ -200,7 +199,6 @@ private fun ProfilesSection(
     data: AppData,
     onPlay: (Profile) -> Unit,
     onEdit: (Profile?) -> Unit,
-    onTogglePin: (Profile) -> Unit,
     setHints: (List<Hint>) -> Unit,
 ) {
     // Which card the cursor is on; profiles.size means the "New profile" card.
@@ -211,7 +209,7 @@ private fun ProfilesSection(
     LaunchedEffect(focusedProfile) {
         setHints(
             if (focusedProfile == null) listOf(Hint("A", "New profile"))
-            else listOf(Hint("A", "Play"), Hint("X", "Edit"), Hint("Y", if (focusedProfile.pinned) "Unpin" else "Pin to Home")),
+            else listOf(Hint("A", "Play"), Hint("X", "Edit")),
         )
     }
 
@@ -228,7 +226,6 @@ private fun ProfilesSection(
                     onFocused = { current = index; anyFocused = true },
                     onSelect = { onPlay(profile) },
                     onX = { onEdit(profile) },
-                    onY = { onTogglePin(profile) },
                 )
             }
             item {
@@ -252,7 +249,6 @@ private fun ProfileCard(
     onFocused: () -> Unit,
     onSelect: () -> Unit,
     onX: () -> Unit,
-    onY: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
@@ -267,7 +263,7 @@ private fun ProfileCard(
             .width(240.dp)
             .height(150.dp)
             .focusOutline(outline, corner = 14.dp)
-            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onSelect, focusRequester = requester, onX = onX, onY = onY)
+            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onSelect, focusRequester = requester, onX = onX)
             // The focused card takes on the game's colours, so where the cursor is reads at a glance.
             .background(
                 if (focused) Brush.linearGradient(listOf(lerp(top, Color.White, 0.08f), bottom))
@@ -277,10 +273,7 @@ private fun ProfileCard(
             .padding(18.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            BoomText(profile.engine.displayName, size = 14.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
-            if (profile.pinned) BoomText("★ Pinned", size = 14.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
-        }
+        BoomText(profile.engine.displayName, size = 14.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             BoomText(profile.name, size = 24.sp, weight = FontWeight.ExtraBold)
             BoomText(details, size = 15.sp, color = BoomColors.TextDim)

@@ -61,14 +61,13 @@ import kotlinx.coroutines.withContext
 /**
  * Which screen is showing. A sealed class is a closed list of kinds, like an enum, except each
  * kind can carry its own information: a hub knows its game, the profile form knows which profile.
- * [from] remembers which tab you came from, so B takes you back to it.
  */
 private sealed class Screen {
     data object Launcher : Screen()
     data object Settings : Screen()
-    data class Hub(val game: KnownGame, val from: Tab) : Screen()
+    data class Hub(val game: KnownGame) : Screen()
     /** [profileId] null = a new profile. */
-    data class Editor(val game: KnownGame, val profileId: String?, val from: Tab) : Screen()
+    data class Editor(val game: KnownGame, val profileId: String?) : Screen()
 }
 
 /**
@@ -77,7 +76,7 @@ private sealed class Screen {
  *
  * It owns the things every screen shares:
  *  - [AppData]: the games, mods and profiles, read again each time BoomDroid comes to the front,
- *  - which screen and tab are showing,
+ *  - which screen is showing,
  *  - changes to profiles, which it saves to profiles.json straight away,
  *  - the file picker for "Import a file", and the toast.
  */
@@ -95,7 +94,6 @@ fun BoomDroidApp() {
     var folder by remember { mutableStateOf(DataFolder.get(context)) }
     val here = folder ?: return
     var screen by remember { mutableStateOf<Screen>(Screen.Launcher) }
-    var tab by remember { mutableStateOf(Tab.Home) }
     val toast = remember { ToastState() }
     val scope = rememberCoroutineScope()
 
@@ -167,30 +165,20 @@ fun BoomDroidApp() {
     Box(Modifier.fillMaxSize()) {
         when (val now = screen) {
             Screen.Launcher, Screen.Settings -> Launcher(
-                current, tab,
-                onTab = { tab = it },
-                onPlay = { pin -> current.book.profiles.firstOrNull { it.id == pin.profileId }?.let(play) },
-                onOpenHub = { game -> screen = Screen.Hub(game, tab) },
-                onUnpin = { pin ->
-                    change { book -> book.update(pin.profileId) { it.copy(pinned = false) } }
-                    toast.show("Unpinned ${pin.name}. Pin it again with Y in the ${pin.game} hub.")
-                },
+                current,
+                onOpenHub = { game -> screen = Screen.Hub(game) },
                 onAddGame = importFiles,
                 onOpenSettings = { screen = Screen.Settings },
             )
             is Screen.Hub -> HubScreen(
                 now.game, current,
                 onPlay = play,
-                onEdit = { profile -> screen = Screen.Editor(now.game, profile?.id, now.from) },
-                onTogglePin = { profile ->
-                    change { book -> book.update(profile.id) { it.copy(pinned = !it.pinned) } }
-                    toast.show(if (profile.pinned) "Unpinned ${profile.name}" else "Pinned ${profile.name} to Home")
-                },
+                onEdit = { profile -> screen = Screen.Editor(now.game, profile?.id) },
                 onImport = importFiles,
-                onBack = { tab = now.from; screen = Screen.Launcher },
+                onBack = { screen = Screen.Launcher },
             )
             is Screen.Editor -> {
-                val back = { screen = Screen.Hub(now.game, now.from) }
+                val back = { screen = Screen.Hub(now.game) }
                 ProfileEditor(
                     now.game,
                     original = current.book.profiles.firstOrNull { it.id == now.profileId },
@@ -222,17 +210,13 @@ fun BoomDroidApp() {
 }
 
 /**
- * The launcher itself: background, top bar, the current tab and the hint bar.
- * LB and RB change the tab, B goes back to Home, Start opens Settings.
+ * The launcher itself: background, top bar, your game covers and the hint bar.
+ * Start opens Settings.
  */
 @Composable
 private fun Launcher(
     data: AppData,
-    tab: Tab,
-    onTab: (Tab) -> Unit,
-    onPlay: (PinnedProfile) -> Unit,
     onOpenHub: (KnownGame) -> Unit,
-    onUnpin: (PinnedProfile) -> Unit,
     onAddGame: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -248,71 +232,27 @@ private fun Launcher(
             // That's where buttons that work anywhere on the screen belong.
             // Returning true means "handled": the card underneath never sees it.
             .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.ButtonL1 -> { onTab(tab.previous()); true }
-                    Key.ButtonR1 -> { onTab(tab.next()); true }
-                    Key.ButtonB -> if (tab != Tab.Home) { onTab(Tab.Home); true } else false
-                    Key.ButtonStart -> { onOpenSettings(); true }
-                    else -> false
+                if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart) {
+                    onOpenSettings()
+                    true
+                } else {
+                    false
                 }
             },
     ) {
         Column(Modifier.fillMaxSize()) {
-            TopBar(selected = tab)
-            // `when` picks which screen to build. Switching tab throws the old screen away and
-            // builds the new one, which puts the cursor on its first card (FocusOnStart).
+            TopBar()
             Box(Modifier.weight(1f)) {
-                when (tab) {
-                    // remember(data): rebuild the cards only when the scan or the profiles change.
-                    Tab.Home -> {
-                        val pins = remember(data) { LibraryCards.pins(data.games, data.book) }
-                        if (pins.isEmpty()) {
-                            NothingPinned(onShowGames = { onTab(Tab.Games) })
-                        } else {
-                            HomeScreen(
-                                pins, onGlow = { glow = it }, onPlay = onPlay,
-                                onOpenHub = { pin -> pin.gameKey?.let(onOpenHub) },
-                                onUnpin = onUnpin,
-                            )
-                        }
-                    }
-                    Tab.Games -> GamesScreen(
-                        remember(data) { LibraryCards.games(data.games, data.book) },
-                        onGlow = { glow = it },
-                        onOpen = { card -> card.game?.let(onOpenHub) ?: onAddGame() },
-                    )
-                }
+                // remember(data): rebuild the covers only when the scan or the profiles change.
+                GamesScreen(
+                    remember(data) { LibraryCards.games(data.games, data.book) },
+                    onGlow = { glow = it },
+                    onOpen = { card -> card.game?.let(onOpenHub) ?: onAddGame() },
+                )
             }
-            HintBar(if (tab == Tab.Home) HomeHints else GamesHints)
+            HintBar(GamesHints)
         }
     }
-}
-
-/**
- * Home with nothing pinned. It's a card you can select (A goes to the Games tab), not just
- * text, because a screen with nothing for the cursor to sit on gets no button presses at all:
- * LB and RB would stop working.
- */
-@Composable
-private fun NothingPinned(onShowGames: () -> Unit) {
-    val requester = remember { FocusRequester() }
-    var focused by remember { mutableStateOf(false) }
-    Column(
-        Modifier
-            .padding(56.dp)
-            .focusOutline(if (focused) 1f else 0f, corner = 16.dp)
-            .selectable(onFocusChange = { focused = it }, onSelect = onShowGames, focusRequester = requester)
-            .background(BoomColors.Surface, RoundedCornerShape(16.dp))
-            .padding(28.dp),
-    ) {
-        BoomText("Nothing pinned yet", size = 26.sp, weight = FontWeight.ExtraBold)
-        BoomText(
-            "Open a game on the Games tab and press Y on a profile to pin it here. A to go to Games.",
-            Modifier.padding(top = 8.dp), color = BoomColors.TextDim, maxLines = 2,
-        )
-    }
-    FocusOnStart(requester, key = Unit) { focused }
 }
 
 /**
