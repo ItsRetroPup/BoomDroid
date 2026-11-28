@@ -10,10 +10,7 @@ import android.system.Os
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
-import org.libsdl.app.SDLActivity
+import org.libsdl.app.BoomSDLActivity
 import org.libsdl.app.TouchPad
 import kotlin.system.exitProcess
 
@@ -21,16 +18,17 @@ import kotlin.system.exitProcess
  * The screen that runs a C game engine. One screen serves every engine: the launcher says
  * which one in the Intent.
  *
- * We don't write the Kotlin-to-C plumbing ourselves. SDL's own [SDLActivity] (Java, from the
+ * We don't write the Kotlin-to-C plumbing ourselves. SDL's own SDLActivity (Java, from the
  * SDL submodule) already does it: it creates the drawing surface, loads our .so files,
  * forwards controller input to C, and calls the C `main()` on a background thread. We fill in
  * the hooks that say *which* library to run and *with what arguments*, and add BoomDroid's own
- * layers on top of the game: the in-game menu and the touch controls.
+ * layers on top of the game: the in-game menu and the touch controls. (We extend it through
+ * BoomSDLActivity, which keeps the game full screen while the menu pauses it.)
  *
  * It runs in its own process (`android:process=":engine"` in the manifest), so when the C
  * code exits or crashes, the launcher carries on.
  */
-class EngineActivity : SDLActivity() {
+class EngineActivity : BoomSDLActivity() {
 
     private val engine: Engine
         get() = Engine.valueOf(intent.getStringExtra(EXTRA_ENGINE) ?: Engine.CHOCOLATE_DOOM.name)
@@ -147,6 +145,8 @@ class EngineActivity : SDLActivity() {
 
     private var menuPausedGame = false
 
+    override fun holdWindowStyle() = menuPausedGame
+
     /**
      * Shows the menu and freezes the game. nativePause is what SDL itself calls when you leave
      * the app: the game's thread stops at its next frame and sound pauses, so you can't be
@@ -159,7 +159,6 @@ class EngineActivity : SDLActivity() {
         menuPausedGame = true
         menu.visibility = View.VISIBLE
         menu.opened()
-        hideSystemBars()
     }
 
     private fun closeMenu() {
@@ -169,18 +168,6 @@ class EngineActivity : SDLActivity() {
             menuPausedGame = false
             nativeResume()
         }
-        hideSystemBars()
-    }
-
-    /**
-     * Keeps Android's status and navigation bars hidden. Showing the menu made Android bring
-     * the status bar back, which shrank the game's window and stretched the paused picture.
-     * "Transient by swipe": a swipe from the edge still shows them for a moment, as in any game.
-     */
-    private fun hideSystemBars() {
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
     /**

@@ -10,7 +10,9 @@ change is that Select now belongs to BoomDroid.
 2. Hold **Select** and press **Start**. The game freezes behind a dark panel with the menu on the
    left and the controls for this engine on the right.
 3. Move with the D-pad, press **A** to choose, **B** to resume.
-   - **Quick save** closes the menu and saves (the first time, Doom asks which slot to use).
+   - **Quick save** closes the menu and saves. UZDoom saves straight away into rotating
+     quick-save slots. Chocolate Doom behaves like the 1993 game: the first time it asks which
+     slot to use, and after that it asks "quicksave over...?" (**A** or **Y** says yes).
    - **Load a save** opens the game's load menu.
    - **Show touch controls** puts the on-screen pad over the game, so you can try it with the
      Thor's controller connected. Select again opens the menu to hide them.
@@ -27,6 +29,9 @@ change is that Select now belongs to BoomDroid.
 - **Pausing:** opening the menu calls SDL's `nativePause()`. That's what SDL itself does when
   you leave the app, so the game's thread stops at its next frame and the sound pauses.
   `nativeResume()` wakes it when you close the menu. They always come in pairs.
+  Pausing also makes SDL switch full screen off, which brought back Android's status bar.
+  **org/libsdl/app/BoomSDLActivity.java** skips that one request while the menu is open. It's
+  Java in SDL's package because the method it overrides is only visible there.
 - **Quick save and load** "press" the keyboard keys F6 and F3 inside the game with
   `onNativeKeyDown` / `onNativeKeyUp`. Both engines already use those keys for that, so no
   engine code changes were needed.
