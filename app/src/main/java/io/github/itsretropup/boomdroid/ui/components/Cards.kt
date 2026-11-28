@@ -49,6 +49,7 @@ fun CoverCard(
     onFocused: () -> Unit,
     onSelect: () -> Unit,
     focusRequester: FocusRequester? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val grow by animateFloatAsState(if (focused) 1.12f else 1f, tween(FOCUS_MS), label = "grow")
@@ -65,6 +66,7 @@ fun CoverCard(
                 onFocusChange = { isFocused -> focused = isFocused; if (isFocused) onFocused() },
                 onSelect = onSelect,
                 focusRequester = focusRequester,
+                onX = onEdit,
             )
             .clip(shape),
         contentAlignment = Alignment.Center,
@@ -77,7 +79,7 @@ fun CoverCard(
                     .border(2.dp, BoomColors.Text.copy(alpha = 0.25f), shape),
                 contentAlignment = Alignment.Center,
             ) {
-                BoomText("+ Add game", size = 18.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
+                BoomText("+ ${game.title}", size = 18.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
             }
         } else {
             // The box art, or a name card in the game's colours when there's none.

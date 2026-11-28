@@ -33,6 +33,15 @@ object Art {
 
     fun fetchedFile(root: File, game: KnownGame) = File(fetchedFolder(root), "${game.folder}.jpg")
 
+    /** A profile's own cover (picked from SteamGridDB, or an image of yours): one file per profile id. */
+    fun profileFile(root: File, id: String) = File(root, "art/profiles/$id.jpg")
+
+    /** A profile's cover: its own if it has one, otherwise its game's art ([gameArt]). */
+    fun forProfile(root: File, id: String, gameArt: ArtSource?): ArtSource? {
+        val own = profileFile(root, id)
+        return if (own.isFile) ArtSource.OnDisk(own, own.lastModified()) else gameArt
+    }
+
     /** The image you put in art/ yourself for [game] (it beats everything else), or null. */
     fun yours(root: File, game: KnownGame): File? =
         EXTENSIONS.map { File(File(root, "art"), "${game.folder}.$it") }.firstOrNull { it.isFile }

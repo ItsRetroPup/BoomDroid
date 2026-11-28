@@ -1,9 +1,10 @@
 package io.github.itsretropup.boomdroid.ui
 
 import androidx.compose.ui.graphics.Color
+import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.ArtSource
-import io.github.itsretropup.boomdroid.library.FoundGame
 import io.github.itsretropup.boomdroid.library.KnownGame
+import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import java.io.File
 import java.text.SimpleDateFormat
@@ -12,11 +13,10 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Turns the library scan (the games really found in your BoomDroid folder) and your profiles
- * into the covers the launcher shows.
+ * Turns your profiles into the cards the home page shows.
  */
 
-/** One base game on the Games tab. */
+/** One card on the home page: a profile, or the "+ New profile" card at the end. */
 data class GameCard(
     val title: String,
     /** Small line above the hero title, e.g. the game's subtitle. */
@@ -26,10 +26,10 @@ data class GameCard(
     /** Two colours for the placeholder cover and the hero glow, until real box art (milestone 6). */
     val artTop: Color,
     val artBottom: Color,
-    /** The "+ Add game" card at the end of the row looks and behaves differently. */
+    /** The "+ New profile" card at the end of the row looks and behaves differently. */
     val isAddCard: Boolean = false,
-    /** Which game this card opens (null for "Add game"). */
-    val game: KnownGame? = null,
+    /** The profile this card starts (null for the "+ New profile" card). */
+    val profile: Profile? = null,
     /** Its box art (see library/Art.kt), or null for a name card. */
     val art: ArtSource? = null,
 )
@@ -46,14 +46,24 @@ object LibraryCards {
         KnownGame.FREEDOOM2 -> Color(0xFF2B3A70) to Color(0xFF0D1126)
     }
 
-    /** One cover per game found, then the "Add game" card. */
-    fun games(found: List<FoundGame>, book: ProfileBook, art: Map<KnownGame, ArtSource>): List<GameCard> =
-        found.map { (game, file) ->
-            val (top, bottom) = colours(game)
-            val count = book.forGame(game).size
-            GameCard(game.title, game.kicker, "${plural(count, "profile")} · ${file.name}", top, bottom, game = game, art = art[game])
+    /**
+     * One card per profile, then "+ New profile". A profile's cover is its own picture if it
+     * has one, otherwise its game's art ([art]), otherwise a name card in the game's colours.
+     */
+    fun profiles(book: ProfileBook, art: Map<KnownGame, ArtSource>, root: java.io.File): List<GameCard> =
+        book.profiles.map { profile ->
+            val (top, bottom) = colours(profile.game)
+            val mods = profile.mods.count { it.enabled }
+            GameCard(
+                title = profile.name,
+                kicker = "${profile.game.title} · ${profile.engine.displayName}",
+                summary = (if (mods == 0) "No mods" else plural(mods, "mod")) + " · played " + whenPlayed(profile.lastPlayed),
+                artTop = top, artBottom = bottom,
+                profile = profile,
+                art = Art.forProfile(root, profile.id, art[profile.game]),
+            )
         } + GameCard(
-            "Add game", "Your library", "Import doom.wad, doom2.wad, tnt.wad or plutonia.wad from this device",
+            "New profile", "Your library", "Pick a game, an engine, mods and box art",
             Color(0xFF2A2D33), Color(0xFF15171B), isAddCard = true,
         )
 

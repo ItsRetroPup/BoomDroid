@@ -39,8 +39,8 @@ data class AppData(
 
     companion object {
         /**
-         * Scans the folder and loads the profiles. New games get their Classic and Modern
-         * profiles here, and are saved straight away. Call from a background thread.
+         * Scans the folder and loads the profiles (old files are brought up to date and saved
+         * straight away). Call from a background thread.
          */
         fun load(context: Context, folder: File): AppData {
             val games = Library.scan(context, folder)
@@ -48,7 +48,7 @@ data class AppData(
             for (found in games) Mods.folderFor(folder, found.game).mkdirs()
             val mods = Mods.scan(folder)
             val saved = ProfileStore.load(folder)
-            val book = saved.withStarters(games.map { it.game })
+            val book = saved.migrated()
             if (book != saved) ProfileStore.save(folder, book)
             val art = games.mapNotNull { found -> Art.find(folder, found.game)?.let { found.game to it } }.toMap()
             return AppData(folder, games, mods, book, art)

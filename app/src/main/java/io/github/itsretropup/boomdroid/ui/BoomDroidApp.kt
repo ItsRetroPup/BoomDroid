@@ -40,6 +40,7 @@ import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Mods
+import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
 import io.github.itsretropup.boomdroid.library.StorageAccess
@@ -68,19 +69,18 @@ import kotlinx.coroutines.withContext
 
 /**
  * Which screen is showing. A sealed class is a closed list of kinds, like an enum, except each
- * kind can carry its own information: a hub knows its game, the profile form knows which profile.
+ * kind can carry its own information: the profile wizard knows which profile it edits.
  */
 private sealed class Screen {
     data object Launcher : Screen()
     data object Settings : Screen()
-    data class Hub(val game: KnownGame) : Screen()
     /** [profileId] null = a new profile. */
-    data class Editor(val game: KnownGame, val profileId: String?) : Screen()
+    data class Editor(val profileId: String?) : Screen()
 }
 
 /**
- * The whole app: the setup wizard the first time, then the launcher, the hubs, the profile
- * form and Settings.
+ * The whole app: the setup wizard the first time, then the home page of profile cards, the
+ * profile wizard and Settings.
  *
  * It owns the things every screen shares:
  *  - [AppData]: the games, mods and profiles, read again each time BoomDroid comes to the front,
@@ -212,35 +212,14 @@ fun BoomDroidApp() {
                 current,
                 startAt = lastCover,
                 onCursor = { lastCover = it },
-                onOpenHub = { game -> screen = Screen.Hub(game) },
-                onAddGame = { importFiles(null) },
+                onPlay = play,
+                onEdit = { profile -> screen = Screen.Editor(profile.id) },
+                onNewProfile = { screen = Screen.Editor(null) },
                 onOpenSettings = { screen = Screen.Settings },
             )
-            is Screen.Hub -> HubScreen(
-                now.game, current,
-                onPlay = play,
-                onEdit = { profile -> screen = Screen.Editor(now.game, profile?.id) },
-                onImport = { importFiles(now.game) },
-                onMoveHere = { mod ->
-                    scope.launch {
-                        val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, now.game) }
-                        if (moved == null) {
-                            toast.show("Couldn't move ${mod.name}")
-                        } else {
-                            // Profiles that already used it follow it to its new place.
-                            change { it.renameMod(mod.path, moved) }
-                            toast.show("Moved ${mod.name} into ${now.game.title}'s mods")
-                            scans++
-                        }
-                    }
-                },
-                onArtChanged = { scans++ },
-                onBack = { screen = Screen.Launcher },
-            )
             is Screen.Editor -> {
-                val back = { screen = Screen.Hub(now.game) }
+                val back = { screen = Screen.Launcher }
                 ProfileEditor(
-                    now.game,
                     original = current.book.profiles.firstOrNull { it.id == now.profileId },
                     data = current,
                     toast = toast,
@@ -251,16 +230,34 @@ fun BoomDroidApp() {
                     },
                     onDuplicate = { profile ->
                         val copy = profile.duplicate()
+                        // The copy starts with the same cover picture.
+                        val cover = Art.profileFile(here, profile.id)
+                        if (cover.isFile) runCatching { cover.copyTo(Art.profileFile(here, copy.id), overwrite = true) }
                         change { it.put(copy) }
                         toast.show("Made ${copy.name}")
                         back()
                     },
                     onDelete = { profile ->
+                        Art.profileFile(here, profile.id).delete()
                         change { it.remove(profile.id) }
                         toast.show("Deleted ${profile.name}")
                         back()
                     },
-                    onImport = { importFiles(now.game) },
+                    onImport = { game -> importFiles(game) },
+                    onMoveMod = { mod, game ->
+                        scope.launch {
+                            val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, game) }
+                            if (moved == null) {
+                                toast.show("Couldn't move ${mod.name}")
+                            } else {
+                                // Profiles that already used it follow it to its new place.
+                                change { it.renameMod(mod.path, moved) }
+                                toast.show("Moved ${mod.name} into ${game.title}'s mods")
+                                scans++
+                            }
+                        }
+                    },
+                    onArtChanged = { scans++ },
                     onBack = back,
                 )
             }
@@ -270,7 +267,7 @@ fun BoomDroidApp() {
 }
 
 /**
- * The launcher itself: background, top bar, your game covers and the hint bar.
+ * The home page: background, top bar, your profile cards and the hint bar.
  * Start opens Settings.
  */
 @Composable
@@ -278,8 +275,9 @@ private fun Launcher(
     data: AppData,
     startAt: Int,
     onCursor: (Int) -> Unit,
-    onOpenHub: (KnownGame) -> Unit,
-    onAddGame: () -> Unit,
+    onPlay: (Profile) -> Unit,
+    onEdit: (Profile) -> Unit,
+    onNewProfile: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     var glow by remember { mutableStateOf(BoomColors.Background) }
@@ -306,15 +304,16 @@ private fun Launcher(
             TopBar()
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
-                GamesScreen(
-                    remember(data) { LibraryCards.games(data.games, data.book, data.art) },
+                HomeScreen(
+                    remember(data) { LibraryCards.profiles(data.book, data.art, data.folder) },
                     startAt = startAt,
                     onCursor = onCursor,
                     onGlow = { glow = it },
-                    onOpen = { card -> card.game?.let(onOpenHub) ?: onAddGame() },
+                    onOpen = { card -> card.profile?.let(onPlay) ?: onNewProfile() },
+                    onEdit = { card -> card.profile?.let(onEdit) },
                 )
             }
-            HintBar(GamesHints)
+            HintBar(HomeHints)
         }
     }
 }

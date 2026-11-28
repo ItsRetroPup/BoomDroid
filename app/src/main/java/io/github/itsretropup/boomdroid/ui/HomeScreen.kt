@@ -21,26 +21,28 @@ import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hero
 import io.github.itsretropup.boomdroid.ui.components.Hint
 
-/** The hints for this tab's bottom bar. BoomDroidApp shows them. */
-val GamesHints = listOf(Hint("A", "Open hub"), Hint("Start", "Settings"))
+/** The hints for the home page's bottom bar. BoomDroidApp shows them. */
+val HomeHints = listOf(Hint("A", "Select"), Hint("X", "Edit"), Hint("Start", "Settings"))
 
 /**
- * The launcher's one screen (it used to be the Games tab, next to a Home tab of pinned
- * profiles, until Alex asked for just the games): a hero banner for the game under the cursor, and a row of box-art covers.
+ * The home page: a hero banner for the profile under the cursor, and a row of profile cards
+ * with box art, ending in "+ New profile". Each profile is like a game of its own.
  *
- * @param games the covers to show (see LibraryCards.games); never empty, "Add game" is always last.
- * @param startAt the cover to put the cursor on (where you were before opening a hub).
- * @param onCursor called whenever the cursor lands on a cover, so the caller can remember it.
+ * @param cards the cards to show (see LibraryCards.profiles); never empty, "+ New profile" is always last.
+ * @param startAt the card to put the cursor on (where you were before opening Settings or the editor).
+ * @param onCursor called whenever the cursor lands on a card, so the caller can remember it.
  * @param onGlow tells BoomDroidApp which colour to tint the background with.
- * @param onOpen A on a cover: open that game's hub, or the file picker for "Add game".
+ * @param onOpen A on a card: start that profile, or open the new profile wizard.
+ * @param onEdit X on a profile card: open it in the wizard.
  */
 @Composable
-fun GamesScreen(
+fun HomeScreen(
     games: List<GameCard>,
     startAt: Int,
     onCursor: (Int) -> Unit,
     onGlow: (Color) -> Unit,
     onOpen: (GameCard) -> Unit,
+    onEdit: (GameCard) -> Unit,
 ) {
     // Which card the cursor is on. "remember" keeps the value between redraws;
     // "mutableIntStateOf" makes Compose redraw whatever reads it when it changes.
@@ -56,8 +58,8 @@ fun GamesScreen(
             kicker = game.kicker,
             title = game.title,
             summary = game.summary,
-            primary = Hint("A", if (game.isAddCard) "Add game" else "Open hub"),
-            secondary = null,
+            primary = Hint("A", if (game.isAddCard) "New profile" else "Play"),
+            secondary = if (game.isAddCard) null else Hint("X", "Edit"),
         )
         // The cover that gets the cursor when the screen appears: the one you left.
         val first = remember { FocusRequester() }
@@ -72,6 +74,7 @@ fun GamesScreen(
                     focusRequester = if (index == start) first else null,
                     onFocused = { current = index; onCursor(index); anyFocused = true },
                     onSelect = { onOpen(item) },
+                    onEdit = if (item.isAddCard) null else ({ onEdit(item) }),
                 )
             }
         }
