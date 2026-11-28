@@ -549,7 +549,7 @@ private fun OptionRow(
  * leave the keyboard alone.
  */
 @Composable
-private fun TextOption(
+internal fun TextOption(
     label: String,
     value: String,
     placeholder: String,
@@ -558,6 +558,7 @@ private fun TextOption(
     onFocused: () -> Unit,
     requester: FocusRequester? = null,
     big: Boolean = false,
+    secret: Boolean = false,
 ) {
     var editing by remember { mutableStateOf(false) }
     // onFocusChanged also reports "not focused" before the box first gets the cursor; this
@@ -621,7 +622,7 @@ private fun TextOption(
             }
         } else {
             BoomText(
-                value.ifEmpty { placeholder },
+                if (secret && value.length > 4) "•••• " + value.takeLast(4) else value.ifEmpty { placeholder },
                 Modifier.padding(top = 4.dp),
                 size = if (big) 30.sp else 20.sp,
                 weight = FontWeight.SemiBold,

@@ -6,9 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -67,34 +66,25 @@ fun CoverCard(
                 onSelect = onSelect,
                 focusRequester = focusRequester,
             )
-            .clip(shape)
-            .then(coverBackground(game))
-            .padding(14.dp),
-        contentAlignment = if (game.isAddCard) Alignment.Center else Alignment.BottomStart,
+            .clip(shape),
+        contentAlignment = Alignment.Center,
     ) {
         if (game.isAddCard) {
-            BoomText("+ Add game", size = 18.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(BoomColors.Surface)
+                    .border(2.dp, BoomColors.Text.copy(alpha = 0.25f), shape),
+                contentAlignment = Alignment.Center,
+            ) {
+                BoomText("+ Add game", size = 18.sp, weight = FontWeight.SemiBold, color = BoomColors.TextDim)
+            }
         } else {
-            // Placeholder cover until real box art arrives (milestone 6): the title on a gradient.
-            BoomText(
-                game.title.uppercase(),
-                size = 20.sp,
-                weight = FontWeight.ExtraBold,
-                maxLines = 3,
-            )
+            // The box art, or a name card in the game's colours when there's none.
+            BoxArt(game.title, game.artTop, game.artBottom, game.art, Modifier.fillMaxSize())
         }
     }
 }
-
-/** The placeholder art: a diagonal gradient, or a dashed-looking plain card for "Add game". */
-private fun coverBackground(game: GameCard): Modifier =
-    if (game.isAddCard) {
-        Modifier
-            .background(BoomColors.Surface)
-            .border(2.dp, BoomColors.Text.copy(alpha = 0.25f), RoundedCornerShape(12.dp))
-    } else {
-        Modifier.background(Brush.linearGradient(listOf(game.artTop, game.artBottom)))
-    }
 
 /**
  * Draws the card [scale] times bigger, growing upwards from its bottom-centre so the cards

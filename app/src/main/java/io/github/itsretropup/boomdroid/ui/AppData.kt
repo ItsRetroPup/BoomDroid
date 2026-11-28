@@ -1,6 +1,8 @@
 package io.github.itsretropup.boomdroid.ui
 
 import android.content.Context
+import io.github.itsretropup.boomdroid.library.Art
+import io.github.itsretropup.boomdroid.library.ArtSource
 import io.github.itsretropup.boomdroid.library.FoundGame
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Library
@@ -20,6 +22,8 @@ data class AppData(
     val games: List<FoundGame>,
     val mods: List<ModFile>,
     val book: ProfileBook,
+    /** The box art for each game that has some. */
+    val art: Map<KnownGame, ArtSource>,
 ) {
     /** The mods by their path inside mods/, the key profiles use. */
     val modsByPath: Map<String, ModFile> = mods.associateBy { it.path }
@@ -46,7 +50,8 @@ data class AppData(
             val saved = ProfileStore.load(folder)
             val book = saved.withStarters(games.map { it.game })
             if (book != saved) ProfileStore.save(folder, book)
-            return AppData(folder, games, mods, book)
+            val art = games.mapNotNull { found -> Art.find(folder, found.game)?.let { found.game to it } }.toMap()
+            return AppData(folder, games, mods, book, art)
         }
     }
 }

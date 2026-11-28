@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
@@ -42,6 +43,7 @@ import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
 import io.github.itsretropup.boomdroid.library.StorageAccess
+import io.github.itsretropup.boomdroid.library.SteamGridDb
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -134,6 +136,20 @@ fun BoomDroidApp() {
             }
     }
 
+    // Box art from SteamGridDB, only if you added a key in Settings. It fetches covers for games
+    // that have none (your own images and the bundled Freedoom art count as "have one"), once per
+    // game per run, so a game the site doesn't know isn't asked about again every time.
+    var artTried by remember { mutableStateOf(setOf<KnownGame>()) }
+    val artKey = SteamGridDb.savedKey(context)
+    LaunchedEffect(data?.games, artKey) {
+        val now = data ?: return@LaunchedEffect
+        val todo = now.games.map { it.game }.filter { it !in artTried && Art.wantsDownload(here, it) }
+        if (artKey.isBlank() || todo.isEmpty()) return@LaunchedEffect
+        artTried = artTried + todo
+        val report = withContext(Dispatchers.IO) { SteamGridDb.fetchMissing(artKey, here, todo) }
+        if (report.saved > 0) scans++ else report.problem?.let { toast.show(it) }
+    }
+
     /**
      * Changes the profiles and saves them. profiles.json is a few kilobytes, so writing it
      * right here on the main thread takes well under a millisecond.
@@ -165,9 +181,20 @@ fun BoomDroidApp() {
     // "*/*": any kind of file. Android doesn't know what a .pk3 is, so we can't ask for "mods only".
     val importFiles = { game: KnownGame? -> importFor = game; picker.launch(arrayOf("*/*")) }
 
+    // Declared before the early returns below (Settings, Loading): state remembered after a return
+    // is lost whenever that screen shows instead, which reset the cursor when Settings closed.
+    // Which cover the cursor was on. It lives here, not in the launcher, because the launcher is
+    // thrown away while a hub or Settings is open, and its own memory goes with it.
+    var lastCover by remember { mutableIntStateOf(0) }
+
     val current = data
     if (screen == Screen.Settings) {
-        SettingsScreen(onFolderChanged = { folder = it }, onClose = { screen = Screen.Launcher })
+        SettingsScreen(
+            games = data?.games?.map { it.game }.orEmpty(),
+            onFolderChanged = { folder = it },
+            // Back from Settings: scan again, so box art you just fetched shows on the covers.
+            onClose = { screen = Screen.Launcher; scans++ },
+        )
         return
     }
     // Until the first scan finishes (a moment), say so.
@@ -183,6 +210,8 @@ fun BoomDroidApp() {
         when (val now = screen) {
             Screen.Launcher, Screen.Settings -> Launcher(
                 current,
+                startAt = lastCover,
+                onCursor = { lastCover = it },
                 onOpenHub = { game -> screen = Screen.Hub(game) },
                 onAddGame = { importFiles(null) },
                 onOpenSettings = { screen = Screen.Settings },
@@ -205,6 +234,7 @@ fun BoomDroidApp() {
                         }
                     }
                 },
+                onArtChanged = { scans++ },
                 onBack = { screen = Screen.Launcher },
             )
             is Screen.Editor -> {
@@ -246,6 +276,8 @@ fun BoomDroidApp() {
 @Composable
 private fun Launcher(
     data: AppData,
+    startAt: Int,
+    onCursor: (Int) -> Unit,
     onOpenHub: (KnownGame) -> Unit,
     onAddGame: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -275,7 +307,9 @@ private fun Launcher(
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 GamesScreen(
-                    remember(data) { LibraryCards.games(data.games, data.book) },
+                    remember(data) { LibraryCards.games(data.games, data.book, data.art) },
+                    startAt = startAt,
+                    onCursor = onCursor,
                     onGlow = { glow = it },
                     onOpen = { card -> card.game?.let(onOpenHub) ?: onAddGame() },
                 )

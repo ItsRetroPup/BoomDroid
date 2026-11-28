@@ -20,6 +20,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.itsretropup.boomdroid.ui.UiSounds
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import kotlinx.coroutines.delay
 
@@ -46,11 +47,14 @@ fun Modifier.selectable(
     onY: (() -> Unit)? = null,
 ): Modifier = this
     .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-    .onFocusChanged { onFocusChange(it.isFocused) }
+    .onFocusChanged {
+        onFocusChange(it.isFocused)
+        if (it.isFocused) UiSounds.tick()   // the cursor arrived here: a soft tick
+    }
     .onKeyEvent { event ->
         when {
             event.key == Key.ButtonA -> {
-                if (event.type == KeyEventType.KeyUp) onSelect()
+                if (event.type == KeyEventType.KeyUp) { UiSounds.select(); onSelect() }
                 true   // consumed
             }
             event.key == Key.ButtonX && onX != null -> {
@@ -64,7 +68,7 @@ fun Modifier.selectable(
             else -> false  // not ours: let D-pad movement and other handlers see it
         }
     }
-    .clickable(interactionSource = null, indication = null, onClick = onSelect)
+    .clickable(interactionSource = null, indication = null, onClick = { UiSounds.select(); onSelect() })
 
 /**
  * The white outline around the focused item, drawn 4 units outside its edge like the mock-up.
@@ -103,6 +107,7 @@ fun Modifier.focusOutline(alpha: Float, corner: Dp, gap: Dp = 4.dp, width: Dp = 
 fun FocusOnStart(requester: FocusRequester, key: Any?, isFocused: () -> Boolean) {
     val view = LocalView.current
     LaunchedEffect(key) {
+        UiSounds.hush()   // the cursor landing on the first item isn't your doing: no tick
         while (!view.hasWindowFocus()) delay(50)
         repeat(60) {
             if (isFocused()) return@LaunchedEffect

@@ -47,6 +47,7 @@ import io.github.itsretropup.boomdroid.library.FoundGame
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Library
 import io.github.itsretropup.boomdroid.library.StorageAccess
+import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
 import io.github.itsretropup.boomdroid.ui.components.BoomText
@@ -59,15 +60,16 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The wizard's four steps, in order. Their labels are the pills along the top. */
-private enum class Step(val label: String) { Welcome("Welcome"), Access("File access"), Folder("Folder"), Scan("Scan") }
+/** The wizard's five steps, in order. Their labels are the pills along the top. */
+private enum class Step(val label: String) { Welcome("Welcome"), Access("File access"), Folder("Folder"), Art("Box art"), Scan("Scan") }
 
 /**
  * The first-run setup wizard, as in the approved "Setup" mock-up:
  *   1. Welcome     the logo and one line about BoomDroid
  *   2. File access switch on "All files access" (the engines open files by path)
  *   3. Folder      where the BoomDroid folder lives: internal storage, SD card, or any folder
- *   4. Scan        create the folders, copy Freedoom in, find your games
+ *   4. Box art     an optional SteamGridDB key, so covers can be fetched (can be skipped)
+ *   5. Scan        create the folders, copy Freedoom in, find your games
  *
  * A goes forward, B goes back a step. [onDone] is called after the scan, and BoomDroidApp
  * then shows the tabs. Steps are kept in one `step` value; changing it swaps what's shown.
@@ -79,6 +81,8 @@ fun SetupWizard(onDone: () -> Unit) {
     var granted by remember { mutableStateOf(StorageAccess.granted(context)) }
     // True while the folder browser is open on the Folder step. It handles B itself then.
     var browsing by remember { mutableStateOf(false) }
+    // True while the keyboard is typing the SteamGridDB key: then B belongs to the text box.
+    var typing by remember { mutableStateOf(false) }
 
     // When you come back from Android's Settings page, check the permission again. A
     // lifecycle observer is told when the screen is paused and resumed; ON_RESUME is "back".
@@ -113,7 +117,7 @@ fun SetupWizard(onDone: () -> Unit) {
                 )
             }
             .onPreviewKeyEvent { event ->
-                if (event.key == Key.ButtonB && event.type == KeyEventType.KeyUp && !browsing && step != Step.Welcome && step != Step.Scan) {
+                if (event.key == Key.ButtonB && event.type == KeyEventType.KeyUp && !browsing && !typing && step != Step.Welcome && step != Step.Scan) {
                     step = Step.entries[step.ordinal - 1]
                     true
                 } else {
@@ -133,7 +137,8 @@ fun SetupWizard(onDone: () -> Unit) {
                             if (StorageAccess.usesSettingsPage) StorageAccess.openSettings(context)
                             else askLegacy.launch(StorageAccess.LEGACY_PERMISSIONS)
                         }
-                        Step.Folder -> FolderStep(browsing, onBrowse = { browsing = it }) { browsing = false; step = Step.Scan }
+                        Step.Folder -> FolderStep(browsing, onBrowse = { browsing = it }) { browsing = false; step = Step.Art }
+                        Step.Art -> ArtStep(onTyping = { typing = it }) { step = Step.Scan }
                         Step.Scan -> ScanStep(onDone)
                     }
                 }
@@ -144,6 +149,7 @@ fun SetupWizard(onDone: () -> Unit) {
                     Step.Access -> listOf(Hint("A", "Allow"), Hint("B", "Back"))
                     Step.Folder -> if (browsing) listOf(Hint("A", "Select"), Hint("B", "Up a level"))
                         else listOf(Hint("A", "Use this folder"), Hint("B", "Back"))
+                    Step.Art -> if (typing) listOf(Hint("Done", "Finish typing")) else listOf(Hint("A", "Choose"), Hint("B", "Back"))
                     Step.Scan -> listOf(Hint("A", "Start playing"))
                 },
             )
@@ -306,6 +312,36 @@ private fun FolderCard(
         }
         for (line in lines) BoomText(line, size = 15.sp, color = BoomColors.TextDim, maxLines = 2)
     }
+}
+
+/**
+ * Optional: paste a SteamGridDB key so BoomDroid can fetch box art. The key is saved as you type
+ * (like in Settings), so there's nothing to confirm: "Continue" just moves on, and leaving the
+ * box empty is fine. The Scan step after this starts the downloads on its own once the launcher
+ * opens, because the launcher fetches covers whenever it has a key and a game without one.
+ */
+@Composable
+private fun ArtStep(onTyping: (Boolean) -> Unit, onNext: () -> Unit) {
+    val context = LocalContext.current
+    var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
+    val first = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(860.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Title(
+            "Box art (optional)",
+            "BoomDroid can fetch covers from steamgriddb.com. Make a free account, open Preferences, then API, and paste your key here. You can skip this and add it later in Settings.",
+        )
+        TextOption(
+            "SteamGridDB key", apiKey, secret = true,
+            placeholder = "Leave empty to skip",
+            onChange = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
+            onTyping = onTyping,
+            onFocused = { focused = true },
+            requester = first,
+        )
+        WizardButton(if (apiKey.isBlank()) "Skip" else "Continue", Modifier.padding(top = 14.dp), onNext)
+    }
+    FocusOnStart(first, key = Unit) { focused }
 }
 
 /**
