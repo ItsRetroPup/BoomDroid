@@ -59,6 +59,7 @@ import io.github.itsretropup.boomdroid.ui.components.Toast
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import io.github.itsretropup.boomdroid.ui.components.TopBar
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -119,9 +120,18 @@ fun BoomDroidApp() {
     // Keyed on the folder as well: a new folder from Settings means a fresh scan.
     LaunchedEffect(scans, here) {
         if (scans == 0) return@LaunchedEffect
+        // Why the CancellationException line? LaunchedEffect cancels this block when `scans`
+        // changes again before it finishes (BoomDroid resumes, then you move a mod: two scans
+        // back to back). Cancelling a coroutine works by throwing a CancellationException
+        // inside it. runCatching catches every exception, so it caught that one too and showed
+        // "Couldn't read your BoomDroid folder: StandaloneCoroutine was cancelled". A cancelled
+        // scan isn't an error: the newer scan is already on its way, so we pass it on and stop.
         runCatching { withContext(Dispatchers.IO) { AppData.load(context, here) } }
             .onSuccess { data = it }
-            .onFailure { toast.show("Couldn't read your BoomDroid folder: ${it.message}") }
+            .onFailure {
+                if (it is CancellationException) throw it
+                toast.show("Couldn't read your BoomDroid folder: ${it.message}")
+            }
     }
 
     /**
