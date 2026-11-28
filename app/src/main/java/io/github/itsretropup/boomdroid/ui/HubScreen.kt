@@ -95,7 +95,8 @@ fun HubScreen(
 
     // The saves are read from the folder in the background (produceState runs the block and
     // hands back its result as state). Keyed on the profiles, so they're read again after a game.
-    val saves by produceState<List<Pair<Profile, List<File>>>>(emptyList(), profiles, iwad) {
+    // null until they've been read.
+    val saves by produceState<List<Pair<Profile, List<File>>>?>(null, profiles, iwad) {
         value = if (iwad == null) emptyList() else withContext(Dispatchers.IO) {
             profiles.map { profile ->
                 profile to profile.saveFolder(data.folder, iwad).listFiles().orEmpty()
@@ -142,7 +143,7 @@ fun HubScreen(
                             game.kicker,
                             LibraryCards.plural(profiles.size, "profile"),
                             LibraryCards.plural(mods.size, "mod"),
-                            LibraryCards.plural(saves.sumOf { it.second.size }, "save"),
+                            LibraryCards.plural(saves.orEmpty().sumOf { it.second.size }, "save"),
                         ).joinToString(" · "),
                         size = 18.sp, color = BoomColors.TextDim,
                     )
@@ -389,17 +390,35 @@ private fun ModsSection(mods: List<ModFile>, profiles: List<Profile>, onImport: 
 
 // --- Saves ---------------------------------------------------------------------------
 
+/**
+ * Every section must always have something the cursor can sit on. If nothing on the screen
+ * has the cursor, Android doesn't send button presses to any of it, so even LB, RB and B stop
+ * working and the hub looks frozen (Alex found this on an empty Saves section). That's why
+ * "No saves yet" is a row you can select, not just text.
+ */
 @Composable
-private fun SavesSection(saves: List<Pair<Profile, List<File>>>, onPlay: (Profile) -> Unit, setHints: (List<Hint>) -> Unit) {
-    val first = remember { FocusRequester() }
-    var anyFocused by remember { mutableStateOf(false) }
-    LaunchedEffect(saves.isEmpty()) { setHints(if (saves.isEmpty()) emptyList() else listOf(Hint("A", "Play this profile"))) }
-    if (saves.isEmpty()) {
-        BoomText("No saves yet. They appear here once you save in a game.", size = 16.sp, color = BoomColors.TextDim)
+private fun SavesSection(saves: List<Pair<Profile, List<File>>>?, onPlay: (Profile) -> Unit, setHints: (List<Hint>) -> Unit) {
+    if (saves == null) {
+        // Still reading the folders (a moment). The cursor is placed once they're in.
+        BoomText("Reading saves…", size = 16.sp, color = BoomColors.TextDim)
         return
     }
+    LaunchedEffect(saves.isEmpty()) { setHints(if (saves.isEmpty()) emptyList() else listOf(Hint("A", "Play this profile"))) }
+    val first = remember { FocusRequester() }
+    var anyFocused by remember { mutableStateOf(false) }
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+        if (saves.isEmpty()) {
+            item {
+                ListRow(
+                    title = "No saves yet",
+                    detail = "Saves appear here, under their profile, once you save in a game",
+                    requester = first,
+                    onFocused = { anyFocused = true },
+                    onSelect = {},
+                )
+            }
+        }
         saves.forEachIndexed { group, (profile, files) ->
             item(key = "head-${profile.id}") {
                 BoomText(

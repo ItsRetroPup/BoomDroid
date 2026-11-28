@@ -41,7 +41,14 @@ import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
 import io.github.itsretropup.boomdroid.library.StorageAccess
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.ui.components.BoomText
+import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
+import io.github.itsretropup.boomdroid.ui.components.focusOutline
+import io.github.itsretropup.boomdroid.ui.components.selectable
 import io.github.itsretropup.boomdroid.ui.components.HintBar
 import io.github.itsretropup.boomdroid.ui.components.Toast
 import io.github.itsretropup.boomdroid.ui.components.ToastState
@@ -261,10 +268,7 @@ private fun Launcher(
                     Tab.Home -> {
                         val pins = remember(data) { LibraryCards.pins(data.games, data.book) }
                         if (pins.isEmpty()) {
-                            BoomText(
-                                "Nothing pinned yet. Open a game on the Games tab and press Y on a profile to pin it here.",
-                                Modifier.padding(56.dp), maxLines = 2,
-                            )
+                            NothingPinned(onShowGames = { onTab(Tab.Games) })
                         } else {
                             HomeScreen(
                                 pins, onGlow = { glow = it }, onPlay = onPlay,
@@ -283,6 +287,32 @@ private fun Launcher(
             HintBar(if (tab == Tab.Home) HomeHints else GamesHints)
         }
     }
+}
+
+/**
+ * Home with nothing pinned. It's a card you can select (A goes to the Games tab), not just
+ * text, because a screen with nothing for the cursor to sit on gets no button presses at all:
+ * LB and RB would stop working.
+ */
+@Composable
+private fun NothingPinned(onShowGames: () -> Unit) {
+    val requester = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    Column(
+        Modifier
+            .padding(56.dp)
+            .focusOutline(if (focused) 1f else 0f, corner = 16.dp)
+            .selectable(onFocusChange = { focused = it }, onSelect = onShowGames, focusRequester = requester)
+            .background(BoomColors.Surface, RoundedCornerShape(16.dp))
+            .padding(28.dp),
+    ) {
+        BoomText("Nothing pinned yet", size = 26.sp, weight = FontWeight.ExtraBold)
+        BoomText(
+            "Open a game on the Games tab and press Y on a profile to pin it here. A to go to Games.",
+            Modifier.padding(top = 8.dp), color = BoomColors.TextDim, maxLines = 2,
+        )
+    }
+    FocusOnStart(requester, key = Unit) { focused }
 }
 
 /**
