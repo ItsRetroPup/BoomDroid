@@ -5,10 +5,4 @@
     <style name="Theme.BoomDroid" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/boom_background</item>
     </style>
-
-    <!-- The engine screen: a black background and no status or navigation bar,
-         so the game gets every pixel. -->
-    <style name="Theme.BoomDroid.Engine" parent="android:Theme.Material.NoActionBar.Fullscreen">
-        <item name="android:windowBackground">@android:color/black</item>
-    </style>
 </resources>

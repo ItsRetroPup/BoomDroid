@@ -1,269 +1,72 @@
 package io.github.itsretropup.boomdroid.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.itsretropup.boomdroid.library.EntryState
-import io.github.itsretropup.boomdroid.library.GameFamily
-import kotlinx.coroutines.delay
-import io.github.itsretropup.boomdroid.library.LibraryEntry
-import io.github.itsretropup.boomdroid.library.db.Profile
-import io.github.itsretropup.boomdroid.settings.AccentChoice
-import io.github.itsretropup.boomdroid.settings.LibraryView
-import io.github.itsretropup.boomdroid.ui.theme.Accent
-import io.github.itsretropup.boomdroid.ui.theme.WithAccent
+import io.github.itsretropup.boomdroid.ui.components.BoomText
+import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
+import io.github.itsretropup.boomdroid.ui.components.Hero
+import io.github.itsretropup.boomdroid.ui.components.Hint
+import io.github.itsretropup.boomdroid.ui.components.PinCard
+import io.github.itsretropup.boomdroid.ui.components.ToastState
+
+val HomeHints = listOf(Hint("A", "Play"), Hint("X", "Open hub"), Hint("LB / RB", "Tabs"), Hint("Start", "Settings"))
 
 /**
- * The home page:
- *
- *   PINNED     [Brutal Doom] [Sigil] ...           <- profiles you pinned, one press to play
- *   GAMES      your games, as a list, cards or a grid (chosen in Settings)
- *   [Import files]  [Settings]
- *
- * Like every screen, it doesn't decide what happens; it reports what the player picked and
- * BoomDroidApp decides.
+ * The Home tab: your pinned profiles. The hero shows the one under the cursor, so pressing A
+ * starts exactly what the banner says.
+ * Works the same way as [GamesScreen]; see the comments there.
  */
 @Composable
-fun HomeScreen(
-    entries: List<LibraryEntry>,
-    profiles: List<Profile>,
-    /** The pinned profiles, in pin order. */
-    pinned: List<Profile>,
-    view: LibraryView,
-    accent: AccentChoice,
-    modCount: Int,
-    /** A short description of a profile's mods, e.g. "brutal.pk3, then music.wad". */
-    modSummary: (Profile) -> String,
-    onOpen: (LibraryEntry) -> Unit,
-    onPlayPinned: (Profile) -> Unit,
-    onImport: () -> Unit,
-    onSettings: () -> Unit,
-) {
-    // Each scrolling list's position, kept here so we can scroll it ourselves.
-    val page = rememberLazyListState()
-    val pinsRow = rememberLazyListState()
-    // One sideways row of cards per family ("Doom", "Build"), each remembering its own scroll.
-    // associateWith makes a map: DOOM -> its row's state, BUILD -> its row's state.
-    val cardsRows = GameFamily.entries.associateWith { rememberLazyListState() }
-    // While the app starts, keep every list at its start until the player presses something,
-    // so the first tile is on screen (and built) to take the cursor (see `selectable`).
-    val openedAt = LocalScreenOpenedAt.current ?: 0L
-    LaunchedEffect(Unit) {
-        PlayerInput.log("home: opened with ${entries.size} games, ${pinned.size} pinned, view $view")
-        repeat(30) {
-            if (PlayerInput.lastPressAt > openedAt) return@LaunchedEffect
-            for (list in listOf(page, pinsRow) + cardsRows.values) {
-                if (list.firstVisibleItemIndex != 0 || list.firstVisibleItemScrollOffset != 0) {
-                    PlayerInput.log("home: a list scrolled by itself; back to the start")
-                    list.scrollToItem(0)
-                }
-            }
-            delay(100)
-        }
-    }
+fun HomeScreen(onGlow: (Color) -> Unit, toast: ToastState) {
+    val pins = SampleData.pins
+    var current by remember { mutableIntStateOf(0) }
+    var anyFocused by remember { mutableStateOf(false) }
+    val pin = pins[current]
 
-    // LazyColumn only builds the rows that are on screen, and it scrolls by itself to keep the
-    // focused item visible as you move. Each `item { }` below is one row of the page.
-    LazyColumn(
-        state = page,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        if (pinned.isNotEmpty()) {
-            item(key = "pinned-label") { SectionLabel("Pinned") }
-            item(key = "pinned") {
-                // A row inside the page that scrolls sideways. contentPadding leaves room for
-                // the focused tile to grow and glow without being cut off at the edges.
-                LazyRow(
-                    state = pinsRow,
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    itemsIndexed(pinned, key = { _, p -> p.id }) { index, profile ->
-                        val entry = entries.firstOrNull { it.game == profile.game }
-                        WithAccent(accentFor(accent, profile.game)) {
-                            GameTile(
-                                picture = entry?.let { rememberArt(it, profile) },
-                                name = profile.name,
-                                over = tileName(profile.game).let { listOfNotNull(it.over, it.name).joinToString(" ") },
-                                footer = modSummary(profile),
-                                badge = "Play",
-                                nameSize = 24.sp,
-                                modifier = Modifier.size(width = 240.dp, height = 120.dp),
-                                focusFirst = index == 0,
-                                onSelect = { onPlayPinned(profile) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
+    LaunchedEffect(current) { onGlow(pin.artTop) }
 
-        // The games, under one heading per family: "Doom" (Doom, Heretic, Hexen...), then
-        // "Build" (Duke Nukem 3D, Blood, Shadow Warrior...). groupBy keeps the order the games
-        // come in, and they come in KnownGame's order, Doom family first.
-        val families = entries.groupBy { it.game.family }
-        // Put the cursor on the first game, unless there are pins (then the first pin has it).
-        val focusGames = pinned.isEmpty()
-        families.entries.forEachIndexed { familyIndex, (family, games) ->
-            val firstFamily = focusGames && familyIndex == 0
-            item(key = "label-${family.name}") { SectionLabel(family.heading) }
-            when (view) {
-                LibraryView.LIST -> itemsIndexed(games, key = { _, e -> e.game.name }) { index, entry ->
-                    val (subtitle, badge) = describe(entry, profiles.count { it.game == entry.game })
-                    WithAccent(accentFor(accent, entry.game)) {
-                        ListCard(
-                            title = entry.game.title,
-                            picture = rememberArt(entry),
-                            subtitle = subtitle,
-                            badge = badge,
-                            badgeColor = if (entry.state is EntryState.Locked) Grey else Accent,
-                            focusFirst = firstFamily && index == 0,
-                            onSelect = { onOpen(entry) },
-                        )
-                    }
-                }
-
-                LibraryView.CARDS -> item(key = "cards-${family.name}") {
-                    LazyRow(
-                        state = cardsRows.getValue(family),
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        itemsIndexed(games, key = { _, e -> e.game.name }) { index, entry ->
-                            GameEntryTile(
-                                entry, profiles, accent,
-                                modifier = Modifier.size(width = 240.dp, height = 210.dp),
-                                nameSize = 34.sp,
-                                focusFirst = firstFamily && index == 0,
-                                onOpen = onOpen,
-                            )
-                        }
-                    }
-                }
-
-                LibraryView.GRID -> item(key = "grid-${family.name}") {
-                    // BoxWithConstraints tells us how wide the page is, so we can fit as many
-                    // columns as there's room for (at least 2), each tile about 180 dp wide.
-                    BoxWithConstraints(Modifier.fillMaxWidth()) {
-                        val columns = maxOf(2, (maxWidth / 190.dp).toInt())
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            // chunked(3) turns [a, b, c, d, e] into [[a, b, c], [d, e]]: one list per row.
-                            games.chunked(columns).forEachIndexed { row, rowEntries ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    rowEntries.forEachIndexed { col, entry ->
-                                        GameEntryTile(
-                                            entry, profiles, accent,
-                                            modifier = Modifier.weight(1f).height(120.dp),
-                                            nameSize = 24.sp,
-                                            focusFirst = firstFamily && row == 0 && col == 0,
-                                            onOpen = onOpen,
-                                        )
-                                    }
-                                    // A short last row: empty space keeps its tiles the same width.
-                                    repeat(columns - rowEntries.size) { Spacer(Modifier.weight(1f)) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The last row: import and settings, side by side.
-        item(key = "tools") {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ListCard(
-                    title = "Import files",
-                    subtitle = if (modCount == 0) "WADs, PK3s, .deh patches and Build game files" else
-                        "$modCount mod${if (modCount == 1) "" else "s"} imported",
-                    badge = "+",
-                    modifier = Modifier.weight(1f),
-                    onSelect = onImport,
-                )
-                ListCard(
-                    title = "Settings",
-                    subtitle = "Colours, layout, sounds, data folder",
-                    badge = "⚙",
-                    modifier = Modifier.weight(1f),
-                    onSelect = onSettings,
-                )
-            }
-        }
-    }
-}
-
-/** One game as a tile, in its own colour. Shared by the Cards and Grid views. */
-@Composable
-private fun GameEntryTile(
-    entry: LibraryEntry,
-    profiles: List<Profile>,
-    accent: AccentChoice,
-    modifier: Modifier,
-    nameSize: TextUnit,
-    focusFirst: Boolean,
-    onOpen: (LibraryEntry) -> Unit,
-) {
-    val name = tileName(entry.game)
-    val count = profiles.count { it.game == entry.game }
-    val locked = entry.state is EntryState.Locked
-    WithAccent(accentFor(accent, entry.game)) {
-        GameTile(
-            name = name.name,
-            over = name.over,
-            picture = rememberArt(entry),
-            footer = when {
-                locked -> lockedHint(entry.game)
-                count == 0 -> engineName(entry.game.engine)
-                count == 1 -> "1 profile"
-                else -> "$count profiles"
-            },
-            badge = when (entry.state) {
-                EntryState.Bundled -> "Free"
-                is EntryState.Ready -> null
-                EntryState.Locked -> "Locked"
-            },
-            dimmed = locked,
-            nameSize = nameSize,
-            modifier = modifier,
-            focusFirst = focusFirst,
-            onSelect = { onOpen(entry) },
+    Column {
+        Hero(
+            kicker = "${pin.game} · ${pin.details}",
+            title = pin.name,
+            summary = "Last played ${pin.lastPlayed}",
+            primary = Hint("A", "Play"),
+            secondary = Hint("X", "Open ${pin.game} hub"),
         )
-    }
-}
-
-/** The List view's grey line under a game's title, and the badge on the right. */
-private fun describe(entry: LibraryEntry, profileCount: Int): Pair<String, String> {
-    val profiles = when (profileCount) {
-        0 -> ""
-        1 -> " · 1 profile"
-        else -> " · $profileCount profiles"
-    }
-    return when (val state = entry.state) {
-        EntryState.Bundled -> "Freedoom, free to play$profiles" to "Included"
-        is EntryState.Ready -> state.file.displayName + profiles to "Ready"
-        EntryState.Locked -> lockedHint(entry.game) to "Import to unlock"
+        BoomText("Pinned", Modifier.padding(start = 56.dp, top = 28.dp), weight = FontWeight.Bold)
+        val first = remember { FocusRequester() }
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            itemsIndexed(pins) { index, item ->
+                PinCard(
+                    pin = item,
+                    focusRequester = if (index == 0) first else null,
+                    onFocused = { current = index; anyFocused = true },
+                    onSelect = { toast.show("Playing arrives in milestone 2") },
+                    onX = { toast.show("The ${item.game} hub arrives in milestone 5") },
+                )
+            }
+        }
+        FocusOnStart(first, key = Unit) { anyFocused }
     }
 }

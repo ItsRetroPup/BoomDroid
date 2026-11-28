@@ -1,12 +1,11 @@
-# GitHub Actions: on every push and pull request, a fresh GitHub machine
-# builds the app and attaches the APK to the run, so you can download and
-# sideload it without building locally.
+# GitHub Actions: builds the app on a fresh GitHub machine and attaches the APK to the run.
+#
+# For now it only runs when you press "Run workflow" in the Actions tab (workflow_dispatch).
+# BoomDroid is built on Alex's MacBook day to day, because the cloud builds were slow; this
+# stays here for when we want a clean build that doesn't depend on one computer.
 name: Build APK
 
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:   # adds a "Run workflow" button in the Actions tab
 
 jobs:
@@ -15,8 +14,6 @@ jobs:
     steps:
       - name: Check out the code
         uses: actions/checkout@v4
-        with:
-          submodules: recursive   # also download SDL (third_party/SDL)
 
       - name: Install Java 17
         uses: actions/setup-java@v4
@@ -24,27 +21,11 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      # Checks every gradle-wrapper.jar in the checkout against Gradle's list of official
-      # jars, to catch a tampered one. SDL's sample project (third_party/SDL/android-project)
-      # has its own wrapper jar that isn't on that list. We never run it, so we allow exactly
-      # that one file by its SHA-256 fingerprint. Update this if an SDL upgrade changes the jar.
-      - name: Validate Gradle wrapper jars
-        uses: gradle/actions/wrapper-validation@v4
-        with:
-          allow-checksums: 2c23278a62dc9f96ab11bee897d9f53e6479d6419135e4560ce822a6431df5e5
-
-      - name: Set up Gradle (with caching)
+      # Checks gradle-wrapper.jar against Gradle's list of official jars, to catch a tampered one.
+      - name: Set up Gradle (with caching and wrapper check)
         uses: gradle/actions/setup-gradle@v4
-        with:
-          validate-wrappers: false   # already done, with the exception, in the step above
 
-      # The build machine has an Android SDK but maybe not our exact NDK and CMake,
-      # so install them (quick if they're already there). Two CMakes: 3.22.1 for the app
-      # module, 3.31.6 for the uzdoom module (see uzdoom/build.gradle.kts).
-      - name: Install NDK and CMake
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724" "cmake;3.22.1" "cmake;3.31.6" > /dev/null
-
-      # Fast checks first: the WAD detection tests run on the build machine, no phone needed.
+      # Fast checks first: unit tests run on the build machine, no handheld needed.
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 

@@ -10,7 +10,7 @@ local.properties
 .DS_Store
 # Files the build downloads (Freedoom), kept between clean builds.
 .downloads/
-# Native build output (from milestone 2 onward).
+# Native build output (C/C++ engines, from milestone 2 onward).
 .cxx/
 .externalNativeBuild/
 # Signing keys must never be committed...
