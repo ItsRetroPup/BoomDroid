@@ -132,7 +132,7 @@ fun HubScreen(
             },
     ) {
         Column(Modifier.fillMaxSize()) {
-            CrumbBar(listOf("Games", game.title))
+            CrumbBar(listOf(game.title))
             Row(Modifier.weight(1f).padding(start = 56.dp, end = 56.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
                 Cover(game, artTop, artBottom)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(18.dp)) {
