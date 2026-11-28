@@ -19,7 +19,7 @@ object UzDoom {
     fun prepare(context: Context, iwad: File): Launch {
         val engineDir = installEngineFiles(context)
         val root = ChocolateDoom.dataFolder(context)
-        val configDir = File(root, "config/uzdoom").apply { mkdirs() }
+        val configDir = File(root, "configs/uzdoom").apply { mkdirs() }
         val config = File(configDir, "uzdoom.ini")
         config.writeText(Ini.merge(if (config.exists()) config.readText() else "", "GlobalSettings", GLOBAL_SETTINGS))
         val saveDir = File(root, "saves/uzdoom/${iwad.nameWithoutExtension}").apply { mkdirs() }

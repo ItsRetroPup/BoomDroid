@@ -1,0 +1,275 @@
+package io.github.itsretropup.boomdroid.ui
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.FolderMover
+import io.github.itsretropup.boomdroid.ui.components.BoomLogo
+import io.github.itsretropup.boomdroid.ui.components.BoomText
+import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
+import io.github.itsretropup.boomdroid.ui.components.Hint
+import io.github.itsretropup.boomdroid.ui.components.HintBar
+import io.github.itsretropup.boomdroid.ui.components.focusOutline
+import io.github.itsretropup.boomdroid.ui.components.selectable
+import io.github.itsretropup.boomdroid.ui.theme.BoomColors
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Settings, opened with Start. For now it has one setting, the BoomDroid folder; milestone 7
+ * fills in the rest (Freedoom on/off, touch controls, sounds...).
+ *
+ * Changing the folder has three stages, kept in one [Stage] value:
+ *   List     the settings themselves
+ *   Browse   the [FolderBrowser], to pick the new folder
+ *   Confirm  "Move your files there?" Move my files / Just switch / Cancel
+ *   Moving   a progress line while the files move (then back to List)
+ *
+ * @param onFolderChanged told about the new folder, so the launcher scans it.
+ */
+@Composable
+fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var stage by remember { mutableStateOf<Stage>(Stage.List) }
+    var folder by remember { mutableStateOf(DataFolder.get(context)) }
+    var message by remember { mutableStateOf<String?>(null) }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(BoomColors.Background)
+            .onPreviewKeyEvent { event ->
+                // B closes Settings from the list, and cancels from the Confirm question.
+                // In the browser, the browser handles B itself (up a level), so we leave it be.
+                // While files are moving, B does nothing: stopping halfway would be messy.
+                if (event.key != Key.ButtonB || stage is Stage.Browse) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyUp) when (stage) {
+                    Stage.List -> onClose()
+                    is Stage.Confirm -> stage = Stage.List
+                    else -> Unit
+                }
+                true
+            },
+    ) {
+        Column(Modifier.fillMaxSize().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            BoomLogo(height = 48.dp)
+            Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
+                when (val now = stage) {
+                    Stage.List -> SettingsList(folder, message) { message = null; stage = Stage.Browse }
+                    Stage.Browse -> FolderBrowser(
+                        "Choose a new BoomDroid folder",
+                        onPick = { picked ->
+                            val old = folder
+                            val problem = old?.let { FolderMover.problem(it, picked) }
+                            if (problem == null) stage = Stage.Confirm(picked)
+                            problem
+                        },
+                        onCancel = { stage = Stage.List },
+                    )
+                    is Stage.Confirm -> ConfirmMove(
+                        now.target,
+                        onMove = { stage = Stage.Moving(now.target, move = true) },
+                        onSwitch = { stage = Stage.Moving(now.target, move = false) },
+                        onCancel = { stage = Stage.List },
+                    )
+                    is Stage.Moving -> MovingFiles(now, from = folder) { newFolder, result ->
+                        if (newFolder != null) {
+                            folder = newFolder
+                            onFolderChanged(newFolder)
+                        }
+                        message = result
+                        stage = Stage.List
+                    }
+                }
+            }
+            HintBar(
+                when (stage) {
+                    Stage.List -> listOf(Hint("A", "Change"), Hint("B", "Close"))
+                    Stage.Browse -> listOf(Hint("A", "Select"), Hint("B", "Up a level"))
+                    is Stage.Confirm -> listOf(Hint("A", "Select"), Hint("B", "Cancel"))
+                    is Stage.Moving -> emptyList()
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Where Settings is up to. A "sealed" class is a closed list of kinds, like an enum, except
+ * each kind can carry its own information (Confirm knows which folder you picked).
+ */
+private sealed class Stage {
+    data object List : Stage()
+    data object Browse : Stage()
+    data class Confirm(val target: File) : Stage()
+    data class Moving(val target: File, val move: Boolean) : Stage()
+}
+
+@Composable
+private fun SettingsList(folder: File?, message: String?, onChangeFolder: () -> Unit) {
+    val first = remember { FocusRequester() }
+    var focused by remember { mutableStateOf(false) }
+    Column(Modifier.width(820.dp)) {
+        BoomText("Settings", size = 38.sp, weight = FontWeight.ExtraBold)
+        BoomText("Storage", Modifier.padding(top = 26.dp, bottom = 10.dp), size = 15.sp, weight = FontWeight.Bold, color = BoomColors.Kicker)
+        SettingRow(
+            label = "BoomDroid folder",
+            value = folder?.path ?: "Not chosen",
+            detail = "Games, mods, saves and box art live here",
+            requester = first,
+            onFocus = { focused = it },
+            onSelect = onChangeFolder,
+        )
+        message?.let { BoomText(it, Modifier.padding(top = 16.dp), size = 16.sp, color = BoomColors.TextDim, maxLines = 3) }
+        BoomText(
+            "More settings arrive in milestone 7.",
+            Modifier.padding(top = 30.dp),
+            size = 15.sp,
+            color = BoomColors.TextQuiet,
+        )
+    }
+    FocusOnStart(first, key = Unit) { focused }
+}
+
+/** A setting: its name and explanation on the left, its current value on the right. */
+@Composable
+private fun SettingRow(
+    label: String,
+    value: String,
+    detail: String,
+    requester: FocusRequester?,
+    onFocus: (Boolean) -> Unit,
+    onSelect: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .focusOutline(outline, corner = 14.dp)
+            .selectable(onFocusChange = { focused = it; onFocus(it) }, onSelect = onSelect, focusRequester = requester)
+            .background(BoomColors.Surface, RoundedCornerShape(14.dp))
+            .padding(horizontal = 24.dp, vertical = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            BoomText(label, size = 21.sp, weight = FontWeight.SemiBold)
+            BoomText(detail, Modifier.padding(top = 3.dp), size = 15.sp, color = BoomColors.TextDim)
+        }
+        BoomText(value, Modifier.padding(start = 20.dp), size = 16.sp, color = BoomColors.TextDim)
+    }
+}
+
+/** "Move your files there?" with three buttons, Move first because it's what most people want. */
+@Composable
+private fun ConfirmMove(target: File, onMove: () -> Unit, onSwitch: () -> Unit, onCancel: () -> Unit) {
+    val first = remember { FocusRequester() }
+    var anyFocused by remember { mutableStateOf(false) }
+    Column(Modifier.width(820.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BoomText("Move your files there?", size = 34.sp, weight = FontWeight.ExtraBold)
+        BoomText(
+            "New folder: ${target.path}",
+            size = 17.sp, color = BoomColors.TextDim, maxLines = 2,
+        )
+        BoomText(
+            "Moving takes your games, mods, saves, settings and box art with you. Anything already in the new folder is kept, never overwritten.",
+            Modifier.padding(bottom = 10.dp),
+            size = 17.sp, color = BoomColors.TextDim, maxLines = 3,
+        )
+        ChoiceButton("Move my files", "Recommended", first, { anyFocused = true }, onMove)
+        ChoiceButton("Just switch", "Leave the old folder as it is and start the new one fresh", null, { anyFocused = true }, onSwitch)
+        ChoiceButton("Cancel", "Keep the folder you have", null, { anyFocused = true }, onCancel)
+    }
+    FocusOnStart(first, key = Unit) { anyFocused }
+}
+
+@Composable
+private fun ChoiceButton(label: String, detail: String, requester: FocusRequester?, onFocused: () -> Unit, onSelect: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onSelect, focusRequester = requester)
+            // Same look as the wizard's big button: white with dark text when the cursor is on it.
+            .background(if (focused) BoomColors.Text else BoomColors.Surface, RoundedCornerShape(14.dp))
+            .padding(horizontal = 24.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BoomText(label, Modifier.weight(1f), size = 20.sp, weight = FontWeight.Bold, color = if (focused) BoomColors.OnWhite else BoomColors.Text)
+        BoomText(detail, size = 15.sp, color = if (focused) BoomColors.OnWhite else BoomColors.TextDim)
+    }
+}
+
+/**
+ * Does the change: creates the new folder's subfolders, moves the files if asked, then
+ * remembers the new folder. [onDone] gets the new folder (null if it failed) and a message.
+ */
+@Composable
+private fun MovingFiles(stage: Stage.Moving, from: File?, onDone: (File?, String) -> Unit) {
+    val context = LocalContext.current
+    var progress by remember { mutableStateOf("Getting ready…") }
+    LaunchedEffect(stage) {
+        // Off the main thread (Dispatchers.IO), so the screen keeps drawing while files copy.
+        val outcome = runCatching {
+            withContext(Dispatchers.IO) {
+                // The new folder is only remembered at the very end, once everything has moved.
+                // If something goes wrong halfway, BoomDroid keeps using the old folder.
+                if (!DataFolder.prepare(stage.target)) error("Couldn't create folders in ${stage.target.path}.")
+                val result = if (stage.move && from != null) {
+                    FolderMover.move(from, stage.target) { done, total -> progress = "Moving files… $done of $total" }
+                } else {
+                    null
+                }
+                if (!DataFolder.choose(context, stage.target)) error("Couldn't save the new folder.")
+                result
+            }
+        }
+        outcome
+            .onSuccess { result ->
+                val note = when {
+                    result == null -> "Now using ${stage.target.path}. Your old folder was left as it was."
+                    result.skipped == 0 -> "Moved ${result.moved} files to ${stage.target.path}."
+                    else -> "Moved ${result.moved} files. ${result.skipped} were already in the new folder, so their old copies were left in ${from?.path}."
+                }
+                onDone(stage.target, note)
+            }
+            .onFailure {
+                val partly = if (stage.move) " Some files may already be in the new folder; nothing was deleted without a finished copy." else ""
+                onDone(null, "Couldn't change folder: ${it.message}. BoomDroid is still using ${from?.path}.$partly")
+            }
+    }
+    Column(Modifier.width(820.dp)) {
+        BoomText(if (stage.move) "Moving your files" else "Switching folder", size = 34.sp, weight = FontWeight.ExtraBold)
+        BoomText(progress, Modifier.padding(top = 12.dp), size = 18.sp, color = BoomColors.TextDim)
+        BoomText("Please keep BoomDroid open until this finishes.", Modifier.padding(top = 8.dp), size = 15.sp, color = BoomColors.TextQuiet)
+    }
+}

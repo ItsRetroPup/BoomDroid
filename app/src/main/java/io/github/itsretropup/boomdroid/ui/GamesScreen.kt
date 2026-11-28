@@ -27,17 +27,17 @@ val GamesHints = listOf(Hint("A", "Open hub"), Hint("B", "Home"), Hint("LB / RB"
 /**
  * The Games tab: a hero banner for the game under the cursor, and a row of box-art covers.
  *
+ * @param games the covers to show (see LibraryCards.games); never empty, "Add game" is always last.
  * @param onGlow tells BoomDroidApp which colour to tint the background with.
  * @param toast where to show "coming in a later milestone" messages.
  */
 @Composable
-fun GamesScreen(onGlow: (Color) -> Unit, toast: ToastState) {
-    val games = SampleData.games
+fun GamesScreen(games: List<GameCard>, onGlow: (Color) -> Unit, toast: ToastState) {
     // Which card the cursor is on. "remember" keeps the value between redraws;
     // "mutableIntStateOf" makes Compose redraw whatever reads it when it changes.
     var current by remember { mutableIntStateOf(0) }
     var anyFocused by remember { mutableStateOf(false) }
-    val game = games[current]
+    val game = games[current.coerceAtMost(games.lastIndex)]  // the list can shrink after a rescan
 
     // Whenever the cursor moves to another game, tint the background with its colour.
     LaunchedEffect(current) { onGlow(game.artTop) }
@@ -61,7 +61,7 @@ fun GamesScreen(onGlow: (Color) -> Unit, toast: ToastState) {
                     onFocused = { current = index; anyFocused = true },
                     onSelect = {
                         toast.show(
-                            if (item.isAddCard) "Adding games arrives in milestone 4"
+                            if (item.isAddCard) item.summary
                             else "The ${item.title} hub arrives in milestone 5",
                         )
                     },

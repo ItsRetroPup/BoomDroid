@@ -21,7 +21,4 @@ object BoomFonts {
         Font(R.font.inter_bold, FontWeight.Bold),          // 700
         Font(R.font.inter_extrabold, FontWeight.ExtraBold), // 800
     )
-
-    /** New Rocker: the Doom-style font, used ONLY for the BoomDroid logo. */
-    val NewRocker = FontFamily(Font(R.font.new_rocker))
 }

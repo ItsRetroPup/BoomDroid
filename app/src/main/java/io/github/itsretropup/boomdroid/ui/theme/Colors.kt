@@ -1,6 +1,5 @@
 package io.github.itsretropup.boomdroid.ui.theme
 
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
@@ -32,12 +31,4 @@ object BoomColors {
 
     /** The small coloured line above a hero title ("HELL ON EARTH"). */
     val Kicker = Color(0xFFFFB48A)
-
-    /**
-     * The BoomDroid logo's fire gradient, top to bottom: yellow, orange, deep red.
-     * A Brush paints with many colours at once; Compose can fill text with one.
-     */
-    val LogoFire = Brush.verticalGradient(
-        listOf(Color(0xFFFFD166), Color(0xFFFF7A1A), Color(0xFFC2340F)),
-    )
 }

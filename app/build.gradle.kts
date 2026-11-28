@@ -70,7 +70,7 @@ android {
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
         versionCode = 100  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.2.0-chocolate"  // human-readable version shown to players
+        versionName = "0.4.0-library"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket

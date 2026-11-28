@@ -3,14 +3,13 @@ package io.github.itsretropup.boomdroid.engine
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
-import android.graphics.LinearGradient
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import io.github.itsretropup.boomdroid.R
@@ -132,14 +131,11 @@ class InGameMenu(
         setTextColor(color)
     }
 
-    /** "BoomDroid" in New Rocker with the fire gradient, like the launcher's logo. */
-    private fun logo() = text("BoomDroid", 28f, R.font.new_rocker, Color.WHITE).apply {
-        val height = textSize
-        paint.shader = LinearGradient(
-            0f, 0f, 0f, height,
-            intArrayOf(0xFFFFD166.toInt(), 0xFFFF7A1A.toInt(), 0xFFC2340F.toInt()),
-            floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
-        )
+    /** The BOOMDROID wordmark, the same picture as the launcher's top bar. */
+    private fun logo() = ImageView(context).apply {
+        setImageResource(R.drawable.boomdroid_wordmark)
+        adjustViewBounds = true  // keep the picture's shape: width follows the height we set
+        layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(56))
     }
 
     /**
