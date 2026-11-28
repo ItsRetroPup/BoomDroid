@@ -18,7 +18,7 @@ class ArtTest {
         assertEquals(ArtSource.Bundled("freedoom1.webp"), Art.find(root, KnownGame.FREEDOOM1))
         assertNull(Art.find(root, KnownGame.DOOM2))
 
-        val fetched = Art.fetchedFile(root, KnownGame.FREEDOOM1).apply { parentFile.mkdirs(); writeText("x") }
+        val fetched = Art.fetchedFile(root, KnownGame.FREEDOOM1).apply { parentFile!!.mkdirs(); writeText("x") }
         assertEquals(fetched, (Art.find(root, KnownGame.FREEDOOM1) as ArtSource.OnDisk).file)
 
         val yours = File(root, "art/freedoom1.png").apply { writeText("y") }

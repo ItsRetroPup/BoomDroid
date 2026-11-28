@@ -6,7 +6,9 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ private val ROW_START = 56.dp
 fun CardRow(
     topRoom: Dp,
     verticalAlignment: Alignment.Vertical = Alignment.Bottom,
+    state: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
     val startPx = with(LocalDensity.current) { ROW_START.toPx() }
@@ -49,6 +52,7 @@ fun CardRow(
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides pivot) {
         LazyRow(
+            state = state,
             contentPadding = PaddingValues(start = ROW_START, end = ROW_START, top = topRoom, bottom = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(22.dp),
             verticalAlignment = verticalAlignment,

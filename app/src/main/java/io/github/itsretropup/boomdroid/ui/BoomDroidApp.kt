@@ -200,10 +200,16 @@ fun BoomDroidApp() {
         change { book -> book.update(started.id) { it.copy(lastPlayed = System.currentTimeMillis()) } }
     }
 
+    // Which cover the cursor was on. It lives here, not in the launcher, because the launcher is
+    // thrown away while a hub or Settings is open, and its own memory goes with it.
+    var lastCover by remember { mutableIntStateOf(0) }
+
     Box(Modifier.fillMaxSize()) {
         when (val now = screen) {
             Screen.Launcher, Screen.Settings -> Launcher(
                 current,
+                startAt = lastCover,
+                onCursor = { lastCover = it },
                 onOpenHub = { game -> screen = Screen.Hub(game) },
                 onAddGame = { importFiles(null) },
                 onOpenSettings = { screen = Screen.Settings },
@@ -267,6 +273,8 @@ fun BoomDroidApp() {
 @Composable
 private fun Launcher(
     data: AppData,
+    startAt: Int,
+    onCursor: (Int) -> Unit,
     onOpenHub: (KnownGame) -> Unit,
     onAddGame: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -297,6 +305,8 @@ private fun Launcher(
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 GamesScreen(
                     remember(data) { LibraryCards.games(data.games, data.book, data.art) },
+                    startAt = startAt,
+                    onCursor = onCursor,
                     onGlow = { glow = it },
                     onOpen = { card -> card.game?.let(onOpenHub) ?: onAddGame() },
                 )

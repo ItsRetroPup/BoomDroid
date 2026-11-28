@@ -19,14 +19,15 @@ git history before this restart.
 | 2 | Chocolate Doom, then UZDoom, start Freedoom | Done |
 | 3 | Controls in game, in-game menu, touch overlay | Done |
 | 4 | Setup wizard, library scan, new logos | Done (PR #14) |
-| 5 | Game hubs, profiles and mods | This branch |
-| 6 | Box art, pinned profiles, polish | |
+| 5 | Game hubs, profiles and mods | Done (PR #15) |
+| 6 | Box art, menu sounds, polish | This branch |
 | 7 | Settings | |
 | 8 | v0.9 beta release | |
 
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
-[milestone 4](docs/milestone-4-walkthrough.md).
+[milestone 4](docs/milestone-4-walkthrough.md),
+[milestone 5](docs/milestone-5-walkthrough.md), [milestone 6](docs/milestone-6-walkthrough.md).
 
 ## Building
 
