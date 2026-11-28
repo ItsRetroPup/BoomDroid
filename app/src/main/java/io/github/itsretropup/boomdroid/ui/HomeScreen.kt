@@ -22,17 +22,22 @@ import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hero
 import io.github.itsretropup.boomdroid.ui.components.Hint
 import io.github.itsretropup.boomdroid.ui.components.PinCard
-import io.github.itsretropup.boomdroid.ui.components.ToastState
 
-val HomeHints = listOf(Hint("A", "Play"), Hint("X", "Open hub"), Hint("LB / RB", "Tabs"), Hint("Start", "Settings"))
+val HomeHints = listOf(Hint("A", "Play"), Hint("X", "Open hub"), Hint("Y", "Unpin"), Hint("LB / RB", "Tabs"), Hint("Start", "Settings"))
 
 /**
- * The Home tab: your pinned profiles. The hero shows the one under the cursor, so pressing A
+ * The Home tab: your pinned profiles (pin one with Y in a game's hub). The hero shows the one under the cursor, so pressing A
  * starts exactly what the banner says.
  * Works the same way as [GamesScreen]; see the comments there.
  */
 @Composable
-fun HomeScreen(pins: List<PinnedProfile>, onGlow: (Color) -> Unit, toast: ToastState, onPlay: (PinnedProfile) -> Unit) {
+fun HomeScreen(
+    pins: List<PinnedProfile>,
+    onGlow: (Color) -> Unit,
+    onPlay: (PinnedProfile) -> Unit,
+    onOpenHub: (PinnedProfile) -> Unit,
+    onUnpin: (PinnedProfile) -> Unit,
+) {
     var current by remember { mutableIntStateOf(0) }
     var anyFocused by remember { mutableStateOf(false) }
     val pin = pins[current.coerceAtMost(pins.lastIndex)]  // the list can shrink after a rescan
@@ -58,7 +63,8 @@ fun HomeScreen(pins: List<PinnedProfile>, onGlow: (Color) -> Unit, toast: ToastS
                     focusRequester = if (index == 0) first else null,
                     onFocused = { current = index; anyFocused = true },
                     onSelect = { onPlay(item) },
-                    onX = { toast.show("The ${item.game} hub arrives in milestone 5") },
+                    onX = { onOpenHub(item) },
+                    onY = { onUnpin(item) },
                 )
             }
         }

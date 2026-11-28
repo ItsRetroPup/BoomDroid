@@ -107,6 +107,7 @@ fun PinCard(
     onFocused: () -> Unit,
     onSelect: () -> Unit,
     onX: () -> Unit,
+    onY: () -> Unit,
     focusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -127,6 +128,7 @@ fun PinCard(
                     onSelect = onSelect,
                     focusRequester = focusRequester,
                     onX = onX,
+                    onY = onY,
                 )
                 .clip(shape)
                 .background(Brush.linearGradient(listOf(pin.artTop, pin.artBottom)))

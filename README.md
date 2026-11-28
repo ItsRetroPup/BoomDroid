@@ -18,8 +18,8 @@ git history before this restart.
 | 1 | App skeleton: Home and Games tabs, controller focus, fonts, logo | Done |
 | 2 | Chocolate Doom, then UZDoom, start Freedoom | Done |
 | 3 | Controls in game, in-game menu, touch overlay | Done |
-| 4 | Setup wizard, library scan, new logos | This branch |
-| 5 | Game hubs, profiles and mods | |
+| 4 | Setup wizard, library scan, new logos | Done (PR #14) |
+| 5 | Game hubs, profiles and mods | This branch |
 | 6 | Box art, pinned profiles, polish | |
 | 7 | Settings | |
 | 8 | v0.9 beta release | |

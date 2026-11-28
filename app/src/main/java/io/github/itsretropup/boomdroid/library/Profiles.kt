@@ -1,0 +1,140 @@
+package io.github.itsretropup.boomdroid.library
+
+import io.github.itsretropup.boomdroid.engine.Engine
+import java.io.File
+import java.util.UUID
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * A profile: one way to play one game. "Brutal Doom" = Doom II + UZDoom + brutalv21.pk3.
+ *
+ * @Serializable asks the Kotlin serialization plugin to write the code that turns this class
+ * into JSON text and back, so we never write that by hand. Each field becomes a JSON key.
+ * Default values (= ...) are used when a key is missing, so profiles saved by an older
+ * BoomDroid still load after we add a field.
+ *
+ * @param id a random unique id. Names can repeat or change; the id never does.
+ * @param mods the load order: first loads first, and a later mod wins where two change the same thing.
+ * @param skill 1 to 5 starts a new game straight away on that skill; 0 shows the title screen as usual.
+ * @param extraArgs extra command-line words for experts, e.g. "-warp 7" or "+sv_cheats 1".
+ * @param starter one of the Classic and Modern profiles every game starts with. Their saves
+ *   stay in the folders milestones 2 to 4 used, so nothing you saved before goes missing.
+ * @param lastPlayed when it was last started, in milliseconds since 1970 (0 = never).
+ */
+@Serializable
+data class Profile(
+    val id: String = UUID.randomUUID().toString(),
+    val game: KnownGame,
+    val name: String,
+    val engine: Engine,
+    val mods: List<ModRef> = emptyList(),
+    val skill: Int = 0,
+    val extraArgs: String = "",
+    val pinned: Boolean = false,
+    val starter: Boolean = false,
+    val lastPlayed: Long = 0,
+) {
+    /** The mods that will really load: switched on, still in the folder, and loadable by this engine. */
+    fun modsToLoad(available: Map<String, ModFile>): List<ModFile> =
+        mods.filter { it.enabled }.mapNotNull { available[it.path] }.filter { it.problemWith(engine) == null }
+
+    /**
+     * This profile's saves folder, inside the BoomDroid folder. Each profile has its own:
+     * a save made with Brutal Doom won't load without it, so mixing them would fill the load
+     * menu with saves that crash. Starter profiles keep the folder they always had.
+     */
+    fun saveFolder(root: File, iwad: File): File {
+        val name = if (starter) iwad.nameWithoutExtension else "${iwad.nameWithoutExtension}-${id.take(8)}"
+        return File(root, "saves/${engine.folder}/$name")
+    }
+
+    /** A copy with a new id, for "Duplicate". Copies start unpinned and are never starters. */
+    fun duplicate(): Profile = copy(id = UUID.randomUUID().toString(), name = "$name copy", pinned = false, starter = false, lastPlayed = 0)
+}
+
+/** A mod in a profile's load order, by its path inside mods/. [enabled] = false keeps its place but skips it. */
+@Serializable
+data class ModRef(val path: String, val enabled: Boolean = true)
+
+/**
+ * Everything in profiles.json.
+ * @param startersMadeFor games that have already had their Classic and Modern profiles made,
+ *   so a starter you delete stays deleted instead of coming back on the next scan.
+ */
+@Serializable
+data class ProfileBook(
+    val version: Int = 1,
+    val startersMadeFor: Set<KnownGame> = emptySet(),
+    val profiles: List<Profile> = emptyList(),
+) {
+    fun forGame(game: KnownGame): List<Profile> = profiles.filter { it.game == game }
+
+    /** Replaces the profile with the same id, or adds it at the end if it's new. */
+    fun put(profile: Profile): ProfileBook =
+        if (profiles.any { it.id == profile.id }) copy(profiles = profiles.map { if (it.id == profile.id) profile else it })
+        else copy(profiles = profiles + profile)
+
+    fun remove(id: String): ProfileBook = copy(profiles = profiles.filterNot { it.id == id })
+
+    fun update(id: String, change: (Profile) -> Profile): ProfileBook =
+        copy(profiles = profiles.map { if (it.id == id) change(it) else it })
+
+    /**
+     * Gives every game in [games] its Classic (Chocolate Doom) and Modern (UZDoom) profiles,
+     * the first time that game is found. Modern starts pinned, so Home has something on it.
+     */
+    fun withStarters(games: Collection<KnownGame>): ProfileBook {
+        val new = games.filter { it !in startersMadeFor }
+        if (new.isEmpty()) return this
+        val starters = new.flatMap { game ->
+            listOf(
+                Profile(game = game, name = "Classic", engine = Engine.CHOCOLATE_DOOM, starter = true),
+                Profile(game = game, name = "Modern", engine = Engine.UZDOOM, starter = true, pinned = true),
+            )
+        }
+        return copy(startersMadeFor = startersMadeFor + new, profiles = profiles + starters)
+    }
+}
+
+/**
+ * Reads and writes profiles.json, kept in the BoomDroid folder's configs/.
+ *
+ * Why a JSON file and not a database (the plan said Room)? Profiles are a short list, and a
+ * plain file in the BoomDroid folder travels with everything else: back the folder up, or
+ * move it to an SD card, and your profiles come too. You can even open it in a text editor.
+ */
+object ProfileStore {
+
+    private val json = Json {
+        prettyPrint = true          // one key per line, readable in a text editor
+        ignoreUnknownKeys = true    // a file from a newer BoomDroid still loads
+        encodeDefaults = true       // write every field, even ones left at their default
+    }
+
+    fun file(folder: File) = File(folder, "configs/profiles.json")
+
+    /** The saved profiles, or an empty book if there's no file yet (or it can't be read). */
+    fun load(folder: File): ProfileBook {
+        val file = file(folder)
+        if (!file.exists()) return ProfileBook()
+        return runCatching { json.decodeFromString<ProfileBook>(file.readText()) }.getOrElse {
+            // A broken file (cut short, edited by hand) is kept aside rather than overwritten,
+            // so nothing is lost; BoomDroid then starts with fresh starter profiles.
+            file.renameTo(File(file.parentFile, "profiles.broken-${System.currentTimeMillis()}.json"))
+            ProfileBook()
+        }
+    }
+
+    /** Writes [book]. Written to a temporary file first and then renamed, so a crash can't leave half a file. */
+    fun save(folder: File, book: ProfileBook) {
+        val file = file(folder)
+        file.parentFile?.mkdirs()
+        val partial = File(file.parentFile, "profiles.json.partial")
+        partial.writeText(json.encodeToString(ProfileBook.serializer(), book))
+        if (!partial.renameTo(file)) {
+            file.delete()
+            partial.renameTo(file)
+        }
+    }
+}

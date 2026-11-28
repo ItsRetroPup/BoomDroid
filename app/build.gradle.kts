@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.application)  // "this module produces an installable APK"
     alias(libs.plugins.kotlin.android)       // compile Kotlin for Android
     alias(libs.plugins.kotlin.compose)       // the Compose compiler, which turns @Composable functions into UI code
+    alias(libs.plugins.kotlin.serialization) // writes the JSON code for classes marked @Serializable (profiles)
 }
 
 // --- Freedoom -------------------------------------------------------------------------
@@ -70,7 +71,7 @@ android {
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
         versionCode = 100  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.4.0-library"  // human-readable version shown to players
+        versionName = "0.5.0-profiles"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket
@@ -149,6 +150,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread
+    implementation(libs.kotlinx.serialization.json)   // profiles.json: your profiles, saved in the BoomDroid folder
 
     // The BOM sets versions, so the Compose libraries below don't need their own.
     implementation(platform(libs.androidx.compose.bom))

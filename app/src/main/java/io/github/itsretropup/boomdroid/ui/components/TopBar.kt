@@ -51,6 +51,30 @@ fun TopBar(selected: Tab) {
 }
 
 /**
+ * The top strip inside a game: the logo, then where you are ("Doom II · New profile"), with
+ * the clock and battery on the right. The last crumb is white, the rest dim.
+ */
+@Composable
+fun CrumbBar(crumbs: List<String>) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .padding(horizontal = 56.dp),
+    ) {
+        Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BoomLogo(height = 34.dp)
+            crumbs.forEachIndexed { index, crumb ->
+                val last = index == crumbs.lastIndex
+                BoomText("·", color = BoomColors.TextDim)
+                BoomText(crumb, weight = if (last) FontWeight.SemiBold else FontWeight.Normal, color = if (last) BoomColors.Text else BoomColors.TextDim)
+            }
+        }
+        StatusText(Modifier.align(Alignment.CenterEnd))
+    }
+}
+
+/**
  * The BOOMDROID wordmark (a picture: res/drawable-nodpi/boomdroid_wordmark.webp).
  * painterResource loads a picture from the app's resources; setting only the height lets the
  * width follow the picture's own shape. contentDescription is what a screen reader says.

@@ -24,18 +24,28 @@ object WadInspector {
 
     /** The game in [file], or null if it isn't an IWAD of a game BoomDroid plays. */
     fun identify(file: File): KnownGame? {
+        val (type, lumps) = read(file) ?: return null
+        return if (type == "IWAD") identify(lumps) else null
+    }
+
+    /** The lump names in any WAD, a game (IWAD) or a mod (PWAD), or null if it isn't a WAD. */
+    fun lumpNames(file: File): Set<String>? = read(file)?.second
+
+    /** The WAD's type ("IWAD" or "PWAD") and its lump names, or null if it isn't a WAD. */
+    private fun read(file: File): Pair<String, Set<String>>? {
         if (file.length() < 12) return null
         RandomAccessFile(file, "r").use { raf ->
             val header = ByteArray(12)
             raf.readFully(header)
-            if (String(header, 0, 4, Charsets.US_ASCII) != "IWAD") return null
+            val type = String(header, 0, 4, Charsets.US_ASCII)
+            if (type != "IWAD" && type != "PWAD") return null
             // WAD numbers are little-endian (lowest byte first), the PC's byte order in 1993.
             val numbers = ByteBuffer.wrap(header, 4, 8).order(ByteOrder.LITTLE_ENDIAN)
             val lumpCount = numbers.int
             val directoryOffset = numbers.int.toLong() and 0xFFFFFFFFL
             // A damaged file could claim billions of lumps; check before trusting the numbers.
-            if (lumpCount <= 0 || directoryOffset + lumpCount * 16L > raf.length()) return null
-            return identify(readLumpNames(raf, lumpCount, directoryOffset))
+            if (lumpCount < 0 || directoryOffset + lumpCount * 16L > raf.length()) return null
+            return type to readLumpNames(raf, lumpCount, directoryOffset)
         }
     }
 

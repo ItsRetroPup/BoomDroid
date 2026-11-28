@@ -5,7 +5,7 @@ package io.github.itsretropup.boomdroid.engine
  * if you'd typed them in a terminal on a PC.
  *
  * Plain Kotlin with no Android code, so the unit tests can check the exact list on your
- * computer (see CommandLineTest). Mods (-file, -deh) join in milestone 5.
+ * computer (see CommandLineTest).
  */
 object CommandLine {
 
@@ -16,13 +16,19 @@ object CommandLine {
      *  -extraconfig  its extended settings file (Chocolate Doom's own additions)
      *  -savedir      where to keep saved games
      */
-    fun chocolateDoom(iwad: String, mainConfig: String, extraConfig: String, saveDir: String): List<String> =
+    fun chocolateDoom(
+        iwad: String,
+        mainConfig: String,
+        extraConfig: String,
+        saveDir: String,
+        content: List<String> = emptyList(),
+    ): List<String> =
         listOf(
             "-iwad", iwad,
             "-config", mainConfig,
             "-extraconfig", extraConfig,
             "-savedir", saveDir,
-        )
+        ) + content
 
     /**
      * UZDoom's options. Almost the same as Chocolate Doom's:
@@ -33,7 +39,7 @@ object CommandLine {
      *             write to its own rotating slots straight away, with no "pick a slot" or
      *             "overwrite?" question, so the in-game menu's Quick save is one press.
      */
-    fun uzdoom(iwad: String, config: String, saveDir: String, exec: String?): List<String> = buildList {
+    fun uzdoom(iwad: String, config: String, saveDir: String, exec: String?, content: List<String> = emptyList()): List<String> = buildList {
         // buildList: start with an empty list, add() to it, get a read-only List at the end.
         add("-iwad"); add(iwad)
         add("-config"); add(config)
@@ -42,5 +48,45 @@ object CommandLine {
             add("-exec"); add(exec)
         }
         add("+set"); add("quicksaverotation"); add("1")
+        addAll(content)
+    }
+
+    /**
+     * A profile's part of the command line, the same words for both engines:
+     *  -file a.wad b.pk3   the mods, in load order (a later one wins where two change the same thing)
+     *  -deh x.deh          DeHackEd patches, which load differently from WADs
+     *  -skill 4            start a new game straight away on that skill (1 = I'm too young to die,
+     *                      5 = Nightmare!), skipping the title screen. 0 means don't add it.
+     * and then the profile's own extra words, last, so they can override anything before them.
+     */
+    fun content(files: List<String>, patches: List<String>, skill: Int, extra: String): List<String> = buildList {
+        if (files.isNotEmpty()) { add("-file"); addAll(files) }
+        if (patches.isNotEmpty()) { add("-deh"); addAll(patches) }
+        if (skill in 1..5) { add("-skill"); add(skill.toString()) }
+        addAll(split(extra))
+    }
+
+    /**
+     * Splits typed text into words the way a terminal does: spaces separate words, and
+     * "double quotes" keep spaces inside one word. `-warp 7 +name "Doom Guy"` gives
+     * [-warp, 7, +name, Doom Guy].
+     */
+    fun split(text: String): List<String> {
+        val words = mutableListOf<String>()
+        val word = StringBuilder()
+        var quoted = false
+        var started = false  // so "" still counts as an (empty) word
+        for (c in text) {
+            when {
+                c == '"' -> { quoted = !quoted; started = true }
+                c.isWhitespace() && !quoted -> {
+                    if (started) words += word.toString()
+                    word.clear(); started = false
+                }
+                else -> { word.append(c); started = true }
+            }
+        }
+        if (started) words += word.toString()
+        return words
     }
 }
