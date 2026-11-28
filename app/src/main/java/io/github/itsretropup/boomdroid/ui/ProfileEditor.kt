@@ -215,6 +215,7 @@ fun ProfileEditor(
                             onChange = { draft = it },
                             onPickUp = { moving = it },
                             setHints = { hints = it },
+                            onNext = { step = EditStep.Options },
                         )
                         EditStep.Options -> OptionsStep(
                             draft, editing = original != null,
@@ -222,12 +223,14 @@ fun ProfileEditor(
                             onTyping = { typing = it },
                             onDuplicate = { onDuplicate(draft) },
                             onDelete = { onDelete(draft) },
+                            onNext = { step = EditStep.Art },
                         )
                         EditStep.Art -> ArtStep(
                             draft, data,
                             onTyping = { typing = it },
                             onChanged = onArtChanged,
                             setHints = { hints = it },
+                            onNext = { step = EditStep.Name },
                         )
                         EditStep.Name -> NameStep(
                             draft, suggestion = suggestedName(draft, data, taken),
@@ -404,6 +407,7 @@ private fun ModsStep(
     onChange: (Profile) -> Unit,
     onPickUp: (Int) -> Unit,
     setHints: (List<Hint>) -> Unit,
+    onNext: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
@@ -411,7 +415,10 @@ private fun ModsStep(
     val available = data.modsFor(draft.game).filter { it.path !in chosen }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        BoomText("Pick mods and their order", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BoomText("Pick mods and their order", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            NextButton(onNext) { setHints(listOf(Hint("A", "Next step"))) }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             // Left column: this profile's load order.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -567,6 +574,7 @@ private fun OptionsStep(
     onTyping: (Boolean) -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onNext: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
@@ -574,7 +582,10 @@ private fun OptionsStep(
     var confirmDelete by remember { mutableStateOf(false) }
 
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            NextButton(onNext) { confirmDelete = false }
+        }
         OptionRow(
             "Start on skill", SKILLS[draft.skill.coerceIn(0, 5)],
             "A to change. A skill skips the title screen and starts a new game straight away.",
@@ -737,6 +748,7 @@ private fun ArtStep(
     onTyping: (Boolean) -> Unit,
     onChanged: () -> Unit,
     setHints: (List<Hint>) -> Unit,
+    onNext: () -> Unit,
 ) {
     // Bumps when the cover file changes, so the preview below is read again.
     var version by remember { mutableIntStateOf(0) }
@@ -750,6 +762,7 @@ private fun ArtStep(
                 draft.name.ifBlank { draft.game.title }, top, bottom, art,
                 Modifier.width(170.dp).aspectRatio(2f / 3f).clip(RoundedCornerShape(12.dp)),
             )
+            NextButton(onNext) { setHints(listOf(Hint("A", "Next step"))) }
         }
         Column(Modifier.weight(1f)) {
             BoxArtSection(
@@ -789,6 +802,25 @@ private fun NameStep(
         SaveButton(onSave)
     }
     FocusOnStart(first, key = Unit) { anyFocused }
+}
+
+/**
+ * "Next ›": goes to the next step without the shoulder buttons. White when the cursor is on it,
+ * like the other big buttons. [onFocused] lets the step set its hint bar.
+ */
+@Composable
+private fun NextButton(onNext: () -> Unit, onFocused: () -> Unit = {}) {
+    var focused by remember { mutableStateOf(false) }
+    BoomText(
+        "Next  ›",
+        Modifier
+            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onNext)
+            .background(if (focused) BoomColors.Text else BoomColors.Surface, RoundedCornerShape(14.dp))
+            .padding(horizontal = 28.dp, vertical = 12.dp),
+        size = 20.sp,
+        weight = FontWeight.Bold,
+        color = if (focused) BoomColors.OnWhite else BoomColors.Text,
+    )
 }
 
 /** The big "Save profile" button: white when the cursor is on it, like the wizard's buttons. */
