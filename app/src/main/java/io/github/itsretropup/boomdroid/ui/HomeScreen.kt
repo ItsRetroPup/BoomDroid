@@ -1,10 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -20,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.ui.components.BoomText
+import io.github.itsretropup.boomdroid.ui.components.CardRow
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hero
 import io.github.itsretropup.boomdroid.ui.components.Hint
@@ -52,11 +50,9 @@ fun HomeScreen(onGlow: (Color) -> Unit, toast: ToastState) {
         )
         BoomText("Pinned", Modifier.padding(start = 56.dp, top = 28.dp), weight = FontWeight.Bold)
         val first = remember { FocusRequester() }
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
+        // CardRow (a LazyRow) only builds the cards that are on screen, so a big library stays
+        // fast, and scrolls so the focused card glides to the start of the row.
+        CardRow(topRoom = 24.dp, verticalAlignment = Alignment.Top) {
             itemsIndexed(pins) { index, item ->
                 PinCard(
                     pin = item,

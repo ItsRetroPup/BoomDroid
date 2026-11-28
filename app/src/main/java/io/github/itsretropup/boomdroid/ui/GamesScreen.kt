@@ -1,9 +1,6 @@
 package io.github.itsretropup.boomdroid.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,6 +15,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.itsretropup.boomdroid.ui.components.CoverCard
+import io.github.itsretropup.boomdroid.ui.components.CardRow
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hero
 import io.github.itsretropup.boomdroid.ui.components.Hint
@@ -53,16 +51,9 @@ fun GamesScreen(onGlow: (Color) -> Unit, toast: ToastState) {
             secondary = null,
         )
         val first = remember { FocusRequester() }
-        // LazyRow only builds the cards that are on screen, so a library of 50 games stays fast.
-        // It also scrolls by itself to keep the focused card visible.
-        LazyRow(
-            // The vertical padding leaves room for the outline, which is drawn outside the card
-            // and would otherwise be cut off by the row's edges.
-            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
-            verticalAlignment = Alignment.Bottom,
-            modifier = Modifier,
-        ) {
+        // CardRow (a LazyRow) only builds the cards that are on screen, so a big library stays
+        // fast, and scrolls so the focused card glides to the start of the row.
+        CardRow(topRoom = 40.dp, verticalAlignment = Alignment.Bottom) {
             itemsIndexed(games) { index, item ->
                 CoverCard(
                     game = item,

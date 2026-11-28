@@ -1,6 +1,5 @@
 package io.github.itsretropup.boomdroid.ui.components
 
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -22,8 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.ui.GameCard
@@ -35,10 +35,15 @@ private const val FOCUS_MS = 160
 
 /**
  * A base game's box-art card on the Games tab: portrait 2:3, like Steam's library art.
- * The focused card grows a little wider (150 to 186) and gets the white outline.
+ * The focused card grows 12% and gets the white outline.
  *
  * animate...AsState: give it a target value, and it moves smoothly there over FOCUS_MS
  * milliseconds whenever the target changes, redrawing each frame.
+ *
+ * Why graphicsLayer scale and not a bigger width? Changing the width changes the LAYOUT:
+ * every card after it shifts along, and the row has to re-scroll mid-animation, which made
+ * the row jump (Alex spotted it on the Thor). graphicsLayer only changes how the card is
+ * DRAWN, like zooming a photo: its space in the row stays the same, so nothing else moves.
  */
 @Composable
 fun CoverCard(
@@ -48,14 +53,15 @@ fun CoverCard(
     focusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val width by animateDpAsState(if (focused) 186.dp else 150.dp, tween(FOCUS_MS), label = "width")
+    val grow by animateFloatAsState(if (focused) 1.12f else 1f, tween(FOCUS_MS), label = "grow")
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS), label = "outline")
     val shape = RoundedCornerShape(12.dp)
 
     Box(
         Modifier
-            .width(width)
+            .width(160.dp)
             .aspectRatio(2f / 3f)               // height follows width: always box-art shaped
+            .growFromBottom(grow)
             .focusOutline(outline, corner = 12.dp)
             .selectable(
                 onFocusChange = { isFocused -> focused = isFocused; if (isFocused) onFocused() },
@@ -73,7 +79,7 @@ fun CoverCard(
             // Placeholder cover until real box art arrives (milestone 6): the title on a gradient.
             BoomText(
                 game.title.uppercase(),
-                size = if (focused) 24.sp else 19.sp,
+                size = 20.sp,
                 weight = FontWeight.ExtraBold,
                 maxLines = 3,
             )
@@ -104,7 +110,8 @@ fun PinCard(
     focusRequester: FocusRequester? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val width: Dp by animateDpAsState(if (focused) 300.dp else 256.dp, tween(FOCUS_MS), label = "width")
+    val grow by animateFloatAsState(if (focused) 1.08f else 1f, tween(FOCUS_MS), label = "grow")
+    val width = 256.dp
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS), label = "outline")
     val shape = RoundedCornerShape(12.dp)
 
@@ -113,6 +120,7 @@ fun PinCard(
             Modifier
                 .width(width)
                 .aspectRatio(16f / 9f)
+                .growFromBottom(grow)
                 .focusOutline(outline, corner = 12.dp)
                 .selectable(
                     onFocusChange = { isFocused -> focused = isFocused; if (isFocused) onFocused() },
@@ -130,4 +138,15 @@ fun PinCard(
         BoomText(pin.name, Modifier.width(width), weight = FontWeight.Bold)
         BoomText(pin.details, Modifier.width(width), size = 14.sp, color = BoomColors.TextQuiet)
     }
+}
+
+/**
+ * Draws the card [scale] times bigger, growing upwards from its bottom-centre so the cards
+ * stay lined up along the bottom. It goes before the outline in the chain, so the outline
+ * grows with the card.
+ */
+private fun Modifier.growFromBottom(scale: Float): Modifier = graphicsLayer {
+    scaleX = scale
+    scaleY = scale
+    transformOrigin = TransformOrigin(0.5f, 1f)  // (0.5, 1) = middle of the bottom edge
 }
