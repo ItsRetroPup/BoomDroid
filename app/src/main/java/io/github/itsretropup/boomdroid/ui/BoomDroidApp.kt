@@ -43,6 +43,7 @@ fun BoomDroidApp() {
     var tab by remember { mutableStateOf(Tab.Home) }
     var glow by remember { mutableStateOf(BoomColors.Background) }
     val toast = remember { ToastState() }
+    val play = rememberPlay(toast)
 
     // Fade between glow colours instead of jumping, as the cursor moves.
     val glowNow by animateColorAsState(glow, tween(400), label = "glow")
@@ -71,7 +72,7 @@ fun BoomDroidApp() {
             // builds the new one, which puts the cursor on its first card (FocusOnStart).
             Box(Modifier.weight(1f)) {
                 when (tab) {
-                    Tab.Home -> HomeScreen(onGlow = { glow = it }, toast = toast)
+                    Tab.Home -> HomeScreen(onGlow = { glow = it }, toast = toast, onPlay = play)
                     Tab.Games -> GamesScreen(onGlow = { glow = it }, toast = toast)
                 }
             }

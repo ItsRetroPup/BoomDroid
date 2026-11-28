@@ -32,7 +32,7 @@ val HomeHints = listOf(Hint("A", "Play"), Hint("X", "Open hub"), Hint("LB / RB",
  * Works the same way as [GamesScreen]; see the comments there.
  */
 @Composable
-fun HomeScreen(onGlow: (Color) -> Unit, toast: ToastState) {
+fun HomeScreen(onGlow: (Color) -> Unit, toast: ToastState, onPlay: (PinnedProfile) -> Unit) {
     val pins = SampleData.pins
     var current by remember { mutableIntStateOf(0) }
     var anyFocused by remember { mutableStateOf(false) }
@@ -58,7 +58,7 @@ fun HomeScreen(onGlow: (Color) -> Unit, toast: ToastState) {
                     pin = item,
                     focusRequester = if (index == 0) first else null,
                     onFocused = { current = index; anyFocused = true },
-                    onSelect = { toast.show("Playing arrives in milestone 2") },
+                    onSelect = { onPlay(item) },
                     onX = { toast.show("The ${item.game} hub arrives in milestone 5") },
                 )
             }

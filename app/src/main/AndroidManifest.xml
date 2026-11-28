@@ -1,14 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The manifest tells Android what is inside the APK: its screens (activities),
      the hardware it needs, and how it appears in the launcher.
-     Milestone 1 is just the launcher's look, so there are no permissions yet. Storage access
-     arrives with the setup wizard (milestone 4). -->
+     No storage permission yet: until the setup wizard (milestone 4), BoomDroid keeps its
+     files in its own app folder, which needs none. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Handhelds have touch screens and gamepads, but BoomDroid REQUIRES neither,
          so it still installs on a phone. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <!-- SDL draws the game with OpenGL ES 2.0. Every handheld has it. -->
+    <uses-feature android:glEsVersion="0x00020000" />
+    <!-- SDL can rumble controllers. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
@@ -18,6 +22,11 @@
         android:theme="@style/Theme.BoomDroid"
         android:isGame="true"
         android:appCategory="game">
+
+        <!-- Settings for SDL, read when the engine starts (SDL_ENV.<name> becomes the
+             environment variable <name>). TRAP_BACK_BUTTON=1: Android's Back gesture goes to
+             the game instead of closing it mid-level. You quit from the game's own menu. -->
+        <meta-data android:name="SDL_ENV.SDL_ANDROID_TRAP_BACK_BUTTON" android:value="1" />
 
         <!-- The launcher.
              exported="true": the device's home screen may start it.
@@ -34,6 +43,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- The engine screen (Chocolate Doom now, UZDoom next).
+             process=":engine": runs in a separate process, so a crash or exit in the C code
+               can't take the launcher down with it.
+             exported="false": only BoomDroid itself may start it.
+             preferMinimalPostProcessing: asks a connected TV for "game mode" (less lag).
+             configChanges: SDL copes with these itself. -->
+        <activity
+            android:name=".engine.EngineActivity"
+            android:process=":engine"
+            android:exported="false"
+            android:theme="@style/Theme.BoomDroid.Engine"
+            android:screenOrientation="sensorLandscape"
+            android:preferMinimalPostProcessing="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation" />
     </application>
 
 </manifest>

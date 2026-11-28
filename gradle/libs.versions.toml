@@ -8,6 +8,7 @@ kotlin = "2.2.0"
 coreKtx = "1.16.0"
 activityCompose = "1.10.1"
 composeBom = "2025.06.00"      # "Bill of materials": picks matching versions for all Compose libraries
+coroutines = "1.10.2"          # Kotlin coroutines: easy background work (copying Freedoom)
 junit = "4.13.2"               # unit tests that run on your computer, no handheld needed
 
 [libraries]
@@ -18,6 +19,7 @@ androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 
 [plugins]
