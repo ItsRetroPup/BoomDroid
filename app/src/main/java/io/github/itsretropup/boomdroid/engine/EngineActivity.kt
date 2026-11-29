@@ -97,7 +97,7 @@ class EngineActivity : BoomSDLActivity() {
                     refreshTouchControls()
                     closeMenu()
                 },
-                InGameMenu.Action({ "Quit to BoomDroid" }, danger = true) { quitToHome() },
+                InGameMenu.Action({ "Quit game" }, danger = true) { quitToHome() },
             ),
             onBack = ::closeMenu,
         )
