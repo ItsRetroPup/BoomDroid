@@ -1,8 +1,8 @@
 package io.github.itsretropup.boomdroid.engine
 
 import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
+import org.junit.Test
+import org.junit.Assert.assertEquals
 
 class GameTest {
     private fun folder(vararg names: String): File =
