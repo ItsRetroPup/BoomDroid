@@ -9,10 +9,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.itsretropup.boomdroid.engine.ChocolateDoom
+import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.engine.Engine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.Game
+import io.github.itsretropup.boomdroid.engine.Raze
 import io.github.itsretropup.boomdroid.engine.UzDoom
+import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import kotlinx.coroutines.Dispatchers
@@ -73,8 +76,12 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                         title = title, subtitle = subtitle,
                                     )
                                 }
-                                // No profile can pick Raze yet: Build games arrive in a later milestone.
-                                Engine.RAZE -> error("Build games can't be started from a profile yet (coming in the next update)")
+                                Engine.RAZE -> Raze.prepare(
+                                    context, latest.folder, iwad, profile.game,
+                                    // Every Build game's folder: an add-on needs its main game's files too.
+                                    latest.games.filter { it.game.family == GameFamily.BUILD }.mapNotNull { it.file.parentFile },
+                                    game.saveDir, CommandLine.split(profile.extraArgs), title, subtitle,
+                                )
                             }
                         }
                         onStarted(profile)

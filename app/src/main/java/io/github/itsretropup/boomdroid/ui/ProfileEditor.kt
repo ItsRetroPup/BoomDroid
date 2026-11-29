@@ -641,15 +641,20 @@ private fun OptionsStep(
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }
         }
-        OptionRow(
-            "Start on skill", SKILLS[draft.skill.coerceIn(0, 5)],
-            "A to change. A skill skips the title screen and starts a new game straight away.",
-            requester = first, onFocused = { anyFocused = true; confirmDelete = false },
-        ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
+        // Doom's five skill names: Build games have their own, which arrive with their options (milestone R5).
+        if (draft.game.family == GameFamily.DOOM) {
+            OptionRow(
+                "Start on skill", SKILLS[draft.skill.coerceIn(0, 5)],
+                "A to change. A skill skips the title screen and starts a new game straight away.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
+        }
         TextOption(
             "Extra arguments", draft.extraArgs, placeholder = "None (for experts: e.g. -warp 7)",
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
+            // The first row gets the cursor: the skill row, or this one when there is no skill row.
+            requester = if (draft.game.family == GameFamily.DOOM) null else first,
         )
         if (editing) {
             OptionRow("Duplicate profile", "", "Makes a copy you can change without touching this one", onFocused = { confirmDelete = false }, onSelect = onDuplicate)

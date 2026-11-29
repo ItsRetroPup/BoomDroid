@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.library.KnownGame
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -44,11 +45,33 @@ class CommandLineTest {
     fun razeNamesTheGameByFolderAndFile() {
         assertEquals(
             listOf("-iwad", "Blood/BLOOD.RFF", "-config", "/c/raze.ini", "-savedir", "/s", "-exec", "/c/pad.cfg"),
-            CommandLine.raze("/sdcard/BoomDroid/iwads/Blood/BLOOD.RFF", "/c/raze.ini", "/s", "/c/pad.cfg"),
+            CommandLine.raze(KnownGame.BLOOD, "/sdcard/BoomDroid/iwads/Blood/BLOOD.RFF", "/c/raze.ini", "/s", "/c/pad.cfg"),
         )
         assertEquals(
             listOf("-iwad", "Rides/REDNECK.GRP", "-config", "/c", "-savedir", "/s"),
-            CommandLine.raze("/x/Rides/REDNECK.GRP", "/c", "/s", null),
+            CommandLine.raze(KnownGame.REDNECK_RIDES_AGAIN, "/x/Rides/REDNECK.GRP", "/c", "/s", null),
+        )
+    }
+
+    /** The two add-ons that live inside their main game's folder start with their own switch. */
+    @Test
+    fun razeStartsInFolderAddOnsWithTheirOwnSwitch() {
+        assertEquals(
+            listOf("-cryptic", "-config", "/c", "-savedir", "/s"),
+            CommandLine.raze(KnownGame.BLOOD_CRYPTIC, "/x/Blood/cryptic.zip", "/c", "/s", null),
+        )
+        assertEquals(
+            listOf("-route66", "-config", "/c", "-savedir", "/s"),
+            CommandLine.raze(KnownGame.REDNECK_ROUTE66, "/x/Redneck/GAME66.CON", "/c", "/s", null),
+        )
+    }
+
+    /** The profile's own extra words come last, so they can override anything before them. */
+    @Test
+    fun razeAddsTheProfilesExtraWordsLast() {
+        assertEquals(
+            listOf("-iwad", "Duke3d/DUKE3D.GRP", "-config", "/c", "-savedir", "/s", "-nomonsters"),
+            CommandLine.raze(KnownGame.DUKE3D, "/x/Duke3d/DUKE3D.GRP", "/c", "/s", null, listOf("-nomonsters")),
         )
     }
 }

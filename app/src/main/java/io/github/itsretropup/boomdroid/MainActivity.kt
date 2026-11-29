@@ -1,7 +1,6 @@
 package io.github.itsretropup.boomdroid
 
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,9 +11,6 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import java.io.File
-import io.github.itsretropup.boomdroid.engine.ChocolateDoom
-import io.github.itsretropup.boomdroid.engine.Raze
 import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.UiSounds
@@ -39,7 +35,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         goFullScreen()
         UiSounds.init(this)
-        if (savedInstanceState == null) debugLaunchRaze(intent)
         // Only on a fresh start: if Android rebuilds this screen later, the same Intent comes
         // back with it, and the game must not start a second time.
         if (savedInstanceState == null) launchRequest = requestFrom(intent)
@@ -58,21 +53,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         launchRequest = requestFrom(intent)
-    }
-
-    /**
-     * Milestone R1's test door (see [Raze.debugIntent]): starts a Build game from a file path,
-     * for testing over adb. Only in debug builds; a normal install ignores it.
-     */
-    private fun debugLaunchRaze(intent: Intent?) {
-        if (intent?.action != Raze.DEBUG_ACTION) return
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
-        val game = intent.getStringExtra(Raze.DEBUG_EXTRA_GAME)?.let(::File) ?: return
-        // File work, so off the main thread; the Intent is started back on it.
-        Thread {
-            val engineIntent = Raze.debugIntent(this, game, ChocolateDoom.dataFolder(this))
-            runOnUiThread { startActivity(engineIntent) }
-        }.start()
     }
 
     private fun launchHandled() {

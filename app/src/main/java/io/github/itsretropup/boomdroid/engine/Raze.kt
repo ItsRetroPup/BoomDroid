@@ -2,6 +2,7 @@ package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
 import android.content.Intent
+import io.github.itsretropup.boomdroid.library.KnownGame
 import java.io.File
 
 /**
@@ -15,17 +16,21 @@ import java.io.File
 object Raze {
 
     /**
-     * Gets everything ready to play the game whose main file is [gameFile] (BLOOD.RFF,
+     * Gets everything ready to play [game], whose main file is [gameFile] (BLOOD.RFF,
      * DUKE3D.GRP...), and returns the Intent that opens the game screen.
      *
      * [gameFolders] are the folders of *all* your Build games, because an add-on such as
      * Duke It Out in D.C. also needs Duke Nukem 3D's own files, which may sit in another folder.
+     * [saveDir] is this profile's own saves folder. [extraArgs] are the profile's extra words.
      */
     fun prepare(
         context: Context,
         root: File,
         gameFile: File,
+        game: KnownGame,
         gameFolders: Collection<File>,
+        saveDir: File,
+        extraArgs: List<String>,
         title: String,
         subtitle: String,
     ): Intent {
@@ -49,12 +54,14 @@ object Raze {
         )
         config.writeText(text)
 
-        val saveDir = File(root, "saves/raze/${gameFile.parentFile?.name ?: "game"}").apply { mkdirs() }
+        saveDir.mkdirs()
         val args = CommandLine.raze(
+            game = game,
             gameFile = gameFile.absolutePath,
             config = config.absolutePath,
             saveDir = saveDir.absolutePath,
             exec = controlsFile(configDir).absolutePath,
+            extra = extraArgs,
         )
         return EngineActivity.intent(context, Engine.RAZE, args, environment(configDir), title, subtitle)
     }
@@ -144,22 +151,4 @@ object Raze {
         File(configDir, "boomdroid-controls.cfg").apply {
             writeText(CONTROLS.joinToString("\n", postfix = "\n"))
         }
-
-    // --- Milestone R1 only -----------------------------------------------------------------
-
-    /** The Intent action of the temporary test door, see [debugIntent]. */
-    const val DEBUG_ACTION = "io.github.itsretropup.boomdroid.action.DEBUG_RAZE"
-    const val DEBUG_EXTRA_GAME = "game"
-
-    /**
-     * A test door for milestone R1, before Build games can be chosen in the app: starting
-     *   adb shell am start -n io.github.itsretropup.boomdroid/.MainActivity \
-     *       -a io.github.itsretropup.boomdroid.action.DEBUG_RAZE --es game /path/to/DUKE3D.GRP
-     * plays that game. MainActivity only honours it in debug builds, and it goes away once the
-     * game list (milestone R2) and profiles (R3) can start Raze for real.
-     */
-    fun debugIntent(context: Context, gameFile: File, root: File): Intent {
-        val folders = gameFile.parentFile?.let { listOf(it) }.orEmpty()
-        return prepare(context, root, gameFile, folders, title = gameFile.parentFile?.name.orEmpty(), subtitle = "Raze test launch")
-    }
 }

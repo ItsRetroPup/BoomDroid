@@ -1,5 +1,7 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.library.KnownGame
+
 /**
  * Builds each engine's command line: the words the C `main(argc, argv)` receives, exactly as
  * if you'd typed them in a terminal on a PC.
@@ -59,18 +61,35 @@ object CommandLine {
      *             with x. We give "folder/FILE" (like "Blood/BLOOD.RFF") rather than the whole
      *             path: Raze compares only the end of the path, and both Redneck Rampage games
      *             are called REDNECK.GRP, so the folder name is what tells them apart.
+     *  -cryptic,  the two add-ons that are extra files in their main game's folder have their
+     *  -route66   own switch instead (Blood: Cryptic Passage, Redneck Rampage: Route 66).
      *  -config    its settings file (an .ini)
      *  -savedir   where to keep saved games
      *  -exec      a file of console commands run at start: our controller layout
+     * and then the profile's own extra words, last, so they can override anything before them.
      */
-    fun raze(gameFile: String, config: String, saveDir: String, exec: String?): List<String> = buildList {
-        // "/a/b/Blood/BLOOD.RFF" -> "Blood/BLOOD.RFF"
-        add("-iwad"); add(gameFile.trimEnd('/').split('/').takeLast(2).joinToString("/"))
+    fun raze(
+        game: KnownGame,
+        gameFile: String,
+        config: String,
+        saveDir: String,
+        exec: String?,
+        extra: List<String> = emptyList(),
+    ): List<String> = buildList {
+        when (game) {
+            KnownGame.BLOOD_CRYPTIC -> add("-cryptic")
+            KnownGame.REDNECK_ROUTE66 -> add("-route66")
+            else -> {
+                // "/a/b/Blood/BLOOD.RFF" -> "Blood/BLOOD.RFF"
+                add("-iwad"); add(gameFile.trimEnd('/').split('/').takeLast(2).joinToString("/"))
+            }
+        }
         add("-config"); add(config)
         add("-savedir"); add(saveDir)
         if (exec != null) {
             add("-exec"); add(exec)
         }
+        addAll(extra)
     }
 
     /**
