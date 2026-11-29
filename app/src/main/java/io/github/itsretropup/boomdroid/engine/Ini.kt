@@ -37,9 +37,11 @@ object Ini {
         val missing = LinkedHashMap(values)
         for (i in start + 1 until end) {
             val name = lines[i].substringBefore('=', missingDelimiterValue = "").trim()
-            val value = values[name] ?: continue
-            lines[i] = "$name=$value"
-            missing.remove(name)
+            // Names match without regard to upper or lower case: UZDoom writes "Pad_A", an older
+            // build of ours wrote "pad_a", and they are the same setting.
+            val ours = values.keys.firstOrNull { it.equals(name, ignoreCase = true) } ?: continue
+            lines[i] = "$ours=${values.getValue(ours)}"
+            missing.remove(ours)
         }
         // Add the rest after the section's last setting (before any blank lines that end it).
         while (end > start + 1 && lines[end - 1].isBlank()) end--

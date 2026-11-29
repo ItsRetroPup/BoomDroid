@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,8 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.FreedoomSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
-import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
 import io.github.itsretropup.boomdroid.ui.components.BoomText
@@ -58,12 +60,11 @@ import kotlinx.coroutines.withContext
  *   Confirm  "Move your files there?" Move my files / Just switch / Cancel
  *   Moving   a progress line while the files move (then back to List)
  *
- * @param games the games BoomDroid found, for fetching their box art.
  * @param onFolderChanged told about the new folder, so the launcher scans it.
  * @param onClose called when you leave Settings. The launcher scans again then, so new box art shows.
  */
 @Composable
-fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
+fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf<Stage>(Stage.List) }
@@ -72,27 +73,8 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
     // True while the keyboard is typing into the key box: then B belongs to the box (see TextOption).
     var typing by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
-    var fetching by remember { mutableStateOf(false) }
     var sounds by remember { mutableStateOf(UiSounds.enabled) }
-
-    /** "Get box art now": asks SteamGridDB for every game that has none, in the background. */
-    fun fetchArt() {
-        val root = folder ?: return
-        if (fetching) return
-        if (apiKey.isBlank()) { message = "Add your SteamGridDB key first."; return }
-        fetching = true
-        message = "Fetching box art…"
-        scope.launch {
-            val report = withContext(Dispatchers.IO) { SteamGridDb.fetchMissing(apiKey, root, games) }
-            fetching = false
-            message = when {
-                report.problem != null && report.saved == 0 -> report.problem
-                report.problem != null -> "Got ${report.saved} cover(s). ${report.problem}"
-                report.saved == 0 -> "Every game already has box art."
-                else -> "Got ${report.saved} cover${if (report.saved == 1) "" else "s"}. They show when you close Settings."
-            }
-        }
-    }
+    var showFreedoom by remember { mutableStateOf(FreedoomSetting.shown(context)) }
 
     Box(
         Modifier
@@ -116,11 +98,11 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
-                        folder, message, apiKey, sounds, fetching,
+                        folder, message, apiKey, sounds, showFreedoom,
+                        onFreedoom = { showFreedoom = !showFreedoom; FreedoomSetting.setShown(context, showFreedoom) },
                         onChangeFolder = { message = null; stage = Stage.Browse },
                         onKey = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                         onTyping = { typing = it },
-                        onFetch = ::fetchArt,
                         onSounds = { sounds = !sounds; UiSounds.setEnabled(sounds) },
                     )
                     Stage.Browse -> FolderBrowser(
@@ -178,17 +160,18 @@ private fun SettingsList(
     message: String?,
     apiKey: String,
     sounds: Boolean,
-    fetching: Boolean,
+    showFreedoom: Boolean,
+    onFreedoom: () -> Unit,
     onChangeFolder: () -> Unit,
     onKey: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
-    onFetch: () -> Unit,
     onSounds: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val onFocus = { it: Boolean -> if (it) focused = true }
-    Column(Modifier.width(820.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Scrolls, because the list is taller than the screen now. The cursor scrolls it into view.
+    Column(Modifier.width(820.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoomText("Settings", size = 38.sp, weight = FontWeight.ExtraBold)
         Heading("Storage")
         SettingRow(
@@ -199,19 +182,20 @@ private fun SettingsList(
             onFocus = onFocus,
             onSelect = onChangeFolder,
         )
+        Heading("Games")
+        SettingRow(
+            label = "Show Freedoom",
+            value = if (showFreedoom) "On" else "Off",
+            detail = "Off hides Freedoom and its profiles. Nothing is deleted. A to switch",
+            requester = null,
+            onFocus = onFocus,
+            onSelect = onFreedoom,
+        )
         Heading("Box art")
         TextOption(
             "SteamGridDB key (optional: fetches covers for games you add)", apiKey, secret = true,
             placeholder = "None. Free at steamgriddb.com, under Preferences, API",
             onChange = onKey, onTyping = onTyping, onFocused = { focused = true },
-        )
-        SettingRow(
-            label = "Get box art now",
-            value = if (fetching) "Working…" else "",
-            detail = "Your own images in the art folder always win",
-            requester = null,
-            onFocus = onFocus,
-            onSelect = onFetch,
         )
         Heading("Sound")
         SettingRow(

@@ -21,14 +21,16 @@ object UzDoom {
         val root = ChocolateDoom.dataFolder(context)
         val configDir = File(root, "configs/uzdoom").apply { mkdirs() }
         val config = File(configDir, "uzdoom.ini")
-        config.writeText(Ini.merge(if (config.exists()) config.readText() else "", "GlobalSettings", GLOBAL_SETTINGS))
+        var text = Ini.merge(if (config.exists()) config.readText() else "", "GlobalSettings", GLOBAL_SETTINGS)
+        text = withPadBindings(configDir, root, text)
+        config.writeText(text)
         game.saveDir.mkdirs()
 
         val args = CommandLine.uzdoom(
             iwad = game.iwad.absolutePath,
             config = config.absolutePath,
             saveDir = game.saveDir.absolutePath,
-            exec = controlsFile(configDir)?.absolutePath,
+            exec = null,
             content = game.content,
         )
         return Launch(args, environment(engineDir, configDir))
@@ -105,45 +107,53 @@ object UzDoom {
     )
 
     /**
-     * Bump when [CONTROLS] changes, so everyone gets the new layout once.
-     *   1 = milestone 2
+     * Bump when [PAD_BINDINGS] changes, so everyone gets the new layout once.
+     *   1 = milestone 2 (written with an -exec file)
      *   2 = Select freed up for BoomDroid's in-game menu (Select + Start)
+     *   3 = written straight into uzdoom.ini instead (see [withPadBindings])
      */
-    private const val CONTROLS_VERSION = 2
+    private const val CONTROLS_VERSION = 3
 
     /**
-     * The controller layout, as UZDoom console commands: `bind <button> <action>`. A `+` action
-     * is held (fires while the button is down). Same layout as Chocolate Doom, plus jump on X:
+     * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
+     * key name = action. A + action is held (it acts while the button is down).
      *   A and RT fire, LT runs, B uses, X jumps, Y automap, LB/RB weapons, Start menu.
-     * Select is unbound: EngineActivity keeps it for BoomDroid's menu (Select + Start).
+     * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select + Start).
      * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks.
      */
-    private val CONTROLS = listOf(
-        "bind pad_a +attack",
-        "bind rtrigger +attack",
-        "bind ltrigger +speed",
-        "bind pad_b +use",
-        "bind pad_x +jump",
-        "bind pad_y togglemap",
-        "bind lshoulder weapprev",
-        "bind rshoulder weapnext",
-        "bind pad_start menu_main",
-        "unbind pad_back",   // UZDoom's default puts the automap here too; Y already has it
+    private val PAD_BINDINGS = linkedMapOf(
+        "Pad_A" to "+attack",
+        "RTrigger" to "+attack",
+        "LTrigger" to "+speed",
+        "Pad_B" to "+use",
+        "Pad_X" to "+jump",
+        "Pad_Y" to "togglemap",
+        "LShoulder" to "weapprev",
+        "RShoulder" to "weapnext",
+        "Pad_Start" to "menu_main",
     )
 
     /**
-     * The file of [CONTROLS] to run with -exec, or null once they've been applied.
-     * Players can rebind buttons in UZDoom's menu and UZDoom saves that in its .ini, so running
-     * our binds every launch would undo their changes. Like Chocolate Doom's defaults: once.
+     * Puts [PAD_BINDINGS] into the ini [text], once per [CONTROLS_VERSION]. After that the
+     * player's own choices in UZDoom's Options > Customize Controls are theirs: UZDoom saves them
+     * in this same file, and we leave them alone.
+     *
+     * Why the ini file and not an -exec file of `bind` commands, as before? On Alex's Thor the
+     * exec binds ran but the saved ini ended up with no pad bindings at all, so every button was
+     * dead (only the sticks, which aren't bindings, worked). Writing the lines ourselves, where
+     * UZDoom reads its bindings from when it starts, doesn't depend on that.
+     *
+     * It also tidies two files an earlier build left behind: the old -exec file, and the
+     * controls.json of the short-lived remapping screen.
      */
-    private fun controlsFile(configDir: File): File? {
+    private fun withPadBindings(configDir: File, root: File, text: String): String {
         val versionFile = File(configDir, "boomdroid-controls-Doom")
         val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
-        if (applied >= CONTROLS_VERSION) return null
+        if (applied >= CONTROLS_VERSION) return text
 
+        File(configDir, "boomdroid-controls.cfg").delete()
+        File(root, "configs/controls.json").delete()
         versionFile.writeText(CONTROLS_VERSION.toString())
-        return File(configDir, "boomdroid-controls.cfg").apply {
-            writeText(CONTROLS.joinToString("\n", postfix = "\n"))
-        }
+        return Ini.merge(text, "Doom.Bindings", PAD_BINDINGS)
     }
 }

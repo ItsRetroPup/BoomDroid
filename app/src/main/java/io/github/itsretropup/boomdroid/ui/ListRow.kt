@@ -4,7 +4,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -32,6 +34,8 @@ internal fun ListRow(
     onFocused: () -> Unit,
     onSelect: () -> Unit,
     dashed: Boolean = false,
+    value: String = "",
+    onX: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
@@ -39,14 +43,22 @@ internal fun ListRow(
         Modifier
             .fillMaxWidth()
             .focusOutline(outline, corner = 12.dp)
-            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onSelect, focusRequester = requester)
+            .selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = onSelect, focusRequester = requester, onX = onX)
             .then(
                 if (dashed) Modifier.border(2.dp, BoomColors.Text.copy(alpha = 0.28f), RoundedCornerShape(12.dp))
                 else Modifier.background(BoomColors.Surface, RoundedCornerShape(12.dp)),
             )
             .padding(horizontal = 20.dp, vertical = 13.dp),
     ) {
-        BoomText(title, size = 18.sp, weight = FontWeight.SemiBold)
+        if (value.isEmpty()) {
+            BoomText(title, size = 18.sp, weight = FontWeight.SemiBold)
+        } else {
+            // A setting-style row: the title on the left, its current value on the right.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                BoomText(title, size = 18.sp, weight = FontWeight.SemiBold)
+                BoomText(value, size = 18.sp, weight = FontWeight.Bold)
+            }
+        }
         BoomText(detail, Modifier.padding(top = 2.dp), size = 14.sp, color = BoomColors.TextDim)
     }
 }

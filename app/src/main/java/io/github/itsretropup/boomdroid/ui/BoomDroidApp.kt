@@ -190,7 +190,6 @@ fun BoomDroidApp() {
     val current = data
     if (screen == Screen.Settings) {
         SettingsScreen(
-            games = data?.games?.map { it.game }.orEmpty(),
             onFolderChanged = { folder = it },
             // Back from Settings: scan again, so box art you just fetched shows on the covers.
             onClose = { screen = Screen.Launcher; scans++ },
@@ -305,7 +304,7 @@ private fun Launcher(
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 HomeScreen(
-                    remember(data) { LibraryCards.profiles(data.book, data.art, data.folder) },
+                    remember(data) { LibraryCards.profiles(data.visibleProfiles, data.art, data.folder) },
                     startAt = startAt,
                     onCursor = onCursor,
                     onGlow = { glow = it },

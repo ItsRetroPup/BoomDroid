@@ -4,10 +4,12 @@ import android.content.Context
 import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.ArtSource
 import io.github.itsretropup.boomdroid.library.FoundGame
+import io.github.itsretropup.boomdroid.library.FreedoomSetting
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Library
 import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.Mods
+import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
 import java.io.File
@@ -24,7 +26,15 @@ data class AppData(
     val book: ProfileBook,
     /** The box art for each game that has some. */
     val art: Map<KnownGame, ArtSource>,
+    /** The "Show Freedoom" switch in Settings. Off hides Freedoom's games and profiles. */
+    val showFreedoom: Boolean = true,
 ) {
+    /** The games to offer: all of them, or all but Freedoom when it's switched off. */
+    val visibleGames: List<FoundGame> get() = games.filter { showFreedoom || !it.game.bundled }
+
+    /** The profiles to show as cards, in the same way. */
+    val visibleProfiles: List<Profile> get() = book.profiles.filter { showFreedoom || !it.game.bundled }
+
     /** The mods by their path inside mods/, the key profiles use. */
     val modsByPath: Map<String, ModFile> = mods.associateBy { it.path }
 
@@ -51,7 +61,7 @@ data class AppData(
             val book = saved.migrated()
             if (book != saved) ProfileStore.save(folder, book)
             val art = games.mapNotNull { found -> Art.find(folder, found.game)?.let { found.game to it } }.toMap()
-            return AppData(folder, games, mods, book, art)
+            return AppData(folder, games, mods, book, art, FreedoomSetting.shown(context))
         }
     }
 }
