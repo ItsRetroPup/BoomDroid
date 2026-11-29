@@ -178,6 +178,9 @@ object BuildGames {
             val crc = crcOf(file)
             RELEASES.firstOrNull { it.size == size && it.crc == crc }?.let { return Match(it.game, exact = true) }
         }
+        // A name-only guess needs a plausible size: Steam's Shadow Warrior folder has an 840 KB
+        // stuff.dat that is not PowerSlave's 27 MB one. Real main files are all over 1 MB.
+        if (size < 1_000_000) return null
         // REDNECK.GRP of a size we don't know: could be either game, so say the first one.
         return (byName[name] ?: addOnsByName[name])?.let { Match(it, exact = false) }
     }

@@ -46,7 +46,10 @@ object Raze {
         //                  games they hold.
         //  FileSearch      Raze's own raze.pk3.
         //  SoundfontSearch the General MIDI soundfont, for music.
-        val folders = (gameFolders + listOfNotNull(gameFile.parentFile)).map { it.absolutePath }.distinct()
+        // The chosen game's own folder goes first: when two folders hold the same file (Steam's
+        // Shadow Warrior has WT.GRP in both addons/ and classic/), Raze keeps only the copy it
+        // finds first, and -iwad must name that one.
+        val folders = (listOfNotNull(gameFile.parentFile) + gameFolders).map { it.absolutePath }.distinct()
         text = Ini.replaceSection(text, "GameSearch.Directories", folders.map { "Path=$it" })
         text = Ini.replaceSection(text, "FileSearch.Directories", listOf("Path=${engineDir.absolutePath}"))
         text = Ini.replaceSection(

@@ -35,8 +35,13 @@ class BuildGamesTest {
     }
 
     @Test fun anUnknownReleaseOfAMainGameGoesByName() {
-        val file = fileOfSize("blood.rff", 1234)
+        val file = fileOfSize("blood.rff", 12_340_000)
         assertEquals(KnownGame.BLOOD, BuildGames.identify(file, crcOf = { error("size doesn't match, no CRC needed") }))
+    }
+
+    @Test fun aTinyFileWithAGameNameIsNotAGame() {
+        // Steam's Shadow Warrior folder has an 840 KB stuff.dat that is not PowerSlave's.
+        assertNull(BuildGames.identify(fileOfSize("stuff.dat", 840_000)))
     }
 
     @Test fun aRightSizedFileWithTheWrongContentsIsNotAGame() {
