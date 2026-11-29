@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -347,7 +348,19 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
         if (data.visibleGames.isEmpty()) {
             BoomText("No game files found yet. Import doom2.wad or add a Build game's folder from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+        // The list only builds the rows on screen, and the cursor can only land on a row that exists.
+        // When the profile's game is far down (Wanton Destruction), scroll to it first.
+        val listState = rememberLazyListState()
+        LaunchedEffect(Unit) {
+            var index = 0
+            for ((_, games) in groups) {
+                index++   // the heading
+                val at = games.indexOfFirst { it.game == draft.game }
+                if (at >= 0) { listState.scrollToItem(index + at); break }
+                index += games.size
+            }
+        }
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
             for ((family, games) in groups) {
                 item(key = "heading-${family.name}") {
                     BoomText(

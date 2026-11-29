@@ -153,7 +153,10 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         if (artKey.isBlank() || todo.isEmpty()) return@LaunchedEffect
         artTried = artTried + todo
         val report = withContext(Dispatchers.IO) { SteamGridDb.fetchMissing(artKey, here, todo) }
-        if (report.saved > 0) scans++ else report.problem?.let { toast.show(it) }
+        if (report.saved > 0) scans++
+        // Only problems that matter (a wrong key, no connection) are worth a toast. "The site has no cover
+        // for this game" is normal for add-ons and would pop up on every start.
+        else report.problem?.takeIf { "has no cover" !in it && "doesn't know" !in it }?.let { toast.show(it) }
     }
 
     /**

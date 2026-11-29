@@ -38,6 +38,8 @@ object SteamGridDb {
         KnownGame.BLOOD -> "Blood (1997)"
         KnownGame.EXHUMED -> "PowerSlave"
         KnownGame.SHADOW_WARRIOR -> "Shadow Warrior Classic"
+        KnownGame.SW_TWIN_DRAGON -> "Shadow Warrior Classic: Twin Dragon"
+        KnownGame.SW_WANTON -> "Shadow Warrior Classic: Wanton Destruction"
         else -> game.title
     }
 
