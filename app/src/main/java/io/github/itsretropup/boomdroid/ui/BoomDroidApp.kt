@@ -190,7 +190,6 @@ fun BoomDroidApp() {
     val current = data
     if (screen == Screen.Settings) {
         SettingsScreen(
-            games = data?.games?.map { it.game }.orEmpty(),
             onFolderChanged = { folder = it },
             // Back from Settings: scan again, so box art you just fetched shows on the covers.
             onClose = { screen = Screen.Launcher; scans++ },

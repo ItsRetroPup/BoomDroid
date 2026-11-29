@@ -28,7 +28,7 @@ object UzDoom {
             iwad = game.iwad.absolutePath,
             config = config.absolutePath,
             saveDir = game.saveDir.absolutePath,
-            exec = controlsFile(root, configDir)?.absolutePath,
+            exec = controlsFile(configDir)?.absolutePath,
             content = game.content,
         )
         return Launch(args, environment(engineDir, configDir))
@@ -136,11 +136,7 @@ object UzDoom {
      * Players can rebind buttons in UZDoom's menu and UZDoom saves that in its .ini, so running
      * our binds every launch would undo their changes. Like Chocolate Doom's defaults: once.
      */
-    private fun controlsFile(root: File, configDir: File): File? {
-        // A layout chosen in Settings is applied at every start (it replaces the once-only defaults).
-        ControlStore.loadIfCustom(root)?.let { map ->
-            return File(configDir, "boomdroid-controls.cfg").apply { writeText(map.uzdoomCommands().joinToString("\n", postfix = "\n")) }
-        }
+    private fun controlsFile(configDir: File): File? {
         val versionFile = File(configDir, "boomdroid-controls-Doom")
         val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
         if (applied >= CONTROLS_VERSION) return null

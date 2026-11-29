@@ -32,12 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.itsretropup.boomdroid.engine.ControlMap
-import io.github.itsretropup.boomdroid.engine.ControlStore
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.FreedoomSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
-import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
 import io.github.itsretropup.boomdroid.ui.components.BoomText
@@ -63,12 +60,11 @@ import kotlinx.coroutines.withContext
  *   Confirm  "Move your files there?" Move my files / Just switch / Cancel
  *   Moving   a progress line while the files move (then back to List)
  *
- * @param games the games BoomDroid found, for fetching their box art.
  * @param onFolderChanged told about the new folder, so the launcher scans it.
  * @param onClose called when you leave Settings. The launcher scans again then, so new box art shows.
  */
 @Composable
-fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
+fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf<Stage>(Stage.List) }
@@ -77,32 +73,8 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
     // True while the keyboard is typing into the key box: then B belongs to the box (see TextOption).
     var typing by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
-    var fetching by remember { mutableStateOf(false) }
     var sounds by remember { mutableStateOf(UiSounds.enabled) }
     var showFreedoom by remember { mutableStateOf(FreedoomSetting.shown(context)) }
-    // The button layout, loaded when Controls opens and saved after every change.
-    var controls by remember { mutableStateOf(ControlMap.DEFAULT) }
-    // True while the button picker is open inside Controls: B closes the picker, not Controls.
-    var picking by remember { mutableStateOf(false) }
-
-    /** "Get box art now": asks SteamGridDB for every game that has none, in the background. */
-    fun fetchArt() {
-        val root = folder ?: return
-        if (fetching) return
-        if (apiKey.isBlank()) { message = "Add your SteamGridDB key first."; return }
-        fetching = true
-        message = "Fetching box art…"
-        scope.launch {
-            val report = withContext(Dispatchers.IO) { SteamGridDb.fetchMissing(apiKey, root, games) }
-            fetching = false
-            message = when {
-                report.problem != null && report.saved == 0 -> report.problem
-                report.problem != null -> "Got ${report.saved} cover(s). ${report.problem}"
-                report.saved == 0 -> "Every game already has box art."
-                else -> "Got ${report.saved} cover${if (report.saved == 1) "" else "s"}. They show when you close Settings."
-            }
-        }
-    }
 
     Box(
         Modifier
@@ -112,11 +84,10 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
                 // B closes Settings from the list, and cancels from the Confirm question.
                 // In the browser, the browser handles B itself (up a level), so we leave it be.
                 // While files are moving, B does nothing: stopping halfway would be messy.
-                if (event.key != Key.ButtonB || stage is Stage.Browse || typing || (stage == Stage.Controls && picking)) return@onPreviewKeyEvent false
+                if (event.key != Key.ButtonB || stage is Stage.Browse || typing) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyUp) when (stage) {
                     Stage.List -> onClose()
                     is Stage.Confirm -> stage = Stage.List
-                    Stage.Controls -> stage = Stage.List
                     else -> Unit
                 }
                 true
@@ -127,26 +98,12 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
-                        folder, message, apiKey, sounds, fetching, showFreedoom,
+                        folder, message, apiKey, sounds, showFreedoom,
                         onFreedoom = { showFreedoom = !showFreedoom; FreedoomSetting.setShown(context, showFreedoom) },
-                        onControls = {
-                            message = null
-                            controls = folder?.let { ControlStore.load(it) } ?: ControlMap.DEFAULT
-                            stage = Stage.Controls
-                        },
                         onChangeFolder = { message = null; stage = Stage.Browse },
                         onKey = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                         onTyping = { typing = it },
-                        onFetch = ::fetchArt,
                         onSounds = { sounds = !sounds; UiSounds.setEnabled(sounds) },
-                    )
-                    Stage.Controls -> ControlsScreen(
-                        controls,
-                        onChange = { new ->
-                            controls = new
-                            folder?.let { runCatching { ControlStore.save(it, new) } }
-                        },
-                        onPicking = { picking = it },
                     )
                     Stage.Browse -> FolderBrowser(
                         "Choose a new BoomDroid folder",
@@ -177,7 +134,6 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
             HintBar(
                 when (stage) {
                     Stage.List -> if (typing) listOf(Hint("Done", "Finish typing")) else listOf(Hint("A", "Change"), Hint("B", "Close"))
-                    Stage.Controls -> controlsHints(picking)
                     Stage.Browse -> listOf(Hint("A", "Select"), Hint("B", "Up a level"))
                     is Stage.Confirm -> listOf(Hint("A", "Select"), Hint("B", "Cancel"))
                     is Stage.Moving -> emptyList()
@@ -194,7 +150,6 @@ fun SettingsScreen(games: List<KnownGame>, onFolderChanged: (File) -> Unit, onCl
 private sealed class Stage {
     data object List : Stage()
     data object Browse : Stage()
-    data object Controls : Stage()
     data class Confirm(val target: File) : Stage()
     data class Moving(val target: File, val move: Boolean) : Stage()
 }
@@ -205,14 +160,11 @@ private fun SettingsList(
     message: String?,
     apiKey: String,
     sounds: Boolean,
-    fetching: Boolean,
     showFreedoom: Boolean,
     onFreedoom: () -> Unit,
-    onControls: () -> Unit,
     onChangeFolder: () -> Unit,
     onKey: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
-    onFetch: () -> Unit,
     onSounds: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
@@ -239,28 +191,11 @@ private fun SettingsList(
             onFocus = onFocus,
             onSelect = onFreedoom,
         )
-        Heading("Controls")
-        SettingRow(
-            label = "Buttons",
-            value = "",
-            detail = "Choose which button fires, runs, uses, jumps and more",
-            requester = null,
-            onFocus = onFocus,
-            onSelect = onControls,
-        )
         Heading("Box art")
         TextOption(
             "SteamGridDB key (optional: fetches covers for games you add)", apiKey, secret = true,
             placeholder = "None. Free at steamgriddb.com, under Preferences, API",
             onChange = onKey, onTyping = onTyping, onFocused = { focused = true },
-        )
-        SettingRow(
-            label = "Get box art now",
-            value = if (fetching) "Working…" else "",
-            detail = "Your own images in the art folder always win",
-            requester = null,
-            onFocus = onFocus,
-            onSelect = onFetch,
         )
         Heading("Sound")
         SettingRow(

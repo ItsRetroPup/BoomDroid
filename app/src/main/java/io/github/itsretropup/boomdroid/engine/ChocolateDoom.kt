@@ -32,7 +32,6 @@ object ChocolateDoom {
         val mainConfig = File(configDir, "default.cfg")
         val extraConfig = File(configDir, "chocolate-doom.cfg")
         applyDefaults(configDir, mainConfig, extraConfig)
-        applyControls(root, extraConfig)
         game.saveDir.mkdirs()
         return CommandLine.chocolateDoom(
             iwad = game.iwad.absolutePath,
@@ -41,17 +40,6 @@ object ChocolateDoom {
             saveDir = game.saveDir.absolutePath,
             content = game.content,
         )
-    }
-
-    /**
-     * If you've changed the layout in Settings, write it into the settings file at every start
-     * (see [ControlStore]). The defaults above are only written once; this isn't, because a
-     * change you make in Settings has to win over what Chocolate Doom saved last time.
-     */
-    private fun applyControls(root: File, extraConfig: File) {
-        val map = ControlStore.loadIfCustom(root) ?: return
-        val old = if (extraConfig.exists()) extraConfig.readText() else ""
-        extraConfig.writeText(ConfigFile.merge(old, map.chocolateSettings()))
     }
 
     /**
