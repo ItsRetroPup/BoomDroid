@@ -31,4 +31,10 @@ class IniTest {
         val once = Ini.merge("[GlobalSettings]\nvolume=0.5\n", "GlobalSettings", ours)
         assertEquals(once, Ini.merge(once, "GlobalSettings", ours))
     }
+
+    /** UZDoom's key names are the same whatever the case: pad_a and Pad_A are one setting. */
+    @Test fun namesMatchWhateverTheCase() = assertEquals(
+        "[Doom.Bindings]\nPad_A=+attack\nPad_Start=menu_main\n",
+        Ini.merge("[Doom.Bindings]\npad_a=+use\nPad_Start=menu_main\n", "Doom.Bindings", linkedMapOf("Pad_A" to "+attack", "Pad_Start" to "menu_main")),
+    )
 }
