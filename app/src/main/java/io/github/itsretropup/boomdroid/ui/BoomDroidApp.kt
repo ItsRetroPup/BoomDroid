@@ -215,6 +215,7 @@ fun BoomDroidApp() {
                 onEdit = { profile -> screen = Screen.Editor(profile.id) },
                 onNewProfile = { screen = Screen.Editor(null) },
                 onOpenSettings = { screen = Screen.Settings },
+                onReorder = { ids -> change { it.reordered(ids) } },
             )
             is Screen.Editor -> {
                 val back = { screen = Screen.Launcher }
@@ -278,7 +279,10 @@ private fun Launcher(
     onEdit: (Profile) -> Unit,
     onNewProfile: () -> Unit,
     onOpenSettings: () -> Unit,
+    onReorder: (List<String>) -> Unit,
 ) {
+    // The profile picked up with Y, while you're moving it along the row.
+    var moving by remember { mutableStateOf<String?>(null) }
     var glow by remember { mutableStateOf(BoomColors.Background) }
     // Fade between glow colours instead of jumping, as the cursor moves.
     val glowNow by animateColorAsState(glow, tween(400), label = "glow")
@@ -292,6 +296,7 @@ private fun Launcher(
             // Returning true means "handled": the card underneath never sees it.
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart) {
+                    moving = null
                     onOpenSettings()
                     true
                 } else {
@@ -310,9 +315,12 @@ private fun Launcher(
                     onGlow = { glow = it },
                     onOpen = { card -> card.profile?.let(onPlay) ?: onNewProfile() },
                     onEdit = { card -> card.profile?.let(onEdit) },
+                    moving = moving,
+                    onMoving = { moving = it },
+                    onReorder = onReorder,
                 )
             }
-            HintBar(HomeHints)
+            HintBar(if (moving != null) MoveHints else HomeHints)
         }
     }
 }

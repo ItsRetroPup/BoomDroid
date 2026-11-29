@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -50,9 +51,11 @@ fun CoverCard(
     onSelect: () -> Unit,
     focusRequester: FocusRequester? = null,
     onEdit: (() -> Unit)? = null,
+    onMove: (() -> Unit)? = null,
+    lifted: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (focused) 1.12f else 1f, tween(FOCUS_MS), label = "grow")
+    val grow by animateFloatAsState(if (lifted) 1.2f else if (focused) 1.12f else 1f, tween(FOCUS_MS), label = "grow")
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS), label = "outline")
     val shape = RoundedCornerShape(12.dp)
 
@@ -67,6 +70,7 @@ fun CoverCard(
                 onSelect = onSelect,
                 focusRequester = focusRequester,
                 onX = onEdit,
+                onY = onMove,
             )
             .clip(shape),
         contentAlignment = Alignment.Center,
@@ -84,6 +88,20 @@ fun CoverCard(
         } else {
             // The box art, or a name card in the game's colours when there's none.
             BoxArt(game.title, game.artTop, game.artBottom, game.art, Modifier.fillMaxSize())
+            // A card you're moving wears arrows, so it's clear it's picked up.
+            if (lifted) {
+                BoomText(
+                    "◀  ▶",
+                    Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .background(BoomColors.Text, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 2.dp),
+                    size = 14.sp,
+                    weight = FontWeight.Bold,
+                    color = BoomColors.OnWhite,
+                )
+            }
         }
     }
 }

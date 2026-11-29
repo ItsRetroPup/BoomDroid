@@ -21,6 +21,17 @@ class ProfilesTest {
     }
 
     @Test
+    fun reorderingKeepsHiddenProfilesWhereTheyWere() {
+        fun p(id: String, game: KnownGame = KnownGame.DOOM2) = Profile(id = id, game = game, name = id, engine = Engine.UZDOOM)
+        // b is hidden (say Freedoom): the visible ones a, c, d swap places around it.
+        val book = ProfileBook(profiles = listOf(p("a"), p("b"), p("c"), p("d")))
+        assertEquals(listOf("d", "b", "a", "c"), book.reordered(listOf("d", "a", "c")).profiles.map { it.id })
+        // A list that doesn't match the profiles changes nothing.
+        assertEquals(book, book.reordered(listOf("a", "zzz")))
+        assertEquals(book, book.reordered(listOf("a", "a")))
+    }
+
+    @Test
     fun startersKeepTheirOldSaveFoldersAndOthersGetTheirOwn() {
         val root = File("/b")
         val iwad = File("/b/iwads/doom2.wad")
