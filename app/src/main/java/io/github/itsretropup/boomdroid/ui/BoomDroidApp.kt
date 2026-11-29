@@ -37,6 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.GameFolders
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Mods
@@ -64,6 +65,9 @@ import io.github.itsretropup.boomdroid.ui.components.ToastState
 import io.github.itsretropup.boomdroid.ui.components.TopBar
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,6 +183,50 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
             scans++
         }
     }
+    // "Add a game folder": Android's folder picker, for Build games, which are whole folders. The
+    // copy can take a minute, so a progress panel (CopyProgress) covers the screen meanwhile.
+    // folderCopy is that panel's state (null = no copy running). refocus is bumped when a copy
+    // ends, so the wizard's step is built again and the cursor comes back (the panel took it).
+    var folderCopy by remember { mutableStateOf<FolderCopyProgress?>(null) }
+    var copyJob by remember { mutableStateOf<Job?>(null) }
+    var refocus by remember { mutableIntStateOf(0) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree == null) return@rememberLauncherForActivityResult
+        folderCopy = FolderCopyProgress(0, 0, "")
+        copyJob = scope.launch {
+            try {
+                var lastShown = 0L
+                val result = withContext(Dispatchers.IO) {
+                    GameFolders.copy(
+                        context, tree, File(here, "iwads"),
+                        // Told after every megabyte; showing every one would redraw the screen hundreds of times.
+                        { done, total, file ->
+                            val now = System.currentTimeMillis()
+                            if (now - lastShown > 150 || done == total) {
+                                lastShown = now
+                                folderCopy = FolderCopyProgress(done, total, file)
+                            }
+                        },
+                        { !isActive },
+                    )
+                }
+                toast.show(
+                    if (result.games.isEmpty()) "Didn't find a Build game in that folder"
+                    else "Added " + result.games.joinToString(", ") { it.title },
+                )
+                scans++
+            } catch (e: CancellationException) {
+                toast.show("Cancelled: nothing was added")
+                throw e
+            } catch (e: Exception) {
+                toast.show("Couldn't copy the folder: ${e.message}")
+            } finally {
+                folderCopy = null
+                copyJob = null
+                refocus++
+            }
+        }
+    }
     // "*/*": any kind of file. Android doesn't know what a .pk3 is, so we can't ask for "mods only".
     val importFiles = { game: KnownGame? -> importFor = game; picker.launch(arrayOf("*/*")) }
 
@@ -261,6 +309,8 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                         back()
                     },
                     onImport = { game -> importFiles(game) },
+                    onImportFolder = { folderPicker.launch(null) },
+                    refocus = refocus,
                     onMoveMod = { mod, game ->
                         scope.launch {
                             val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, game) }
@@ -279,6 +329,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                 )
             }
         }
+        folderCopy?.let { CopyProgress(it, onCancel = { copyJob?.cancel() }) }
         Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
     }
 }

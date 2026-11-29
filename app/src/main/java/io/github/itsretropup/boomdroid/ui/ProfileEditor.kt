@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.engine.Engine
 import io.github.itsretropup.boomdroid.library.Art
+import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.ModRef
@@ -77,6 +78,20 @@ import java.io.File
 /** The wizard's six steps. LB and RB move between them; the pills along the top show where you are. */
 private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Art("Box art"), Name("Name") }
 
+/**
+ * The steps of the wizard for [game]. A Build game has only one engine (Raze), so choosing it
+ * would be a button press with one answer: that step is skipped. (The pills still show
+ * "Engine: Raze", so you can see what will run.)
+ */
+private fun stepsFor(game: KnownGame): List<EditStep> =
+    EditStep.entries.filter { it != EditStep.Engine || game.family != GameFamily.BUILD }
+
+private fun nextStep(step: EditStep, game: KnownGame): EditStep =
+    stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) + 1) { step } }
+
+private fun previousStep(step: EditStep, game: KnownGame): EditStep =
+    stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) - 1) { step } }
+
 /** Doom's five skill levels, for "Start on skill". Index 0 means "show the title screen as usual". */
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
 
@@ -95,6 +110,8 @@ private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "He
  *
  * @param original the profile being edited, or null for a new one.
  * @param onImport copy a file in from this device (a mod goes into the given game's folder).
+ * @param onImportFolder copy a Build game's whole folder in from this device ("Add a game folder").
+ * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
  * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
  * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
  */
@@ -107,11 +124,20 @@ fun ProfileEditor(
     onDuplicate: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
     onImport: (KnownGame) -> Unit,
+    onImportFolder: () -> Unit,
+    refocus: Int,
     onMoveMod: (ModFile, KnownGame) -> Unit,
     onArtChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var draft by remember { mutableStateOf(original ?: Profile(game = data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1, name = "", engine = Engine.UZDOOM)) }
+    var draft by remember {
+        mutableStateOf(
+            original ?: (data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1).let { game ->
+                // UZDoom for the Doom family (the modern choice), Raze for a Build game.
+                Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
+            },
+        )
+    }
     var step by remember { mutableStateOf(EditStep.Game) }
     // True while the on-screen keyboard is typing into a box: then every button goes to the box.
     var typing by remember { mutableStateOf(false) }
@@ -174,11 +200,11 @@ fun ProfileEditor(
                     return@onPreviewKeyEvent true
                 }
                 when (event.key) {
-                    Key.ButtonL1 -> { if (down) step = EditStep.entries.getOrElse(step.ordinal - 1) { step }; true }
-                    Key.ButtonR1 -> { if (down) step = EditStep.entries.getOrElse(step.ordinal + 1) { step }; true }
+                    Key.ButtonL1 -> { if (down) step = previousStep(step, draft.game); true }
+                    Key.ButtonR1 -> { if (down) step = nextStep(step, draft.game); true }
                     Key.ButtonStart -> { if (up) save(); true }
                     Key.ButtonB -> {
-                        if (up) { if (step == EditStep.Game) leave() else step = EditStep.entries[step.ordinal - 1] }
+                        if (up) { if (step == EditStep.Game) leave() else step = previousStep(step, draft.game) }
                         true
                     }
                     else -> false
@@ -199,9 +225,9 @@ fun ProfileEditor(
             Column(Modifier.weight(1f).padding(start = 56.dp, end = 56.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 StepPills(step, draft)
                 // key(step): each step is built fresh, so its cursor starts on its first item.
-                key(step) {
+                key(step, refocus) {
                     when (step) {
-                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }) { chosen ->
+                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }, onImportFolder = onImportFolder) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
                             // And if the new game can't run on the chosen engine, the first engine that can.
                             draft = if (chosen == draft.game) draft else draft.copy(
@@ -209,7 +235,7 @@ fun ProfileEditor(
                                 mods = emptyList(),
                                 engine = if (draft.engine in chosen.engines) draft.engine else chosen.engines.first(),
                             )
-                            step = EditStep.Engine
+                            step = nextStep(EditStep.Game, chosen)
                         }
                         EditStep.Engine -> EngineStep(draft, data) { engine ->
                             draft = draft.copy(engine = engine)
@@ -303,37 +329,60 @@ private fun StepPills(current: EditStep, draft: Profile) {
 // --- Step 1: game -------------------------------------------------------------------
 
 /**
- * Which game this profile plays: one of the games BoomDroid found in iwads/. The cursor starts
- * on the profile's current game. If none were found there is nothing to pick, so the step says
- * so and offers to import a game file.
+ * Which game this profile plays: one of the games BoomDroid found in iwads/, under a heading for
+ * each family ("Doom", "Build"). The cursor starts on the profile's current game. At the end,
+ * two rows add more: a game file (Doom's WADs are single files) and a game folder (a Build game
+ * is a whole folder of files).
  */
 @Composable
-private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onChoose: (KnownGame) -> Unit) {
+private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImportFolder: () -> Unit, onChoose: (KnownGame) -> Unit) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
+    // The games under their family's heading, in the order of the families. A family nobody has a game of is left out.
+    val groups = GameFamily.entries
+        .map { family -> family to data.visibleGames.filter { it.game.family == family } }
+        .filter { it.second.isNotEmpty() }
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.visibleGames.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad or another game file from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("No game files found yet. Import doom2.wad or add a Build game's folder from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
-            itemsIndexed(data.visibleGames, key = { _, it -> it.game.name }) { _, found ->
-                ListRow(
-                    title = found.game.title,
-                    detail = "${found.game.kicker} · ${found.file.name}",
-                    requester = if (found.game == draft.game) first else null,
-                    onFocused = { anyFocused = true },
-                    onSelect = { onChoose(found.game) },
-                )
+            for ((family, games) in groups) {
+                item(key = "heading-${family.name}") {
+                    BoomText(
+                        family.heading.uppercase(), Modifier.padding(top = 6.dp),
+                        size = 14.sp, weight = FontWeight.Bold, color = BoomColors.TextQuiet, letterSpacing = 0.14.em,
+                    )
+                }
+                itemsIndexed(games, key = { _, it -> it.game.name }) { _, found ->
+                    ListRow(
+                        title = found.game.title,
+                        detail = "${found.game.kicker} · ${found.file.name}",
+                        requester = if (found.game == draft.game) first else null,
+                        onFocused = { anyFocused = true },
+                        onSelect = { onChoose(found.game) },
+                    )
+                }
             }
             item(key = "import") {
                 ListRow(
                     title = "+ Import a game file",
-                    detail = "Copies it into your BoomDroid folder",
+                    detail = "Doom, Heretic and the like: one WAD file, copied into your BoomDroid folder",
                     requester = if (data.visibleGames.isEmpty()) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
                     onSelect = onImport,
+                )
+            }
+            item(key = "import-folder") {
+                ListRow(
+                    title = "+ Add a game folder",
+                    detail = "Duke Nukem 3D, Blood, Shadow Warrior and the other Build games: the whole folder from GOG or Steam",
+                    requester = null,
+                    dashed = true,
+                    onFocused = { anyFocused = true },
+                    onSelect = onImportFolder,
                 )
             }
         }

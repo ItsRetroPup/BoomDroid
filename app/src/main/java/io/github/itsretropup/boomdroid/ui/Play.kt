@@ -74,7 +74,7 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     )
                                 }
                                 // No profile can pick Raze yet: Build games arrive in a later milestone.
-                                Engine.RAZE -> error("Raze games can't be started from a profile yet")
+                                Engine.RAZE -> error("Build games can't be started from a profile yet (coming in the next update)")
                             }
                         }
                         onStarted(profile)

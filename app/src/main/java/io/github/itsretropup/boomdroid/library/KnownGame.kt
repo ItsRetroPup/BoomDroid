@@ -3,11 +3,21 @@ package io.github.itsretropup.boomdroid.library
 import io.github.itsretropup.boomdroid.engine.Engine
 
 /**
- * Every base game BoomDroid v1 plays, in the order the Games tab lists them.
+ * The families of games, for the headings in the Game step. Games of one family were made with
+ * the same 1990s engine, so they share mods and controls.
+ */
+enum class GameFamily(val heading: String) {
+    DOOM("Doom"),
+    BUILD("Build"),
+}
+
+/**
+ * Every base game BoomDroid plays, in the order the game list shows them: the Doom family
+ * first, then the Build family.
  *
- * Files are recognised by what's inside them (see [WadInspector]), not by their names, so a
- * renamed doom2.wad still works. [fileName] is only the usual name, used for messages and
- * for the copies of Freedoom we make.
+ * Files are recognised by what's inside them (see [WadInspector] and [BuildGames]), not by
+ * their names, so a renamed doom2.wad still works. [fileName] is only the usual name, used for
+ * messages and for the copies of Freedoom we make.
  *
  * An enum class is a fixed list: each value carries its own data, and the compiler knows them all.
  */
@@ -22,7 +32,8 @@ enum class KnownGame(
     val bundled: Boolean = false,
     /**
      * The engines that can run it, best first. Chocolate Doom only plays the Doom family (Doom,
-     * Doom II, Final Doom); Heretic, Hexen, Strife and Chex Quest need UZDoom.
+     * Doom II, Final Doom); Heretic, Hexen, Strife and Chex Quest need UZDoom; the Build games
+     * (Duke Nukem 3D, Blood...) need Raze.
      */
     val engines: List<Engine> = listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM),
 ) {
@@ -36,4 +47,43 @@ enum class KnownGame(
     CHEX("Chex Quest", "Eat your greens", "chex.wad", "chex", engines = listOf(Engine.UZDOOM)),
     FREEDOOM1("Freedoom 1", "Free · bundled", "freedoom1.wad", "freedoom1", bundled = true),
     FREEDOOM2("Freedoom 2", "Free · bundled", "freedoom2.wad", "freedoom2", bundled = true),
+
+    // --- The Build engine games, played in Raze. Each add-on follows its main game. ---
+    DUKE3D("Duke Nukem 3D", "Come get some", "DUKE3D.GRP", "duke3d", engines = listOf(Engine.RAZE)),
+    DUKE_DC("Duke It Out in D.C.", "Duke Nukem 3D add-on", "DUKEDC.GRP", "duke-dc", engines = listOf(Engine.RAZE)),
+    DUKE_CARIBBEAN("Duke Caribbean", "Life's a Beach", "VACATION.GRP", "duke-caribbean", engines = listOf(Engine.RAZE)),
+    DUKE_NUCLEAR_WINTER("Duke: Nuclear Winter", "Duke Nukem 3D add-on", "NWINTER.GRP", "duke-nuclear-winter", engines = listOf(Engine.RAZE)),
+    BLOOD("Blood", "Be afraid, be very afraid", "BLOOD.RFF", "blood", engines = listOf(Engine.RAZE)),
+    BLOOD_CRYPTIC("Blood: Cryptic Passage", "Blood add-on", "CRYPTIC.INI", "blood-cryptic", engines = listOf(Engine.RAZE)),
+    SHADOW_WARRIOR("Shadow Warrior", "Lo Wang is here", "SW.GRP", "shadow-warrior", engines = listOf(Engine.RAZE)),
+    SW_WANTON("Wanton Destruction", "Shadow Warrior add-on", "WT.GRP", "sw-wanton", engines = listOf(Engine.RAZE)),
+    SW_TWIN_DRAGON("Twin Dragon", "Shadow Warrior add-on", "TD.GRP", "sw-twin-dragon", engines = listOf(Engine.RAZE)),
+    REDNECK("Redneck Rampage", "Yee-haw", "REDNECK.GRP", "redneck", engines = listOf(Engine.RAZE)),
+    REDNECK_RIDES_AGAIN("Redneck Rides Again", "Redneck Rampage 2", "REDNECK.GRP", "redneck-rides-again", engines = listOf(Engine.RAZE)),
+    REDNECK_ROUTE66("Redneck: Route 66", "Redneck Rampage add-on", "GAME66.CON", "redneck-route66", engines = listOf(Engine.RAZE)),
+    EXHUMED("PowerSlave", "Also called Exhumed", "STUFF.DAT", "exhumed", engines = listOf(Engine.RAZE)),
+    NAM("NAM", "Vietnam, 1968", "NAM.GRP", "nam", engines = listOf(Engine.RAZE)),
+    NAPALM("Napalm", "NAM stand-alone", "NAPALM.GRP", "napalm", engines = listOf(Engine.RAZE)),
+    WW2GI("WWII GI", "Invasion of Normandy", "WW2GI.GRP", "ww2gi", engines = listOf(Engine.RAZE)),
+    PLATOON_LEADER("Platoon Leader", "WWII GI add-on", "PLATOONL.DAT", "platoon-leader", engines = listOf(Engine.RAZE)),
+    ;
+
+    /** Which heading the game is listed under. */
+    val family: GameFamily get() = if (Engine.RAZE in engines) GameFamily.BUILD else GameFamily.DOOM
+
+    /**
+     * The game an add-on needs next to it (Duke It Out in D.C. needs Duke Nukem 3D's own files),
+     * or null for a game that stands on its own. An add-on is only listed when its main game is
+     * there too: without it Raze can't start it, so a card for it would only be a dead end.
+     * (These follow the "dependency" lines in Raze's own game list, grpinfo.txt.)
+     */
+    val requires: KnownGame?
+        get() = when (this) {
+            DUKE_DC, DUKE_CARIBBEAN, DUKE_NUCLEAR_WINTER -> DUKE3D
+            BLOOD_CRYPTIC -> BLOOD
+            SW_WANTON, SW_TWIN_DRAGON -> SHADOW_WARRIOR
+            REDNECK_ROUTE66 -> REDNECK
+            PLATOON_LEADER -> WW2GI
+            else -> null
+        }
 }

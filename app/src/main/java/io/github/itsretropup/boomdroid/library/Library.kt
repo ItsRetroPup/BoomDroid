@@ -24,7 +24,43 @@ object Library {
             .sortedBy { it.name.lowercase() }
             .mapNotNull { file -> runCatching { WadInspector.identify(file) }.getOrNull()?.let { FoundGame(it, file) } }
         // One card per game: if you have two copies of doom2.wad, the first (by name) wins.
-        return found.distinctBy { it.game }.sortedBy { it.game.ordinal }
+        return (found + findBuildGames(iwads)).distinctBy { it.game }.sortedBy { it.game.ordinal }
+    }
+
+    /** How deep inside iwads/ we look for Build games: iwads/Game/gameroot/classic/SW.GRP is 3 down. */
+    private const val BUILD_DEPTH = 4
+
+    /**
+     * The Build games in [iwads]. Unlike a Doom game (one WAD file), a Build game is a whole
+     * folder, so we look inside the folders too, a few levels down (Steam keeps Shadow Warrior's
+     * files in a "gameroot" folder). [crcOf] works out a file's CRC32; the default remembers
+     * the answers, because the scan runs every time BoomDroid comes back to the front and
+     * reading a 45 MB GRP each time would be slow.
+     *
+     * When the same game turns up twice (Steam's Shadow Warrior has SW.GRP twice), the copy
+     * nearest the top wins. An add-on whose main game isn't there is left out (see
+     * [KnownGame.requires]).
+     *
+     * Plain Kotlin with no Android code, so LibraryTest can run it on a computer.
+     */
+    fun findBuildGames(iwads: File, crcOf: (File) -> Long = BuildGames::cachedCrc32): List<FoundGame> {
+        val files = mutableListOf<Pair<Int, File>>()   // depth, file
+        fun walk(dir: File, depth: Int) {
+            for (entry in dir.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
+                when {
+                    entry.name.startsWith(".") -> Unit
+                    entry.isDirectory -> if (depth < BUILD_DEPTH) walk(entry, depth + 1)
+                    entry.isFile && BuildGames.isCandidateName(entry.name) -> files += depth to entry
+                }
+            }
+        }
+        walk(iwads, 0)
+
+        val found = files.sortedBy { it.first }
+            .mapNotNull { (_, file) -> runCatching { BuildGames.identify(file, crcOf = crcOf) }.getOrNull()?.let { FoundGame(it, file) } }
+            .distinctBy { it.game }
+        val have = found.map { it.game }.toSet()
+        return found.filter { it.game.requires.let { base -> base == null || base in have } }
     }
 
     /** The Freedoom release inside the APK. Must match freedoomVersion in app/build.gradle.kts. */

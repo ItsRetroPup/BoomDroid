@@ -47,6 +47,25 @@ object LibraryCards {
         KnownGame.CHEX -> Color(0xFF3F7A2E) to Color(0xFF0F2410)
         KnownGame.FREEDOOM1 -> Color(0xFF1F4466) to Color(0xFF0A1522)
         KnownGame.FREEDOOM2 -> Color(0xFF2B3A70) to Color(0xFF0D1126)
+        // The Build games take their colours from the games: Duke's yellow-orange, Blood's crimson,
+        // Shadow Warrior's red, and so on. An add-on is a shade of its main game.
+        KnownGame.DUKE3D -> Color(0xFFB8690C) to Color(0xFF301A03)
+        KnownGame.DUKE_DC -> Color(0xFF9A5A10) to Color(0xFF2A1805)
+        KnownGame.DUKE_CARIBBEAN -> Color(0xFF1E6A7A) to Color(0xFF08222A)
+        KnownGame.DUKE_NUCLEAR_WINTER -> Color(0xFF3E6A8C) to Color(0xFF0E1E2B)
+        KnownGame.BLOOD -> Color(0xFF9A1226) to Color(0xFF2A0508)
+        KnownGame.BLOOD_CRYPTIC -> Color(0xFF6E1236) to Color(0xFF200510)
+        KnownGame.SHADOW_WARRIOR -> Color(0xFFA8302A) to Color(0xFF2B0A08)
+        KnownGame.SW_WANTON -> Color(0xFF8A2E44) to Color(0xFF260A12)
+        KnownGame.SW_TWIN_DRAGON -> Color(0xFF8A3A1E) to Color(0xFF260F08)
+        KnownGame.REDNECK -> Color(0xFF8A5A2E) to Color(0xFF261A0C)
+        KnownGame.REDNECK_RIDES_AGAIN -> Color(0xFF7A6228) to Color(0xFF241D0A)
+        KnownGame.REDNECK_ROUTE66 -> Color(0xFF8A4A24) to Color(0xFF26140A)
+        KnownGame.EXHUMED -> Color(0xFF9A7A30) to Color(0xFF2A210B)
+        KnownGame.NAM -> Color(0xFF5A6830) to Color(0xFF181C0C)
+        KnownGame.NAPALM -> Color(0xFF6A5A2E) to Color(0xFF201A0B)
+        KnownGame.WW2GI -> Color(0xFF455238) to Color(0xFF131810)
+        KnownGame.PLATOON_LEADER -> Color(0xFF55553E) to Color(0xFF1A1A10)
     }
 
     /**
