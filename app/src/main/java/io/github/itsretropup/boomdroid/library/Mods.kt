@@ -82,7 +82,8 @@ object Mods {
      */
     fun entries(dir: File): List<File> =
         dir.listFiles().orEmpty().filter {
-            !it.name.startsWith(".") && (it.isDirectory || it.extension.lowercase() in EXTENSIONS)
+            !it.name.startsWith(".") && !it.name.equals("voices.wad", ignoreCase = true) &&
+                (it.isDirectory || it.extension.lowercase() in EXTENSIONS)
         }
 
     private fun inspectOrNull(file: File, path: String, game: KnownGame?): ModFile? =
