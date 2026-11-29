@@ -60,6 +60,12 @@ class EngineActivity : BoomSDLActivity() {
         // An environment variable is a name=value setting the whole process can read (C reads
         // it with getenv()). It has to be set before super.onCreate, where SDL starts the C code.
         Os.setenv("TMPDIR", cacheDir.absolutePath, true)
+        // Phantom menu input fix. SDL, the library under both engines, offers the tablet's tilt
+        // sensor (accelerometer) as if it were a joystick, and UZDoom opens every joystick it
+        // is offered. Gravity on a tilted handheld then holds one "stick" off-centre, and the
+        // game's menu scrolls by itself, with no button pressed. SDL reads this setting from
+        // the environment, so turning it off here, before SDL starts, removes the fake joystick.
+        Os.setenv("SDL_ACCELEROMETER_AS_JOYSTICK", "0", true)
         // Any others the launcher asked for (UZDoom needs several: see UzDoom.environment).
         // They travel as "NAME=value" strings, because an Intent carries a list of strings easily.
         for (entry in intent.getStringArrayExtra(EXTRA_ENV).orEmpty()) {
