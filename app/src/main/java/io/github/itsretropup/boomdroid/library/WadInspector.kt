@@ -71,8 +71,8 @@ object WadInspector {
      * (Freedoom has E1M1 too, so it's checked before Doom; Heretic, Hexen and Strife are checked
      * before Doom II, which any MAP01 would otherwise match).
      *
-     * Chex Quest is a Doom game with different art and no lump of its own that we can rely on,
-     * so it is recognised by name: a Doom-style IWAD whose file name contains "chex".
+     * Chex Quest is a Doom game with different art; it is told apart by a few of its own lumps,
+     * and failing that by name: a Doom-style IWAD whose file name contains "chex".
      */
     fun identify(lumps: Set<String>, fileName: String = ""): KnownGame? {
         fun has(vararg names: String) = names.all { it in lumps }
@@ -81,7 +81,10 @@ object WadInspector {
             has("FREEDOOM", "MAP01") -> KnownGame.FREEDOOM2
             has("TITLE", "MAP01", "WINNOWR") -> KnownGame.HEXEN
             has("TITLE", "E1M1", "MUS_E1M1") -> KnownGame.HERETIC
-            has("MAP01") && ("VELLOGO" in lumps || "RGELOGO" in lumps || "ENDSTRF" in lumps) -> KnownGame.STRIFE
+            // Strife: the same lumps UZDoom looks for (its iwadinfo): the original, and the Veteran Edition.
+            has("MAP01", "ENDSTRF") || has("MAP35", "I_RELB") -> KnownGame.STRIFE
+            // Chex Quest 1 and 3, by UZDoom's rules (checked before Doom, which also has E1M1).
+            has("E1M1", "W94_1", "POSSH0M0") || has("E1M1", "CYCLA1", "FLMBA1") -> KnownGame.CHEX
             has("E1M1") && fileName.contains("chex", ignoreCase = true) -> KnownGame.CHEX
             has("MAP01", "REDTNT2") -> KnownGame.TNT
             has("MAP01", "CAMO1") -> KnownGame.PLUTONIA
