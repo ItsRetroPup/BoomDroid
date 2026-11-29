@@ -19,3 +19,8 @@ local.properties
 # ...except the shared DEBUG key. It's only for test builds, its password is the public
 # default "android", and committing it means every build installs over the last one.
 !app/debug.keystore
+
+# Release signing key details (see app/build.gradle.kts). Never commit these.
+keystore.properties
+*.jks
+*.keystore.private
