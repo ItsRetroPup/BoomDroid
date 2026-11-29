@@ -67,6 +67,21 @@ data class ProfileBook(
         if (profiles.any { it.id == profile.id }) copy(profiles = profiles.map { if (it.id == profile.id) profile else it })
         else copy(profiles = profiles + profile)
 
+    /**
+     * Puts the profiles named in [ids] in that order. The ones not named (Freedoom's, while it's
+     * hidden) stay exactly where they were: the named ones just take the named slots among
+     * themselves, in the new order.
+     */
+    fun reordered(ids: List<String>): ProfileBook {
+        val named = ids.toSet()
+        val slots = profiles.indices.filter { profiles[it].id in named }
+        val inOrder = ids.mapNotNull { id -> profiles.firstOrNull { it.id == id } }
+        if (inOrder.size != slots.size) return this  // an unknown or repeated id: change nothing
+        val result = profiles.toMutableList()
+        slots.zip(inOrder).forEach { (slot, profile) -> result[slot] = profile }
+        return copy(profiles = result)
+    }
+
     fun remove(id: String): ProfileBook = copy(profiles = profiles.filterNot { it.id == id })
 
     /** After a mod moves from [from] to [to] (paths inside mods/), points every profile using it at the new place. */
@@ -129,5 +144,8 @@ object ProfileStore {
             file.delete()
             partial.renameTo(file)
         }
+        // Keep the launch shortcuts for other apps in step (see Shortcuts). A failure here
+        // must never stop profiles from saving, so it's only attempted, not required.
+        runCatching { Shortcuts.sync(folder, book.profiles) }
     }
 }

@@ -60,6 +60,9 @@ data class AppData(
             val saved = ProfileStore.load(folder)
             val book = saved.migrated()
             if (book != saved) ProfileStore.save(folder, book)
+            // Launch shortcuts for other apps (see Shortcuts): make sure they exist from the first
+            // start after an update, not only after the next profile change.
+            runCatching { io.github.itsretropup.boomdroid.library.Shortcuts.sync(folder, book.profiles) }
             val art = games.mapNotNull { found -> Art.find(folder, found.game)?.let { found.game to it } }.toMap()
             return AppData(folder, games, mods, book, art, FreedoomSetting.shown(context))
         }
