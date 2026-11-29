@@ -17,7 +17,7 @@ class GameTest {
     @Test
     fun otherGamesAndMissingVoicesAddNothing() {
         val dir = folder("strife1.wad", "doom2.wad", "voices.wad")
-        assertEquals(emptyList(), Game.companionFiles(File(dir, "doom2.wad")))
-        assertEquals(emptyList(), Game.companionFiles(File(folder("strife1.wad"), "strife1.wad")))
+        assertEquals(emptyList<String>(), Game.companionFiles(File(dir, "doom2.wad")))
+        assertEquals(emptyList<String>(), Game.companionFiles(File(folder("strife1.wad"), "strife1.wad")))
     }
 }
