@@ -38,4 +38,17 @@ class CommandLineTest {
     fun extraArgumentsSplitLikeATerminal() {
         assertEquals(listOf("-warp", "7", "+name", "Doom Guy"), CommandLine.split("  -warp 7  +name \"Doom Guy\" "))
     }
+
+    /** Raze gets the last two parts of the game's path, so the folder tells the Redneck games apart. */
+    @Test
+    fun razeNamesTheGameByFolderAndFile() {
+        assertEquals(
+            listOf("-iwad", "Blood/BLOOD.RFF", "-config", "/c/raze.ini", "-savedir", "/s", "-exec", "/c/pad.cfg"),
+            CommandLine.raze("/sdcard/BoomDroid/iwads/Blood/BLOOD.RFF", "/c/raze.ini", "/s", "/c/pad.cfg"),
+        )
+        assertEquals(
+            listOf("-iwad", "Rides/REDNECK.GRP", "-config", "/c", "-savedir", "/s"),
+            CommandLine.raze("/x/Rides/REDNECK.GRP", "/c", "/s", null),
+        )
+    }
 }

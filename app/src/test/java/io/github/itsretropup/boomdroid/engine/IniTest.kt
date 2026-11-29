@@ -37,4 +37,18 @@ class IniTest {
         "[Doom.Bindings]\nPad_A=+attack\nPad_Start=menu_main\n",
         Ini.merge("[Doom.Bindings]\npad_a=+use\nPad_Start=menu_main\n", "Doom.Bindings", linkedMapOf("Pad_A" to "+attack", "Pad_Start" to "menu_main")),
     )
+
+    /** Raze's folder lists repeat "Path=": the whole section is swapped, the rest is kept. */
+    @Test fun replaceSectionSwapsOnlyThatSection() = assertEquals(
+        "[GlobalSettings]\ngl_es=true\n\n[GameSearch.Directories]\nPath=/new/Blood\nPath=/new/Duke\n\n[Other]\nx=1\n",
+        Ini.replaceSection(
+            "[GlobalSettings]\ngl_es=true\n\n[GameSearch.Directories]\nPath=/old\n\n[Other]\nx=1\n",
+            "GameSearch.Directories", listOf("Path=/new/Blood", "Path=/new/Duke"),
+        ),
+    )
+
+    @Test fun replaceSectionAddsAMissingSection() = assertEquals(
+        "[A]\nx=1\n\n[GameSearch.Directories]\nPath=/g\n",
+        Ini.replaceSection("[A]\nx=1\n", "GameSearch.Directories", listOf("Path=/g")),
+    )
 }

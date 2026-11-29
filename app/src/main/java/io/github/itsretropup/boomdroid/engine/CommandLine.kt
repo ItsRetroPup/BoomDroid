@@ -52,6 +52,28 @@ object CommandLine {
     }
 
     /**
+     * Raze's command line (the Build games). Raze understands the same options as UZDoom for
+     * settings and saves, but picks the game differently:
+     *  -iwad x    which game to play. Raze finds the game files itself, in the folders listed
+     *             in its settings (see [Raze.prepare]), then starts the one whose path ends
+     *             with x. We give "folder/FILE" (like "Blood/BLOOD.RFF") rather than the whole
+     *             path: Raze compares only the end of the path, and both Redneck Rampage games
+     *             are called REDNECK.GRP, so the folder name is what tells them apart.
+     *  -config    its settings file (an .ini)
+     *  -savedir   where to keep saved games
+     *  -exec      a file of console commands run at start: our controller layout
+     */
+    fun raze(gameFile: String, config: String, saveDir: String, exec: String?): List<String> = buildList {
+        // "/a/b/Blood/BLOOD.RFF" -> "Blood/BLOOD.RFF"
+        add("-iwad"); add(gameFile.trimEnd('/').split('/').takeLast(2).joinToString("/"))
+        add("-config"); add(config)
+        add("-savedir"); add(saveDir)
+        if (exec != null) {
+            add("-exec"); add(exec)
+        }
+    }
+
+    /**
      * A profile's part of the command line, the same words for both engines:
      *  -file a.wad b.pk3   the mods, in load order (a later one wins where two change the same thing)
      *  -deh x.deh          DeHackEd patches, which load differently from WADs

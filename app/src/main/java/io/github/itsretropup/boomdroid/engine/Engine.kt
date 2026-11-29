@@ -31,4 +31,12 @@ enum class Engine(
         loads = "Loads: WAD, PK3, PK7, ZIP and DeHackEd",
         bestFor = "Best for: gameplay mods, new weapons, total conversions",
     ),
+
+    /** The Build engine games (Duke Nukem 3D, Blood, Shadow Warrior...). Raze plays all of them. */
+    RAZE(
+        "Raze", "raze",
+        pitch = "Plays the Build engine classics with a modern renderer and controller support.",
+        loads = "Loads: GRP, ZIP and PK3 packs",
+        bestFor = "Best for: Duke Nukem 3D, Blood, Shadow Warrior and friends",
+    ),
 }

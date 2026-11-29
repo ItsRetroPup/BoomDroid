@@ -42,6 +42,8 @@ class EngineActivity : BoomSDLActivity() {
         Engine.CHOCOLATE_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
         // UZDoom is one big libuzdoom.so from the uzdoom module, with its own sound code.
         Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
+        // Raze is libraze.so from the raze module. It shares SDL2 with the other engines.
+        Engine.RAZE -> arrayOf("SDL2", "raze")
     }
 
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */
