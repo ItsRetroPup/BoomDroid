@@ -15,13 +15,24 @@ import java.io.File
 data class Game(val iwad: File, val saveDir: File, val content: List<String>) {
     companion object {
         /**
+         * Files a game needs beside its main data file. Strife's speech lives in a separate
+         * VOICES.WAD; without it the game plays in silence. It isn't a mod (you never choose it),
+         * so if it sits in the same folder as strife1.wad we load it ahead of the mods.
+         */
+        fun companionFiles(iwad: File): List<String> {
+            if (!iwad.name.equals("strife1.wad", ignoreCase = true)) return emptyList()
+            val voices = iwad.parentFile?.listFiles()?.firstOrNull { it.name.equals("voices.wad", ignoreCase = true) }
+            return listOfNotNull(voices?.absolutePath)
+        }
+
+        /**
          * Builds the [Game] for [profile]. [available] is the mod scan, by path.
          * Mods that are off, missing, or that this engine can't load are left out.
          */
         fun of(profile: Profile, iwad: File, root: File, available: Map<String, ModFile>): Game {
             val mods = profile.modsToLoad(available)
             val content = CommandLine.content(
-                files = mods.filterNot { it.isPatch }.map { it.file.absolutePath },
+                files = companionFiles(iwad) + mods.filterNot { it.isPatch }.map { it.file.absolutePath },
                 patches = mods.filter { it.isPatch }.map { it.file.absolutePath },
                 skill = profile.skill,
                 extra = profile.extraArgs,
