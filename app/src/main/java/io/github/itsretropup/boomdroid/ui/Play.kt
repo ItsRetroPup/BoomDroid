@@ -32,10 +32,11 @@ import kotlinx.coroutines.withContext
  * rememberCoroutineScope gives us a scope tied to this screen: if the screen went away
  * mid-copy, the work would be cancelled instead of starting a game nobody asked for.
  *
+ * @param onLaunched called right after the game screen has been started.
  * @param onStarted told which profile started, so its "last played" time can be saved.
  */
 @Composable
-fun rememberPlay(toast: ToastState, data: AppData, onStarted: (Profile) -> Unit): (Profile) -> Unit {
+fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, onStarted: (Profile) -> Unit): (Profile) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     // rememberUpdatedState: the function we return is made once, but should always see the
@@ -76,6 +77,7 @@ fun rememberPlay(toast: ToastState, data: AppData, onStarted: (Profile) -> Unit)
                         }
                         onStarted(profile)
                         context.startActivity(intent)
+                        onLaunched()
                     } catch (e: Exception) {
                         // e.g. storage full. Say so instead of crashing the launcher.
                         toast.show("Couldn't start ${profile.name}: ${e.message}")

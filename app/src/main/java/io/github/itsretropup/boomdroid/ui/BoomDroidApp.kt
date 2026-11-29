@@ -43,6 +43,7 @@ import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
+import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.library.StorageAccess
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -89,7 +90,7 @@ private sealed class Screen {
  *  - the file picker for "Import a file", and the toast.
  */
 @Composable
-fun BoomDroidApp() {
+fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}) {
     val context = LocalContext.current
     // Set up = a BoomDroid folder is chosen and we may read it. Otherwise: the setup wizard.
     // (If you take file access away later in Android's settings, the wizard comes back.)
@@ -201,8 +202,24 @@ fun BoomDroidApp() {
         Loading()
         return
     }
-    val play = rememberPlay(toast, current) { started ->
+    // Started from another app (see library/Shortcuts.kt)? Then once the game is on screen this
+    // screen closes, so quitting the game goes back to that app rather than to BoomDroid's home.
+    var launchedByApp by remember { mutableStateOf(false) }
+    val play = rememberPlay(
+        toast, current,
+        onLaunched = { if (launchedByApp) (context as ComponentActivity).finish() },
+    ) { started ->
         change { book -> book.update(started.id) { it.copy(lastPlayed = System.currentTimeMillis()) } }
+    }
+
+    // Another app asked for a profile: start it as soon as the profiles are loaded (we only get
+    // here after the first scan). A name that matches nothing leaves you on the home screen.
+    LaunchedEffect(launchRequest) {
+        val request = launchRequest ?: return@LaunchedEffect
+        val profile = Shortcuts.resolve(current.book.profiles, request)
+        onLaunchHandled()
+        if (profile == null) toast.show("No profile called \"$request\"")
+        else { launchedByApp = true; screen = Screen.Launcher; play(profile) }
     }
 
     Box(Modifier.fillMaxSize()) {

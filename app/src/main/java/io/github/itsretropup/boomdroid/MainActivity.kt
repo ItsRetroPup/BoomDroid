@@ -1,11 +1,17 @@
 package io.github.itsretropup.boomdroid
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.UiSounds
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
@@ -18,16 +24,67 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
  */
 class MainActivity : ComponentActivity() {
 
+    /**
+     * The profile another app asked us to start (its name or id), or null. It's Compose state, so
+     * BoomDroidApp notices when it changes; it starts the game once the profiles have loaded
+     * and then calls [launchHandled].
+     */
+    private var launchRequest by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         goFullScreen()
         UiSounds.init(this)
+        // Only on a fresh start: if Android rebuilds this screen later, the same Intent comes
+        // back with it, and the game must not start a second time.
+        if (savedInstanceState == null) launchRequest = requestFrom(intent)
         setContent {
             BoomDroidTheme {
-                BoomDroidApp()
+                BoomDroidApp(launchRequest = launchRequest, onLaunchHandled = ::launchHandled)
             }
         }
     }
+
+    /**
+     * Called instead of onCreate when BoomDroid is already open and another app launches it again
+     * (this screen is "singleTop" in the manifest, so Android reuses it).
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        launchRequest = requestFrom(intent)
+    }
+
+    private fun launchHandled() {
+        launchRequest = null
+    }
+
+    /**
+     * Reads which profile an Intent asks for, in the three forms listed in the manifest. Returns
+     * null for a normal start (the home screen icon). A shortcut file holds the profile's id; if
+     * it can't be read we fall back to its file name, which is the profile's name.
+     */
+    private fun requestFrom(intent: Intent?): String? {
+        intent ?: return null
+        intent.getStringExtra(Shortcuts.EXTRA_PROFILE)?.takeIf { it.isNotBlank() }?.let { return fromPathOrName(it) }
+        val data: Uri = intent.data ?: return null
+        return when (data.scheme) {
+            "boomdroid" -> data.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() }
+            "file", "content" -> readShortcut(data) ?: data.lastPathSegment?.let { fromPathOrName(it) }
+            else -> null
+        }
+    }
+
+    /** A text extra may be a profile name or id, or the path of a shortcut file (some frontends pass the game's path). */
+    private fun fromPathOrName(text: String): String {
+        if (!text.endsWith(".${Shortcuts.EXTENSION}", ignoreCase = true)) return text
+        val fromFile = runCatching { java.io.File(text).readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() && it.length < 100 }
+        return fromFile ?: text
+    }
+
+    private fun readShortcut(uri: Uri): String? = runCatching {
+        contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString().trim() }
+    }.getOrNull()?.takeIf { it.isNotEmpty() && it.length < 100 }
 
     /**
      * Gives BoomDroid the whole screen, like a console: no status bar at the top and no

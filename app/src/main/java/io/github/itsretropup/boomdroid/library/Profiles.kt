@@ -144,5 +144,8 @@ object ProfileStore {
             file.delete()
             partial.renameTo(file)
         }
+        // Keep the launch shortcuts for other apps in step (see Shortcuts). A failure here
+        // must never stop profiles from saving, so it's only attempted, not required.
+        runCatching { Shortcuts.sync(folder, book.profiles) }
     }
 }

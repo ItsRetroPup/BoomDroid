@@ -52,11 +52,34 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Launch a profile from another app (a frontend). All three doors lead to the
+                 same place: BoomDroid starts that profile's game straight away. See
+                 library/Shortcuts.kt.
+                 1. an explicit Intent: action ...action.PLAY with a text extra "profile"
+                 2. a link: boomdroid://play/<profile name or id>
+                 3. a shortcut file (shortcuts/<name>.boomdroid) opened with BoomDroid -->
+            <intent-filter>
+                <action android:name="io.github.itsretropup.boomdroid.action.PLAY" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="boomdroid" android:host="play" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" android:mimeType="*/*" android:pathPattern=".*\\.boomdroid" />
+                <data android:scheme="content" android:mimeType="*/*" android:pathPattern=".*\\.boomdroid" />
             </intent-filter>
         </activity>
 
