@@ -100,7 +100,23 @@ class EngineActivity : BoomSDLActivity() {
 
         // A controller connected or disconnected mid-game: hide or show the touch controls.
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, null)
+
+        // Start-up guard: see [startingUp].
+        handler.postDelayed({
+            startingUp = false
+            for (key in LAUNCH_KEYS) onNativeKeyUp(key)
+        }, START_GUARD_MS)
     }
+
+    /**
+     * True for the first moment after the game screen opens. The launching button press, and
+     * D-pad presses made just before it on Home, can land here half-finished: UZDoom then sees
+     * a direction "held" with no release and repeats it down its menu (found on the Thor,
+     * about one launch in four when you press the D-pad and then A quickly). So for
+     * [START_GUARD_MS] we let no button or D-pad through, and then tell the game that the
+     * usual buttons are released, so it starts from a clean slate.
+     */
+    private var startingUp = true
 
     // --- Select + Start opens the menu ---------------------------------------------------------
 
@@ -114,6 +130,7 @@ class EngineActivity : BoomSDLActivity() {
      * held, Start opens BoomDroid's menu instead of the game's.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (startingUp) return true
         if (!::menu.isInitialized) return super.dispatchKeyEvent(event)
         // While the menu is open, every press goes to the menu and none reaches the game.
         // (Volume keys still change the volume.)
@@ -156,6 +173,7 @@ class EngineActivity : BoomSDLActivity() {
      * through the list. Everything is swallowed, so nothing moves in the game behind.
      */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (startingUp) return true
         if (!::menu.isInitialized || menu.visibility != View.VISIBLE) return super.dispatchGenericMotionEvent(event)
         val hat = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val stick = event.getAxisValue(MotionEvent.AXIS_Y)
@@ -253,6 +271,15 @@ class EngineActivity : BoomSDLActivity() {
     }
 
     companion object {
+        /** How long input is ignored after the game screen opens. */
+        private const val START_GUARD_MS = 600L
+        /** The buttons we tell the game are released once the start-up guard ends. */
+        private val LAUNCH_KEYS = intArrayOf(
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_BUTTON_B,
+        )
+
         // Intent keys, prefixed with our package so they can't clash with anyone else's.
         private const val EXTRA_ENGINE = "io.github.itsretropup.boomdroid.extra.ENGINE"
         private const val EXTRA_ARGS = "io.github.itsretropup.boomdroid.extra.ENGINE_ARGS"
