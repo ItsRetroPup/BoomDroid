@@ -369,7 +369,7 @@ private fun ScanStep(onDone: () -> Unit) {
                 val yours = games.count { !it.game.bundled }
                 Title(
                     if (yours == 0) "Freedoom is ready to play" else "Found ${games.size} games",
-                    if (yours == 0) "Copy doom.wad, doom2.wad, tnt.wad or plutonia.wad into ${DataFolder.get(context)?.path}/iwads and they'll appear next time you open BoomDroid."
+                    if (yours == 0) "Copy your game files (doom2.wad, heretic.wad, hexen.wad, strife1.wad, chex.wad and so on) into ${DataFolder.get(context)?.path}/iwads and they'll appear next time you open BoomDroid."
                     else "More can go in ${DataFolder.get(context)?.path}/iwads at any time.",
                 )
                 Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

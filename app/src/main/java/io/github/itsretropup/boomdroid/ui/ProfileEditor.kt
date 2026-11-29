@@ -203,7 +203,12 @@ fun ProfileEditor(
                     when (step) {
                         EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
-                            draft = if (chosen == draft.game) draft else draft.copy(game = chosen, mods = emptyList())
+                            // And if the new game can't run on the chosen engine, the first engine that can.
+                            draft = if (chosen == draft.game) draft else draft.copy(
+                                game = chosen,
+                                mods = emptyList(),
+                                engine = if (draft.engine in chosen.engines) draft.engine else chosen.engines.first(),
+                            )
                             step = EditStep.Engine
                         }
                         EditStep.Engine -> EngineStep(draft, data) { engine ->
@@ -348,7 +353,8 @@ private fun EngineStep(draft: Profile, data: AppData, onChoose: (Engine) -> Unit
     Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
         BoomText("Choose an engine", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            for (engine in Engine.entries) {
+            // Only the engines that can run this game: Heretic, Hexen, Strife and Chex Quest need UZDoom.
+            for (engine in Engine.entries.filter { it in draft.game.engines }) {
                 var focused by remember { mutableStateOf(false) }
                 val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
                 Column(

@@ -18,9 +18,30 @@ class WadInspectorTest {
         assertEquals(KnownGame.DOOM, WadInspector.identify(setOf("E1M1")))
     }
 
-    /** Heretic has an E1M1 too; it must not be offered as Doom. */
+    /** Heretic has an E1M1 too, and Hexen and Strife a MAP01: none may be offered as Doom. */
     @Test
-    fun hereticIsNotDoom() = assertNull(WadInspector.identify(setOf("TITLE", "E1M1", "MUS_E1M1")))
+    fun theOtherGamesAreNotDoom() {
+        assertEquals(KnownGame.HERETIC, WadInspector.identify(setOf("TITLE", "E1M1", "MUS_E1M1")))
+        assertEquals(KnownGame.HEXEN, WadInspector.identify(setOf("TITLE", "MAP01", "WINNOWR")))
+        assertEquals(KnownGame.STRIFE, WadInspector.identify(setOf("MAP01", "VELLOGO")))
+    }
+
+    /** Chex Quest looks like Doom inside, so it is told apart by its file name. */
+    @Test
+    fun chexQuestIsRecognisedByName() {
+        assertEquals(KnownGame.CHEX, WadInspector.identify(setOf("E1M1"), "CHEX.WAD"))
+        assertEquals(KnownGame.CHEX, WadInspector.identify(setOf("E1M1"), "chex3.wad"))
+        assertEquals(KnownGame.DOOM, WadInspector.identify(setOf("E1M1"), "doom.wad"))
+    }
+
+    /** Only the Doom family runs on Chocolate Doom. */
+    @Test
+    fun theNewGamesNeedUzdoom() {
+        for (game in listOf(KnownGame.HERETIC, KnownGame.HEXEN, KnownGame.STRIFE, KnownGame.CHEX)) {
+            assertEquals(listOf(io.github.itsretropup.boomdroid.engine.Engine.UZDOOM), game.engines)
+        }
+        assertEquals(2, KnownGame.DOOM2.engines.size)
+    }
 
     @Test
     fun readsARealWadFile() {

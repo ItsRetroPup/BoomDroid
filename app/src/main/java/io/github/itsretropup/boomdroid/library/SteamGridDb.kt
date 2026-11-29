@@ -34,6 +34,7 @@ object SteamGridDb {
         KnownGame.DOOM2 -> "DOOM II"
         KnownGame.TNT -> "Final DOOM"
         KnownGame.PLUTONIA -> "Final DOOM"
+        KnownGame.HEXEN -> "Hexen: Beyond Heretic"
         else -> game.title
     }
 
