@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // Build file for the launcher app module.
 import java.net.URI
 import java.security.MessageDigest
@@ -100,7 +102,7 @@ android {
         // unsigned APK instead of failing.
         val keystoreFile = rootProject.file("keystore.properties")
         if (keystoreFile.exists()) {
-            val keys = java.util.Properties().apply { keystoreFile.inputStream().use { load(it) } }
+            val keys = Properties().apply { keystoreFile.inputStream().use { load(it) } }
             create("release") {
                 storeFile = file(keys.getProperty("storeFile"))
                 storePassword = keys.getProperty("storePassword")
