@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,17 @@ fun HomeScreen(
 
     // The order before the pick-up, so B can put it back.
     var before by remember { mutableStateOf<List<String>>(emptyList()) }
+    // The card that was picked up last keeps this focus requester, so the cursor can be sent
+    // back to it after the cards have been put in order again.
+    val mover = remember { FocusRequester() }
+    var lastMoved by remember { mutableStateOf<String?>(null) }
+    var refocus by remember { mutableIntStateOf(0) }
+    LaunchedEffect(refocus) {
+        if (refocus > 0) {
+            withFrameNanos { }   // wait one frame: the cards are being rearranged
+            runCatching { mover.requestFocus() }
+        }
+    }
     val ids = games.mapNotNull { it.profile?.id }
 
     /** Picked up: the ◀ ▶ buttons move the card, A/Y drop it, B cancels. All other buttons do nothing. */
@@ -91,6 +103,10 @@ fun HomeScreen(
             Key.ButtonB, Key.Back -> if (event.type == KeyEventType.KeyUp) {
                 onReorder(before)
                 onMoving(null)
+                // Back where it started: the cursor and the banner above follow the card.
+                val home = before.indexOf(id)
+                if (home >= 0) { current = home; onCursor(home) }
+                refocus++
             }
         }
         return true
@@ -116,11 +132,11 @@ fun HomeScreen(
             itemsIndexed(games, key = { _, item -> item.profile?.id ?: "add" }) { index, item ->
                 CoverCard(
                     game = item,
-                    focusRequester = if (index == start) first else null,
+                    focusRequester = if (item.profile?.id != null && item.profile.id == lastMoved) mover else if (index == start) first else null,
                     onFocused = { current = index; onCursor(index); anyFocused = true },
                     onSelect = { onOpen(item) },
                     onEdit = if (item.isAddCard) null else ({ onEdit(item) }),
-                    onMove = item.profile?.let { p -> { before = ids; onMoving(p.id) } },
+                    onMove = item.profile?.let { p -> { before = ids; lastMoved = p.id; onMoving(p.id) } },
                     lifted = item.profile?.id == moving,
                 )
             }

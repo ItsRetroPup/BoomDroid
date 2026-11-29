@@ -55,7 +55,7 @@ fun CoverCard(
     lifted: Boolean = false,
 ) {
     var focused by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (lifted) 1.2f else if (focused) 1.12f else 1f, tween(FOCUS_MS), label = "grow")
+    val grow by animateFloatAsState(if (focused || lifted) 1.12f else 1f, tween(FOCUS_MS), label = "grow")
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(FOCUS_MS), label = "outline")
     val shape = RoundedCornerShape(12.dp)
 
