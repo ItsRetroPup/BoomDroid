@@ -63,10 +63,10 @@ object Raze {
             gameFile = gameFile.absolutePath,
             config = config.absolutePath,
             saveDir = saveDir.absolutePath,
-            exec = controlsFile(configDir).absolutePath,
+            exec = controlsFile(configDir, game).absolutePath,
             extra = extraArgs,
         )
-        return EngineActivity.intent(context, Engine.RAZE, args, environment(configDir), title, subtitle)
+        return EngineActivity.intent(context, Engine.RAZE, args, environment(configDir), title, subtitle, game)
     }
 
     /**
@@ -124,34 +124,48 @@ object Raze {
     )
 
     /**
-     * The controller layout, as Raze console commands (milestone R1: a first layout, the same
-     * buttons as the Doom engines; R4 replaces it with the full Build layout).
-     * Raze's names differ a little from UZDoom's: "+Fire" not "+attack", "+Open" not "+use",
-     * "+Run" not "+speed".
+     * The controller layout for every Build game, as Raze console commands. One shared layout,
+     * so you learn it once:
+     *   A and RT fire, LT is the second attack (Controls.secondAttack), B uses, X jumps,
+     *   click the right stick to crouch, Y map, LB/RB weapons, D-pad left/right inventory,
+     *   D-pad up uses the item. You always run: no run button.
+     * Raze's names differ from UZDoom's: "+Fire" not "+attack", "+Open" not "+use".
+     * Sticks, Start (game menu) are left to Raze: the left stick moves, the right turns and looks.
      */
-    val CONTROLS = listOf(
-        "bind pad_a +Fire",
-        "bind rtrigger +Fire",
-        "bind ltrigger +Run",
-        "bind pad_b +Open",
-        "bind pad_x +Jump",
-        "bind pad_y togglemap",
-        "bind lshoulder weapprev",
-        "bind rshoulder weapnext",
-        "bind pad_start menu_main",
-        "bind pad_back togglemap",
-    )
+    fun controls(game: KnownGame): List<String> {
+        val second = if (Controls.secondAttack(game) == "Quick kick") "+Quick_Kick" else "+Alt_Fire"
+        return listOf(
+            // Always run. With cl_runmode on, "autorun" really means run all the time; with it
+            // off, the run button would turn the running *off* when held.
+            "cl_autorun true",
+            "cl_runmode true",
+            "bind pad_a +Fire",
+            "bind rtrigger +Fire",
+            "bind ltrigger $second",
+            "bind pad_b +Open",
+            "bind pad_x +Jump",
+            "bind rthumb +Crouch",
+            "bind pad_y togglemap",
+            "bind lshoulder weapprev",
+            "bind rshoulder weapnext",
+            "bind dpadleft invprev",
+            "bind dpadright invnext",
+            "bind dpadup invuse",
+            "bind pad_start menu_main",
+            "bind pad_back togglemap",
+        )
+    }
 
     /**
-     * The file of [CONTROLS] commands to run with -exec, on *every* launch.
+     * The file of [controls] commands to run with -exec, on *every* launch.
      *
      * Why every launch, when UZDoom only does it once? Raze saves its settings, bindings
      * included, only when it shuts down properly, and an Android app is often just stopped
      * (Home button, swiping it away). Applied once, our layout was lost after the first time and
      * Raze's own controller defaults came back, with a fire button that doesn't work.
      */
-    private fun controlsFile(configDir: File): File =
+    private fun controlsFile(configDir: File, game: KnownGame): File =
         File(configDir, "boomdroid-controls.cfg").apply {
-            writeText(CONTROLS.joinToString("\n", postfix = "\n"))
+            writeText(controls(game).joinToString("\n", postfix = "\n"))
         }
 }
