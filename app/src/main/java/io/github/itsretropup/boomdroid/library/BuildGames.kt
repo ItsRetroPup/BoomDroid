@@ -145,29 +145,41 @@ object BuildGames {
             upper == KnownGame.PLATOON_LEADER.fileName
     }
 
+    /** A game [file] was recognised as, and whether that is certain ([exact]: its size and CRC32 match a known release, or it is a marker add-on). */
+    data class Match(val game: KnownGame, val exact: Boolean)
+
     /**
      * Which Build game [file] is the main file of, or null. [fileName] is the name to judge it
      * by: the file's own name, except during an import, when the file is still a temporary
      * copy and the name is the one it had where you picked it. [crcOf] works out a file's
      * CRC32; tests can pass a stand-in so they don't need 40 MB test files.
      */
-    fun identify(file: File, fileName: String = file.name, crcOf: (File) -> Long = ::crc32): KnownGame? {
+    fun identify(file: File, fileName: String = file.name, crcOf: (File) -> Long = ::crc32): KnownGame? =
+        match(file, fileName, crcOf)?.game
+
+    /**
+     * Like [identify], but also says how sure it is. A file with a known size and CRC is exact;
+     * one that only has a game's usual name is a guess. Raze itself only accepts the exact
+     * ones, so when a folder holds both (Steam's Shadow Warrior has a top-level SW.GRP Raze
+     * doesn't know, and the real one in classic/), the library prefers the exact one.
+     */
+    fun match(file: File, fileName: String = file.name, crcOf: (File) -> Long = ::crc32): Match? {
         val name = fileName.uppercase()
         markers[name]?.let { (mainFile, game) ->
             // The game's own folder, or the one above: Raze also takes the add-on in a
             // subfolder called "cryptic" next to BLOOD.RFF.
             val siblings = (file.parentFile?.list()?.toList().orEmpty() + file.parentFile?.parentFile?.list()?.toList().orEmpty())
                 .map { it.uppercase() }
-            return if (mainFile in siblings) game else null
+            return if (mainFile in siblings) Match(game, exact = true) else null
         }
         if (!isCandidateName(name)) return null
         val size = file.length()
         if (size in SIZES) {
             val crc = crcOf(file)
-            RELEASES.firstOrNull { it.size == size && it.crc == crc }?.let { return it.game }
+            RELEASES.firstOrNull { it.size == size && it.crc == crc }?.let { return Match(it.game, exact = true) }
         }
         // REDNECK.GRP of a size we don't know: could be either game, so say the first one.
-        return byName[name] ?: addOnsByName[name]
+        return (byName[name] ?: addOnsByName[name])?.let { Match(it, exact = false) }
     }
 
     private val crcCache = java.util.concurrent.ConcurrentHashMap<String, Long>()

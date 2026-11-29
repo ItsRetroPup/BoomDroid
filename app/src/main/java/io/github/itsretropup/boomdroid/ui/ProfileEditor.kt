@@ -650,7 +650,7 @@ private fun OptionsStep(
             ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
         }
         TextOption(
-            "Extra arguments", draft.extraArgs, placeholder = "None (for experts: e.g. -warp 7)",
+            "Extra arguments", draft.extraArgs, placeholder = if (draft.game.family == GameFamily.DOOM) "None (for experts: e.g. -warp 7)" else "None (for experts: e.g. -nomonsters)",
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
             // The first row gets the cursor: the skill row, or this one when there is no skill row.

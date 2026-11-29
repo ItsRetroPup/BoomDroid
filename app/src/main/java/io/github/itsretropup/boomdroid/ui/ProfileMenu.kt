@@ -1,6 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -55,7 +57,12 @@ fun ProfileMenu(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xE6000000))
+            // Fully dark, so the home page's own hint bar can't show through under ours.
+            .background(Color(0xFF0A0A0A))
+            // Keep the cursor inside the menu: without this, Down from Edit could jump to the
+            // profile card drawn behind it, and A then started that game.
+            .focusProperties { onExit = { cancelFocusChange() } }
+            .focusGroup()
             // B closes. "Preview" means we see the button before whatever has the cursor does.
             .onPreviewKeyEvent { event ->
                 if (event.key == Key.ButtonB) {

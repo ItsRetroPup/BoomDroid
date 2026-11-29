@@ -49,4 +49,13 @@ class LibraryBuildTest {
         val found = Library.findBuildGames(temp.root) { 0xFD3DCFF1L }
         assertEquals(near, found.single().file)
     }
+
+    /** Your Steam copy: a top-level SW.GRP Raze doesn't know, and the real 1.2 file in classic/. */
+    @Test fun aKnownFileBeatsOneThatOnlyHasTheRightName() {
+        make("Shadow Warrior Classic/SW.GRP", 47536148)
+        val real = make("Shadow Warrior Classic/classic/Sw.grp", 47536148)
+        val found = Library.findBuildGames(temp.root) { if (it.parentFile!!.name == "classic") 0x7545319FL else 0x9080335AL }
+        assertEquals(listOf(KnownGame.SHADOW_WARRIOR), found.map { it.game })
+        assertEquals(real, found.single().file)
+    }
 }

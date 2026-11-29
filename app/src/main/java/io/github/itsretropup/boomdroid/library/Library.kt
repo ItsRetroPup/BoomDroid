@@ -37,8 +37,8 @@ object Library {
      * the answers, because the scan runs every time BoomDroid comes back to the front and
      * reading a 45 MB GRP each time would be slow.
      *
-     * When the same game turns up twice (Steam's Shadow Warrior has SW.GRP twice), the copy
-     * nearest the top wins. An add-on whose main game isn't there is left out (see
+     * When the same game turns up twice (Steam's Shadow Warrior has SW.GRP twice), a file Raze will
+     * recognise beats one that only has the right name, and then the copy nearest the top wins. An add-on whose main game isn't there is left out (see
      * [KnownGame.requires]).
      *
      * Plain Kotlin with no Android code, so LibraryTest can run it on a computer.
@@ -56,8 +56,15 @@ object Library {
         }
         walk(iwads, 0)
 
-        val found = files.sortedBy { it.first }
-            .mapNotNull { (_, file) -> runCatching { BuildGames.identify(file, crcOf = crcOf) }.getOrNull()?.let { FoundGame(it, file) } }
+        // Exact matches first, then the nearest the top: Steam's Shadow Warrior has a top-level SW.GRP that
+        // Raze doesn't know and the real one in classic/, and Raze needs the real one.
+        class Hit(val depth: Int, val found: FoundGame, val exact: Boolean)
+        val found = files
+            .mapNotNull { (depth, file) ->
+                runCatching { BuildGames.match(file, crcOf = crcOf) }.getOrNull()?.let { Hit(depth, FoundGame(it.game, file), it.exact) }
+            }
+            .sortedWith(compareBy({ !it.exact }, { it.depth }))
+            .map { it.found }
             .distinctBy { it.game }
         val have = found.map { it.game }.toSet()
         return found.filter { it.game.requires.let { base -> base == null || base in have } }
