@@ -41,6 +41,10 @@ object LibraryCards {
         KnownGame.DOOM2 -> Color(0xFF8A3A0C) to Color(0xFF2B0D05)
         KnownGame.TNT -> Color(0xFF4B2560) to Color(0xFF160B1C)
         KnownGame.PLUTONIA -> Color(0xFF24553A) to Color(0xFF0A1A10)
+        KnownGame.HERETIC -> Color(0xFF7A5A14) to Color(0xFF241906)
+        KnownGame.HEXEN -> Color(0xFF2E4A5C) to Color(0xFF0C1620)
+        KnownGame.STRIFE -> Color(0xFF6A3E22) to Color(0xFF21120A)
+        KnownGame.CHEX -> Color(0xFF3F7A2E) to Color(0xFF0F2410)
         KnownGame.FREEDOOM1 -> Color(0xFF1F4466) to Color(0xFF0A1522)
         KnownGame.FREEDOOM2 -> Color(0xFF2B3A70) to Color(0xFF0D1126)
     }

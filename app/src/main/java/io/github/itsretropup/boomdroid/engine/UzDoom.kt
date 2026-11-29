@@ -111,15 +111,17 @@ object UzDoom {
      *   1 = milestone 2 (written with an -exec file)
      *   2 = Select freed up for BoomDroid's in-game menu (Select + Start)
      *   3 = written straight into uzdoom.ini instead (see [withPadBindings])
+     *   4 = the same layout for Heretic, Hexen, Strife and Chex Quest
      */
-    private const val CONTROLS_VERSION = 3
+    private const val CONTROLS_VERSION = 4
 
     /**
      * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
      * key name = action. A + action is held (it acts while the button is down).
      *   A and RT fire, LT runs, B uses, X jumps, Y automap, LB/RB weapons, Start menu.
      * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select + Start).
-     * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks.
+     * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks, and the
+     * D-pad works the inventory in Heretic, Hexen and Strife (left and right pick, down uses).
      */
     private val PAD_BINDINGS = linkedMapOf(
         "Pad_A" to "+attack",
@@ -134,9 +136,20 @@ object UzDoom {
     )
 
     /**
+     * UZDoom keeps one set of bindings per game, in its own section of the ini: "[Doom.Bindings]"
+     * for Doom, Doom II, Final Doom and Freedoom, and a section each for the others. (Chex Quest
+     * has its own, "Chex", not Doom's.)
+     */
+    private const val DOOM_SECTION = "Doom.Bindings"
+    private val OTHER_SECTIONS = listOf("Heretic.Bindings", "Hexen.Bindings", "Strife.Bindings", "Chex.Bindings")
+
+    /**
      * Puts [PAD_BINDINGS] into the ini [text], once per [CONTROLS_VERSION]. After that the
      * player's own choices in UZDoom's Options > Customize Controls are theirs: UZDoom saves them
      * in this same file, and we leave them alone.
+     *
+     * Version 4 only adds the sections of the new games: anyone who already had the Doom layout
+     * keeps whatever they changed in it since.
      *
      * Why the ini file and not an -exec file of `bind` commands, as before? On Alex's Thor the
      * exec binds ran but the saved ini ended up with no pad bindings at all, so every button was
@@ -151,9 +164,14 @@ object UzDoom {
         val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
         if (applied >= CONTROLS_VERSION) return text
 
-        File(configDir, "boomdroid-controls.cfg").delete()
-        File(root, "configs/controls.json").delete()
+        var result = text
+        if (applied < 3) {
+            File(configDir, "boomdroid-controls.cfg").delete()
+            File(root, "configs/controls.json").delete()
+            result = Ini.merge(result, DOOM_SECTION, PAD_BINDINGS)
+        }
+        for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
         versionFile.writeText(CONTROLS_VERSION.toString())
-        return Ini.merge(text, "Doom.Bindings", PAD_BINDINGS)
+        return result
     }
 }

@@ -203,7 +203,12 @@ fun ProfileEditor(
                     when (step) {
                         EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
-                            draft = if (chosen == draft.game) draft else draft.copy(game = chosen, mods = emptyList())
+                            // And if the new game can't run on the chosen engine, the first engine that can.
+                            draft = if (chosen == draft.game) draft else draft.copy(
+                                game = chosen,
+                                mods = emptyList(),
+                                engine = if (draft.engine in chosen.engines) draft.engine else chosen.engines.first(),
+                            )
                             step = EditStep.Engine
                         }
                         EditStep.Engine -> EngineStep(draft, data) { engine ->
@@ -254,13 +259,13 @@ fun ProfileEditor(
 
 /**
  * The name BoomDroid offers when you leave it blank: from the first mod ("brutalv21.pk3" ->
- * "Brutal"), or Classic / Modern for a profile without mods. " 2", " 3"... are added if the
+ * "Brutal"), or the game's own name for a profile without mods. " 2", " 3"... are added if the
  * profile already has that name.
  */
 private fun suggestedName(draft: Profile, data: AppData, taken: List<String>): String {
     val firstMod = draft.mods.firstOrNull { it.enabled }?.let { File(it.path).name }
     val base = firstMod?.let(Mods::suggestName)
-        ?: "${draft.game.title} ${if (draft.engine == Engine.CHOCOLATE_DOOM) "Classic" else "Modern"}"
+        ?: draft.game.title
     if (base !in taken) return base
     var n = 2
     while ("$base $n" in taken) n++
@@ -348,7 +353,8 @@ private fun EngineStep(draft: Profile, data: AppData, onChoose: (Engine) -> Unit
     Column(verticalArrangement = Arrangement.spacedBy(22.dp)) {
         BoomText("Choose an engine", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            for (engine in Engine.entries) {
+            // Only the engines that can run this game: Heretic, Hexen, Strife and Chex Quest need UZDoom.
+            for (engine in Engine.entries.filter { it in draft.game.engines }) {
                 var focused by remember { mutableStateOf(false) }
                 val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
                 Column(
@@ -656,6 +662,7 @@ internal fun TextOption(
     requester: FocusRequester? = null,
     big: Boolean = false,
     secret: Boolean = false,
+    clearOnEdit: Boolean = false,
 ) {
     var editing by remember { mutableStateOf(false) }
     // onFocusChanged also reports "not focused" before the box first gets the cursor; this
@@ -681,7 +688,7 @@ internal fun TextOption(
         Modifier
             .fillMaxWidth()
             .focusOutline(outline, corner = 14.dp)
-            .then(if (editing) Modifier else Modifier.selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = { boxHadFocus = false; editing = true; onTyping(true) }, focusRequester = row))
+            .then(if (editing) Modifier else Modifier.selectable(onFocusChange = { focused = it; if (it) onFocused() }, onSelect = { boxHadFocus = false; editing = true; onTyping(true); if (clearOnEdit && value.isNotEmpty()) onChange("") }, focusRequester = row))
             .background(BoomColors.Surface, RoundedCornerShape(14.dp))
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
@@ -795,7 +802,7 @@ private fun NameStep(
         BoomText("Name your profile", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         BoomText("This is what its card on the home page says. A to type a different name.", size = 17.sp, color = BoomColors.TextDim)
         TextOption(
-            "Name", draft.name, placeholder = suggestion, big = true,
+            "Name", draft.name, placeholder = suggestion, big = true, clearOnEdit = true,
             onChange = { onChange(draft.copy(name = it.take(40))) }, onTyping = onTyping,
             onFocused = { anyFocused = true }, requester = first,
         )

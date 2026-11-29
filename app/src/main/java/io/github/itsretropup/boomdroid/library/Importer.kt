@@ -39,7 +39,8 @@ object Importer {
         val input = context.contentResolver.openInputStream(uri) ?: error("can't open it")
         input.use { source -> temp.outputStream().use { source.copyTo(it) } }
 
-        val isGame = ext == "wad" && WadInspector.identify(temp) != null
+        // Strife's VOICES.WAD belongs beside the game, not among the mods.
+        val isGame = ext == "wad" && (name.equals("voices.wad", ignoreCase = true) || WadInspector.identify(temp, name) != null)
         val dir = when {
             isGame -> File(folder, "iwads")
             game != null -> Mods.folderFor(folder, game)

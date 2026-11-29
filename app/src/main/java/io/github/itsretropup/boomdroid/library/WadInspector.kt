@@ -22,10 +22,13 @@ import java.nio.ByteOrder
  */
 object WadInspector {
 
-    /** The game in [file], or null if it isn't an IWAD of a game BoomDroid plays. */
-    fun identify(file: File): KnownGame? {
+    /**
+     * The game in [file], or null if it isn't an IWAD of a game BoomDroid plays. [name] is the
+     * file's real name, for files that sit under a temporary name while they are being imported.
+     */
+    fun identify(file: File, name: String = file.name): KnownGame? {
         val (type, lumps) = read(file) ?: return null
-        return if (type == "IWAD") identify(lumps) else null
+        return if (type == "IWAD") identify(lumps, name) else null
     }
 
     /** The lump names in any WAD, a game (IWAD) or a mod (PWAD), or null if it isn't a WAD. */
@@ -65,16 +68,24 @@ object WadInspector {
 
     /**
      * Which game, from its lump names. Order matters: the most specific rules come first
-     * (Freedoom has E1M1 too, so it's checked before Doom). Heretic and Hexen are recognised
-     * only so they aren't mistaken for Doom; they come after v1, so for now they give null.
+     * (Freedoom has E1M1 too, so it's checked before Doom; Heretic, Hexen and Strife are checked
+     * before Doom II, which any MAP01 would otherwise match).
+     *
+     * Chex Quest is a Doom game with different art; it is told apart by a few of its own lumps,
+     * and failing that by name: a Doom-style IWAD whose file name contains "chex".
      */
-    fun identify(lumps: Set<String>): KnownGame? {
+    fun identify(lumps: Set<String>, fileName: String = ""): KnownGame? {
         fun has(vararg names: String) = names.all { it in lumps }
         return when {
             has("FREEDOOM", "E1M1") -> KnownGame.FREEDOOM1
             has("FREEDOOM", "MAP01") -> KnownGame.FREEDOOM2
-            has("TITLE", "MAP01", "WINNOWR") -> null   // Hexen
-            has("TITLE", "E1M1", "MUS_E1M1") -> null   // Heretic
+            has("TITLE", "MAP01", "WINNOWR") -> KnownGame.HEXEN
+            has("TITLE", "E1M1", "MUS_E1M1") -> KnownGame.HERETIC
+            // Strife: the same lumps UZDoom looks for (its iwadinfo): the original, and the Veteran Edition.
+            has("MAP01", "ENDSTRF") || has("MAP35", "I_RELB") -> KnownGame.STRIFE
+            // Chex Quest 1 and 3, by UZDoom's rules (checked before Doom, which also has E1M1).
+            has("E1M1", "W94_1", "POSSH0M0") || has("E1M1", "CYCLA1", "FLMBA1") -> KnownGame.CHEX
+            has("E1M1") && fileName.contains("chex", ignoreCase = true) -> KnownGame.CHEX
             has("MAP01", "REDTNT2") -> KnownGame.TNT
             has("MAP01", "CAMO1") -> KnownGame.PLUTONIA
             has("MAP01") -> KnownGame.DOOM2
