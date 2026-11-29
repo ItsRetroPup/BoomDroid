@@ -70,8 +70,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
-        versionCode = 101  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.6.0-art"  // human-readable version shown to players
+        versionCode = 109  // whole number Android uses to tell which build is newer (old app was < 100)
+        versionName = "0.9.0-beta.1"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket
@@ -90,6 +90,24 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // The release key is private and never goes in git. Its details live in
+        // keystore.properties at the project's top level (listed in .gitignore):
+        //   storeFile=/path/to/boomdroid-release.jks
+        //   storePassword=...
+        //   keyAlias=boomdroid
+        //   keyPassword=...
+        // Without that file there is no "release" signing config, and assembleRelease makes an
+        // unsigned APK instead of failing.
+        val keystoreFile = rootProject.file("keystore.properties")
+        if (keystoreFile.exists()) {
+            val keys = java.util.Properties().apply { keystoreFile.inputStream().use { load(it) } }
+            create("release") {
+                storeFile = file(keys.getProperty("storeFile"))
+                storePassword = keys.getProperty("storePassword")
+                keyAlias = keys.getProperty("keyAlias")
+                keyPassword = keys.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -98,6 +116,7 @@ android {
         }
         release {
             isMinifyEnabled = false  // shrinking comes later, with rules for the engines
+            signingConfig = signingConfigs.findByName("release")  // null (unsigned) when there is no keystore.properties
         }
     }
 

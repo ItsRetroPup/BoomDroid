@@ -20,9 +20,11 @@ git history before this restart.
 | 3 | Controls in game, in-game menu, touch overlay | Done |
 | 4 | Setup wizard, library scan, new logos | Done (PR #14) |
 | 5 | Game hubs, profiles and mods | Done (PR #15) |
-| 6 | Box art, menu sounds, polish | This branch |
-| 7 | Settings | |
-| 8 | v0.9 beta release | |
+| 6 | Box art, menu sounds, polish | Done (PR #16) |
+| 6b | Profile library: home page of profile cards, wizard, reordering with Y | Done (PRs #17, #20) |
+| 7 | Settings, Show Freedoom switch | Done (PR #18) |
+| 7b | Heretic, Hexen, Strife, Chex Quest (UZDoom); launching profiles from other apps ([how](docs/launching-from-other-apps.md)) | Done (PRs #19, #20) |
+| 8 | v0.9 beta release | This branch |
 
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
