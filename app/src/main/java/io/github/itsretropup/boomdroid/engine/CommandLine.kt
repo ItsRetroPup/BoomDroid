@@ -74,6 +74,7 @@ object CommandLine {
         config: String,
         saveDir: String,
         exec: String?,
+        content: List<String> = emptyList(),
         extra: List<String> = emptyList(),
     ): List<String> = buildList {
         when (game) {
@@ -89,6 +90,7 @@ object CommandLine {
         if (exec != null) {
             add("-exec"); add(exec)
         }
+        addAll(content)
         addAll(extra)
     }
 
@@ -129,5 +131,22 @@ object CommandLine {
         }
         if (started) words += word.toString()
         return words
+    }
+
+    /**
+     * A Build profile's mods as Raze switches, in load order (later wins):
+     *   -file  every pack (.grp, .zip, .pk3, .pk7 or a folder), in order, and a start map's file
+     *   -con   a replacement game script (Duke family); Raze takes one, so the last one listed
+     *   -def   a definition file (hi-res textures, models); the last one listed
+     *   -map   the level to start on, named without its folder because -file puts it in Raze's file list
+     * [mods] are full paths; [startMap] is a full path or null.
+     */
+    fun razeContent(mods: List<String>, startMap: String?): List<String> = buildList {
+        fun ext(path: String) = path.substringAfterLast('.', "").lowercase()
+        val packs = mods.filter { ext(it) !in setOf("con", "def", "map") } + listOfNotNull(startMap)
+        if (packs.isNotEmpty()) { add("-file"); addAll(packs) }
+        mods.lastOrNull { ext(it) == "con" }?.let { add("-con"); add(it) }
+        mods.lastOrNull { ext(it) == "def" }?.let { add("-def"); add(it) }
+        startMap?.let { add("-map"); add(it.substringAfterLast('/')) }
     }
 }

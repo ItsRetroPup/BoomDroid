@@ -480,7 +480,10 @@ private fun ModsStep(
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     val chosen = draft.mods.map { it.path }.toSet()
-    val available = data.modsFor(draft.game).filter { it.path !in chosen }
+    val available = data.modsFor(draft.game).filter { it.path !in chosen && !it.isMap }
+    // Build user levels (.map) aren't mods: you pick one to start on. Loose files only show for the games that can use them.
+    val maps = data.modsFor(draft.game).filter { it.isMap }
+    val looseHere = data.looseMods.filter { it.file.isDirectory || it.file.extension.lowercase() in Mods.extensionsFor(draft.game.family) }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -545,7 +548,7 @@ private fun ModsStep(
                         )
                     }
                     // Mods sitting straight in mods/ belong to no game yet: A files one under this game.
-                    itemsIndexed(data.looseMods, key = { _, it -> "loose-" + it.path }) { index, mod ->
+                    itemsIndexed(looseHere, key = { _, it -> "loose-" + it.path }) { index, mod ->
                         ModRow(
                             number = null,
                             title = mod.name,
@@ -557,6 +560,22 @@ private fun ModsStep(
                             onSelect = { onMoveMod(mod, draft.game) },
                         )
                     }
+                    if (maps.isNotEmpty() || draft.startMap.isNotEmpty()) {
+                        item(key = "start-map") {
+                            // A cycles: none, then each map in turn. Raze starts straight on it.
+                            val order = listOf("") + maps.map { it.path }
+                            ModRow(
+                                number = null,
+                                title = "Start on this map",
+                                detail = if (draft.startMap.isEmpty()) "None: start at the title screen · A to change" else "${File(draft.startMap).name} · A to change",
+                                dim = false,
+                                lifted = false,
+                                requester = null,
+                                onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Next map"))) },
+                                onSelect = { onChange(draft.copy(startMap = order[(order.indexOf(draft.startMap) + 1) % order.size])) },
+                            )
+                        }
+                    }
                     item {
                         ModRow(
                             number = null,
@@ -565,7 +584,7 @@ private fun ModsStep(
                             dim = false,
                             lifted = false,
                             dashed = true,
-                            requester = if (draft.mods.isEmpty() && available.isEmpty() && data.looseMods.isEmpty()) first else null,
+                            requester = if (draft.mods.isEmpty() && available.isEmpty() && looseHere.isEmpty() && maps.isEmpty()) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Import"))) },
                             onSelect = onImport,
                         )
@@ -654,7 +673,7 @@ private fun OptionsStep(
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }
         }
-        // Doom's five skill names: Build games have their own, which arrive with their options (milestone R5).
+        // Doom's five skill names. Build games get Look and Always run below instead.
         if (draft.game.family == GameFamily.DOOM) {
             OptionRow(
                 "Start on skill", SKILLS[draft.skill.coerceIn(0, 5)],
@@ -662,12 +681,23 @@ private fun OptionsStep(
                 requester = first, onFocused = { anyFocused = true; confirmDelete = false },
             ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
         }
+        // Raze can't take a skill from outside (it only asks in its own New Game menu), so Build games have none here.
+        if (draft.game.family == GameFamily.BUILD) {
+            OptionRow(
+                "Look", if (draft.look == 1) "Smooth" else "Classic",
+                "A to change. Classic: sharp pixels and the original palette. Smooth: filtered textures.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(look = 1 - draft.look)) }
+            OptionRow(
+                "Always run", if (draft.alwaysRun) "On" else "Off",
+                "A to change. Off: click the left stick to run while you hold it.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
+        }
         TextOption(
             "Extra arguments", draft.extraArgs, placeholder = if (draft.game.family == GameFamily.DOOM) "None (for experts: e.g. -warp 7)" else "None (for experts: e.g. -nomonsters)",
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
-            // The first row gets the cursor: the skill row, or this one when there is no skill row.
-            requester = if (draft.game.family == GameFamily.DOOM) null else first,
         )
         if (editing) {
             OptionRow("Duplicate profile", "", "Makes a copy you can change without touching this one", onFocused = { confirmDelete = false }, onSelect = onDuplicate)

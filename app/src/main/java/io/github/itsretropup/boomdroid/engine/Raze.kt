@@ -33,6 +33,10 @@ object Raze {
         extraArgs: List<String>,
         title: String,
         subtitle: String,
+        mods: List<File> = emptyList(),
+        startMap: File? = null,
+        smooth: Boolean = false,
+        alwaysRun: Boolean = true,
     ): Intent {
         val engineDir = installEngineFiles(context)
         val configDir = File(root, "configs/raze").apply { mkdirs() }
@@ -65,7 +69,8 @@ object Raze {
             gameFile = if (hasTwin(gameFile, folders)) gameFile.name else gameFile.absolutePath,
             config = config.absolutePath,
             saveDir = saveDir.absolutePath,
-            exec = controlsFile(configDir, game).absolutePath,
+            exec = controlsFile(configDir, game, smooth, alwaysRun).absolutePath,
+            content = CommandLine.razeContent(mods.map { it.absolutePath }, startMap?.absolutePath),
             extra = extraArgs,
         )
         return EngineActivity.intent(context, Engine.RAZE, args, environment(configDir), title, subtitle, game)
@@ -134,13 +139,17 @@ object Raze {
      * Raze's names differ from UZDoom's: "+Fire" not "+attack", "+Open" not "+use".
      * Sticks, Start (game menu) are left to Raze: the left stick moves, the right turns and looks.
      */
-    fun controls(game: KnownGame): List<String> {
+    fun controls(game: KnownGame, smooth: Boolean = false, alwaysRun: Boolean = true): List<String> {
         val second = if (Controls.secondAttack(game) == "Quick kick") "+Quick_Kick" else "+Alt_Fire"
         return listOf(
             // Always run. With cl_runmode on, "autorun" really means run all the time; with it
             // off, the run button would turn the running *off* when held.
-            "cl_autorun true",
+            "cl_autorun ${alwaysRun}",
             "cl_runmode true",
+            // The picture. Classic: sharp pixels and the original palette and lighting (indexed
+            // colour textures). Smooth: filtered textures.
+            "gl_texture_filter ${if (smooth) 4 else 0}",
+            "hw_useindexedcolortextures ${!smooth}",
             "bind pad_a +Fire",
             "bind rtrigger +Fire",
             "bind ltrigger $second",
@@ -155,6 +164,8 @@ object Raze {
             "bind dpadup invuse",
             "bind pad_start menu_main",
             "bind pad_back togglemap",
+            // With always run off, clicking the left stick runs while held (instead of crouching).
+            if (alwaysRun) "bind lthumb +Crouch" else "bind lthumb +Run",
         )
     }
 
@@ -166,9 +177,9 @@ object Raze {
      * (Home button, swiping it away). Applied once, our layout was lost after the first time and
      * Raze's own controller defaults came back, with a fire button that doesn't work.
      */
-    private fun controlsFile(configDir: File, game: KnownGame): File =
+    private fun controlsFile(configDir: File, game: KnownGame, smooth: Boolean, alwaysRun: Boolean): File =
         File(configDir, "boomdroid-controls.cfg").apply {
-            writeText(controls(game).joinToString("\n", postfix = "\n"))
+            writeText(controls(game, smooth, alwaysRun).joinToString("\n", postfix = "\n"))
         }
 
     /** True when another copy of [gameFile] (same name, same size) is somewhere Raze will look. */

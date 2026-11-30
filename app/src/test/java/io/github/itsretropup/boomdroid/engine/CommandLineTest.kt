@@ -74,4 +74,18 @@ class CommandLineTest {
             CommandLine.raze(KnownGame.DUKE3D, "/x/Duke3d/DUKE3D.GRP", "/c", "/s", null, listOf("-nomonsters")),
         )
     }
+
+    @Test
+    fun razeGetsModsInOrderScriptsAndAStartMap() {
+        assertEquals(emptyList<String>(), CommandLine.razeContent(emptyList(), null))
+        assertEquals(
+            listOf("-file", "/m/a.grp", "/m/b.zip", "/m/lvl.map", "-con", "/m/two.con", "-def", "/m/x.def", "-map", "lvl.map"),
+            CommandLine.razeContent(listOf("/m/a.grp", "/m/one.con", "/m/b.zip", "/m/two.con", "/m/x.def"), "/m/lvl.map"),
+        )
+        // The content goes between the controller file and the profile's own extra words.
+        assertEquals(
+            listOf("-iwad", "Blood/BLOOD.RFF", "-config", "/c", "-savedir", "/s", "-file", "/m/a.grp", "-nomonsters"),
+            CommandLine.raze(KnownGame.BLOOD, "/g/Blood/BLOOD.RFF", "/c", "/s", null, listOf("-file", "/m/a.grp"), listOf("-nomonsters")),
+        )
+    }
 }

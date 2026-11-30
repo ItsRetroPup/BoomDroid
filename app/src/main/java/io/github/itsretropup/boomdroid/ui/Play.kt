@@ -81,6 +81,11 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     // Every Build game's folder: an add-on needs its main game's files too.
                                     latest.games.filter { it.game.family == GameFamily.BUILD }.mapNotNull { it.file.parentFile },
                                     game.saveDir, CommandLine.split(profile.extraArgs), title, subtitle,
+                                    // Packs, scripts and definition files in load order, and the level to start on.
+                                    mods = profile.modsToLoad(latest.modsByPath).filterNot { it.isMap }.map { it.file },
+                                    startMap = latest.modsByPath[profile.startMap]?.file,
+                                    smooth = profile.look == 1,
+                                    alwaysRun = profile.alwaysRun,
                                 )
                             }
                         }

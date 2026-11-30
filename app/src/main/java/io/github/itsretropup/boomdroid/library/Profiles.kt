@@ -31,6 +31,12 @@ data class Profile(
     val mods: List<ModRef> = emptyList(),
     val skill: Int = 0,
     val extraArgs: String = "",
+    /** Build games: the user map to start on, as a path inside mods/ ("" = start at the title screen). */
+    val startMap: String = "",
+    /** Build games: 0 = Classic (chunky pixels, original palette), 1 = Smooth (filtered textures). */
+    val look: Int = 0,
+    /** Build games: run all the time. Off makes a click of the left stick run while held. */
+    val alwaysRun: Boolean = true,
     val starter: Boolean = false,
     val lastPlayed: Long = 0,
 ) {
