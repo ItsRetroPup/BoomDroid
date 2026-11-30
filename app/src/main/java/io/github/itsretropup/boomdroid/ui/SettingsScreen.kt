@@ -6,6 +6,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -87,6 +90,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                 if (event.key != Key.ButtonB || stage is Stage.Browse || typing) return@onPreviewKeyEvent false
                 if (event.type == KeyEventType.KeyUp) when (stage) {
                     Stage.List -> onClose()
+                    Stage.Licences -> stage = Stage.List
                     is Stage.Confirm -> stage = Stage.List
                     else -> Unit
                 }
@@ -94,7 +98,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
             },
     ) {
         Column(Modifier.fillMaxSize().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoomLogo(height = 48.dp)
+            BoomLogo(height = 72.dp)
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
@@ -104,7 +108,9 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                         onKey = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                         onTyping = { typing = it },
                         onSounds = { sounds = !sounds; UiSounds.setEnabled(sounds) },
+                        onLicences = { stage = Stage.Licences },
                     )
+                    Stage.Licences -> LicencesPage()
                     Stage.Browse -> FolderBrowser(
                         "Choose a new BoomDroid folder",
                         onPick = { picked ->
@@ -134,6 +140,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
             HintBar(
                 when (stage) {
                     Stage.List -> if (typing) listOf(Hint("Done", "Finish typing")) else listOf(Hint("A", "Change"), Hint("B", "Close"))
+                    Stage.Licences -> listOf(Hint("▲ ▼", "Scroll"), Hint("B", "Back"))
                     Stage.Browse -> listOf(Hint("A", "Select"), Hint("B", "Up a level"))
                     is Stage.Confirm -> listOf(Hint("A", "Select"), Hint("B", "Cancel"))
                     is Stage.Moving -> emptyList()
@@ -150,6 +157,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
 private sealed class Stage {
     data object List : Stage()
     data object Browse : Stage()
+    data object Licences : Stage()
     data class Confirm(val target: File) : Stage()
     data class Moving(val target: File, val move: Boolean) : Stage()
 }
@@ -166,6 +174,7 @@ private fun SettingsList(
     onKey: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
     onSounds: () -> Unit,
+    onLicences: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
@@ -206,9 +215,52 @@ private fun SettingsList(
             onFocus = onFocus,
             onSelect = onSounds,
         )
+        Heading("About")
+        SettingRow(
+            label = "Licences",
+            value = "",
+            detail = "Raze and the Build licence, the other engines, fonts and Freedoom",
+            requester = null,
+            onFocus = onFocus,
+            onSelect = onLicences,
+        )
         message?.let { BoomText(it, Modifier.padding(top = 6.dp), size = 16.sp, color = BoomColors.TextDim, maxLines = 3) }
     }
     FocusOnStart(first, key = Unit) { focused }
+}
+
+/**
+ * The licence notices (assets/licenses/NOTICES.txt) followed by the Build licence in full.
+ * It takes the cursor itself so the D-pad up and down scroll it: plain text has nothing to focus.
+ */
+@Composable
+private fun LicencesPage() {
+    val context = LocalContext.current
+    val text = remember {
+        listOf("NOTICES.txt", "BUILDLIC.TXT").joinToString("\n\n----------------------------------------\n\n") { name ->
+            runCatching { context.assets.open("licenses/$name").bufferedReader().use { it.readText() } }.getOrDefault("(couldn't read $name)")
+        }
+    }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val me = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { me.requestFocus() } }
+    Column(
+        Modifier
+            .width(820.dp)
+            .focusRequester(me)
+            .focusable()
+            .onPreviewKeyEvent { event ->
+                val step = when (event.key) { Key.DirectionDown -> 220f; Key.DirectionUp -> -220f; else -> return@onPreviewKeyEvent false }
+                if (event.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollBy(step) }
+                true
+            }
+            .verticalScroll(scroll),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        BoomText("Licences", size = 38.sp, weight = FontWeight.ExtraBold)
+        BoomText(text, size = 15.sp, color = BoomColors.TextDim, maxLines = Int.MAX_VALUE)
+    }
 }
 
 @Composable

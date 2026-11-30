@@ -1,0 +1,18 @@
+BoomDroid is free software (GPLv3) and is never sold. Full licence texts are in the source repository (LICENSE) and in this app's assets.
+
+GAME ENGINES
+- Raze 1.11.0 (Build engine games): the non-Build parts are GPLv2. The Build engine code inside Raze is covered by the Build licence (BUILDLIC.TXT, included): it may be used and distributed free of charge only. That is why BoomDroid must stay free.
+- UZDoom: GPLv3.
+- Chocolate Doom: GPLv2 or later.
+- SDL and SDL_mixer: zlib licence. SDL_net: GPLv2 or later.
+- OpenAL Soft and libsndfile: LGPL.
+- ZMusic and its music libraries: GPLv3 and compatible licences.
+
+GAME DATA
+- Freedoom: BSD licence (COPYING.txt travels with it).
+- Doom, Doom II, Final Doom, Heretic, Hexen, Duke Nukem 3D, Blood, Shadow Warrior, PowerSlave and the other commercial games belong to their publishers. BoomDroid never includes them. You add your own copies.
+
+FONTS
+- Inter: SIL Open Font License (OFL-Inter.txt, included).
+
+BoomDroid is not affiliated with or endorsed by the owners of any game it can start.

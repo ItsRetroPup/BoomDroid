@@ -441,7 +441,7 @@ private fun Loading() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        BoomLogo(height = 64.dp)
+        BoomLogo(height = 96.dp)
         BoomText("Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
     }
     FocusOnStart(requester, key = Unit) { focused }

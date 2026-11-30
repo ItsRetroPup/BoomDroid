@@ -117,8 +117,6 @@ fun HomeScreen(
             kicker = game.kicker,
             title = game.title,
             summary = game.summary,
-            primary = Hint("A", if (game.isAddCard) "New profile" else "Play"),
-            secondary = if (game.isAddCard) null else Hint("X", "Manage"),
         )
         // The cover that gets the cursor when the screen appears: the one you left.
         val first = remember { FocusRequester() }
