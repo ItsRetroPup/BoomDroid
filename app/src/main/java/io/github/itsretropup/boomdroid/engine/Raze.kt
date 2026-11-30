@@ -60,7 +60,9 @@ object Raze {
         saveDir.mkdirs()
         val args = CommandLine.raze(
             game = game,
-            gameFile = gameFile.absolutePath,
+            // Two identical copies (Steam's WT.GRP in addons/ and classic/): Raze keeps one of them and
+            // forgets which, so name the file without its folder and let Raze match whichever it kept.
+            gameFile = if (hasTwin(gameFile, folders)) gameFile.name else gameFile.absolutePath,
             config = config.absolutePath,
             saveDir = saveDir.absolutePath,
             exec = controlsFile(configDir, game).absolutePath,
@@ -168,4 +170,15 @@ object Raze {
         File(configDir, "boomdroid-controls.cfg").apply {
             writeText(controls(game).joinToString("\n", postfix = "\n"))
         }
+
+    /** True when another copy of [gameFile] (same name, same size) is somewhere Raze will look. */
+    private fun hasTwin(gameFile: File, folders: List<String>): Boolean {
+        val size = gameFile.length()
+        return folders.any { folder ->
+            File(folder).walkTopDown().maxDepth(4).any {
+                it.isFile && it.name.equals(gameFile.name, ignoreCase = true) && it.length() == size &&
+                    it.absolutePath != gameFile.absolutePath
+            }
+        }
+    }
 }
