@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.library.KnownGame
 import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
@@ -34,6 +35,10 @@ class EngineActivity : BoomSDLActivity() {
     private val engine: Engine
         get() = Engine.valueOf(intent.getStringExtra(EXTRA_ENGINE) ?: Engine.CHOCOLATE_DOOM.name)
 
+    /** The Build game being played (its controls differ a little), or null for the Doom engines. */
+    private val game: KnownGame?
+        get() = intent.getStringExtra(EXTRA_GAME)?.let { name -> KnownGame.entries.firstOrNull { it.name == name } }
+
     /**
      * The .so files to load, in order. A library has to be loaded after the ones it needs,
      * so SDL2 comes first. SDL calls `main()` in the LAST one.
@@ -42,6 +47,8 @@ class EngineActivity : BoomSDLActivity() {
         Engine.CHOCOLATE_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
         // UZDoom is one big libuzdoom.so from the uzdoom module, with its own sound code.
         Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
+        // Raze is libraze.so from the raze module. It shares SDL2 with the other engines.
+        Engine.RAZE -> arrayOf("SDL2", "raze")
     }
 
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */
@@ -80,14 +87,14 @@ class EngineActivity : BoomSDLActivity() {
 
         // Our layers, on top of SDL's game surface. addContentView adds a view over the
         // existing screen instead of replacing it. Touch controls first, so the menu covers them.
-        val touch = TouchControls(this, Controls.touchLabels(engine), onMenu = ::openMenu)
+        val touch = TouchControls(this, Controls.touchLabels(engine, game), onMenu = ::openMenu)
         addContentView(touch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         touchControls = touch
         menu = InGameMenu(
             this,
             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
             subtitle = intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
-            controls = Controls.help(engine),
+            controls = Controls.help(engine, game),
             actions = listOf(
                 InGameMenu.Action({ "Resume" }) { closeMenu() },
                 InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F6) },
@@ -292,6 +299,7 @@ class EngineActivity : BoomSDLActivity() {
         private const val EXTRA_ENV = "io.github.itsretropup.boomdroid.extra.ENGINE_ENV"
         private const val EXTRA_TITLE = "io.github.itsretropup.boomdroid.extra.TITLE"
         private const val EXTRA_SUBTITLE = "io.github.itsretropup.boomdroid.extra.SUBTITLE"
+        private const val EXTRA_GAME = "io.github.itsretropup.boomdroid.extra.GAME"
 
         /**
          * The Intent the launcher uses to start [engine] with [args] and [environment].
@@ -304,6 +312,7 @@ class EngineActivity : BoomSDLActivity() {
             environment: Map<String, String> = emptyMap(),
             title: String = "",
             subtitle: String = "",
+            game: KnownGame? = null,
         ): Intent =
             Intent(context, EngineActivity::class.java)
                 .putExtra(EXTRA_ENGINE, engine.name)
@@ -311,5 +320,6 @@ class EngineActivity : BoomSDLActivity() {
                 .putExtra(EXTRA_ENV, environment.map { (name, value) -> "$name=$value" }.toTypedArray())
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_SUBTITLE, subtitle)
+                .putExtra(EXTRA_GAME, game?.name)
     }
 }

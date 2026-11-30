@@ -29,7 +29,7 @@ import io.github.itsretropup.boomdroid.ui.components.Hero
 import io.github.itsretropup.boomdroid.ui.components.Hint
 
 /** The hints for the home page's bottom bar. BoomDroidApp shows them. */
-val HomeHints = listOf(Hint("A", "Select"), Hint("X", "Edit"), Hint("Y", "Move"), Hint("Start", "Settings"))
+val HomeHints = listOf(Hint("A", "Select"), Hint("X", "Manage"), Hint("Y", "Move"), Hint("Start", "Settings"))
 
 /** While a card is picked up with Y. */
 val MoveHints = listOf(Hint("◀ ▶", "Move"), Hint("A / Y", "Drop here"), Hint("B", "Cancel"))
@@ -117,8 +117,6 @@ fun HomeScreen(
             kicker = game.kicker,
             title = game.title,
             summary = game.summary,
-            primary = Hint("A", if (game.isAddCard) "New profile" else "Play"),
-            secondary = if (game.isAddCard) null else Hint("X", "Edit"),
         )
         // The cover that gets the cursor when the screen appears: the one you left.
         val first = remember { FocusRequester() }

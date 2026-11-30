@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.GameFolders
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.Mods
@@ -64,6 +66,9 @@ import io.github.itsretropup.boomdroid.ui.components.ToastState
 import io.github.itsretropup.boomdroid.ui.components.TopBar
 import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,7 +153,10 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         if (artKey.isBlank() || todo.isEmpty()) return@LaunchedEffect
         artTried = artTried + todo
         val report = withContext(Dispatchers.IO) { SteamGridDb.fetchMissing(artKey, here, todo) }
-        if (report.saved > 0) scans++ else report.problem?.let { toast.show(it) }
+        if (report.saved > 0) scans++
+        // Only problems that matter (a wrong key, no connection) are worth a toast. "The site has no cover
+        // for this game" is normal for add-ons and would pop up on every start.
+        else report.problem?.takeIf { "has no cover" !in it && "doesn't know" !in it }?.let { toast.show(it) }
     }
 
     /**
@@ -179,6 +187,71 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
             scans++
         }
     }
+    // "Add a game folder": Android's folder picker, for Build games, which are whole folders. The
+    // copy can take a minute, so a progress panel (CopyProgress) covers the screen meanwhile.
+    // folderCopy is that panel's state (null = no copy running). refocus is bumped when a copy
+    // ends, so the wizard's step is built again and the cursor comes back (the panel took it).
+    var folderCopy by remember { mutableStateOf<FolderCopyProgress?>(null) }
+    var copyJob by remember { mutableStateOf<Job?>(null) }
+    var refocus by remember { mutableIntStateOf(0) }
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        if (tree == null) return@rememberLauncherForActivityResult
+        folderCopy = FolderCopyProgress(0, 0, "")
+        copyJob = scope.launch {
+            try {
+                var lastShown = 0L
+                val result = withContext(Dispatchers.IO) {
+                    GameFolders.copy(
+                        context, tree, File(here, "iwads"),
+                        // Told after every megabyte; showing every one would redraw the screen hundreds of times.
+                        { done, total, file ->
+                            val now = System.currentTimeMillis()
+                            if (now - lastShown > 150 || done == total) {
+                                lastShown = now
+                                folderCopy = FolderCopyProgress(done, total, file)
+                            }
+                        },
+                        { !isActive },
+                    )
+                }
+                toast.show(
+                    if (result.games.isEmpty()) "Didn't find a Build game in that folder"
+                    else "Added " + result.games.joinToString(", ") { it.title },
+                )
+                scans++
+            } catch (e: CancellationException) {
+                toast.show("Cancelled: nothing was added")
+                throw e
+            } catch (e: Exception) {
+                toast.show("Couldn't copy the folder: ${e.message}")
+            } finally {
+                folderCopy = null
+                copyJob = null
+                refocus++
+            }
+        }
+    }
+    // X on a profile card opens a small menu (ProfileMenu): Edit, Duplicate, Delete. menuFor is the
+    // profile it is open for (null = closed). menuEpoch is bumped when it closes, so the home page
+    // is built again and the cursor comes back to the card it was on (the menu took it).
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var menuEpoch by remember { mutableIntStateOf(0) }
+
+    /** Makes a copy of [profile] with the same cover picture, right after it. */
+    fun duplicateProfile(profile: Profile) {
+        val copy = profile.duplicate()
+        val cover = Art.profileFile(here, profile.id)
+        if (cover.isFile) runCatching { cover.copyTo(Art.profileFile(here, copy.id), overwrite = true) }
+        change { it.put(copy) }
+        toast.show("Made ${copy.name}")
+    }
+
+    fun deleteProfile(profile: Profile) {
+        Art.profileFile(here, profile.id).delete()
+        change { it.remove(profile.id) }
+        toast.show("Deleted ${profile.name}")
+    }
+
     // "*/*": any kind of file. Android doesn't know what a .pk3 is, so we can't ask for "mods only".
     val importFiles = { game: KnownGame? -> importFor = game; picker.launch(arrayOf("*/*")) }
 
@@ -224,16 +297,18 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
 
     Box(Modifier.fillMaxSize()) {
         when (val now = screen) {
-            Screen.Launcher, Screen.Settings -> Launcher(
-                current,
-                startAt = lastCover,
-                onCursor = { lastCover = it },
-                onPlay = play,
-                onEdit = { profile -> screen = Screen.Editor(profile.id) },
-                onNewProfile = { screen = Screen.Editor(null) },
-                onOpenSettings = { screen = Screen.Settings },
-                onReorder = { ids -> change { it.reordered(ids) } },
-            )
+            Screen.Launcher, Screen.Settings -> key(menuEpoch) {
+                Launcher(
+                    current,
+                    startAt = lastCover,
+                    onCursor = { lastCover = it },
+                    onPlay = play,
+                    onEdit = { profile -> menuFor = profile.id },
+                    onNewProfile = { screen = Screen.Editor(null) },
+                    onOpenSettings = { screen = Screen.Settings },
+                    onReorder = { ids -> change { it.reordered(ids) } },
+                )
+            }
             is Screen.Editor -> {
                 val back = { screen = Screen.Launcher }
                 ProfileEditor(
@@ -245,22 +320,11 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                         toast.show("Saved ${profile.name}")
                         back()
                     },
-                    onDuplicate = { profile ->
-                        val copy = profile.duplicate()
-                        // The copy starts with the same cover picture.
-                        val cover = Art.profileFile(here, profile.id)
-                        if (cover.isFile) runCatching { cover.copyTo(Art.profileFile(here, copy.id), overwrite = true) }
-                        change { it.put(copy) }
-                        toast.show("Made ${copy.name}")
-                        back()
-                    },
-                    onDelete = { profile ->
-                        Art.profileFile(here, profile.id).delete()
-                        change { it.remove(profile.id) }
-                        toast.show("Deleted ${profile.name}")
-                        back()
-                    },
+                    onDuplicate = { profile -> duplicateProfile(profile); back() },
+                    onDelete = { profile -> deleteProfile(profile); back() },
                     onImport = { game -> importFiles(game) },
+                    onImportFolder = { folderPicker.launch(null) },
+                    refocus = refocus,
                     onMoveMod = { mod, game ->
                         scope.launch {
                             val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, game) }
@@ -279,6 +343,23 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                 )
             }
         }
+        // The X menu, over the home page. (If its profile has gone, the menu closes.)
+        menuFor?.let { id ->
+            val profile = current.book.profiles.firstOrNull { it.id == id }
+            if (profile == null) {
+                menuFor = null
+            } else {
+                fun close() { menuFor = null; menuEpoch++ }
+                ProfileMenu(
+                    profile,
+                    onEdit = { menuFor = null; screen = Screen.Editor(profile.id) },
+                    onDuplicate = { duplicateProfile(profile); close() },
+                    onDelete = { deleteProfile(profile); close() },
+                    onClose = { close() },
+                )
+            }
+        }
+        folderCopy?.let { CopyProgress(it, onCancel = { copyJob?.cancel() }) }
         Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
     }
 }
@@ -360,7 +441,7 @@ private fun Loading() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        BoomLogo(height = 64.dp)
+        BoomLogo(height = 96.dp)
         BoomText("Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
     }
     FocusOnStart(requester, key = Unit) { focused }

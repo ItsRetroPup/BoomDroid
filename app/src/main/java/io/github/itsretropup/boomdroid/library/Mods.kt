@@ -22,6 +22,9 @@ data class ModFile(
     val name: String get() = file.name
     val type: String get() = if (file.isDirectory) "Folder" else file.extension.uppercase()
 
+    /** Is this a user level (.map) for a Build game? Those are offered as "Start on this map", not as mods. */
+    val isMap: Boolean get() = file.isFile && file.extension.equals("map", ignoreCase = true)
+
     /** Is this a DeHackEd patch? Those load with -deh instead of -file. */
     val isPatch: Boolean get() = file.isFile && file.extension.lowercase() in Mods.PATCHES
 
@@ -45,6 +48,12 @@ object Mods {
     /** DeHackEd patches (.deh, and .bex, Boom's extended kind). */
     val PATCHES = setOf("deh", "bex")
 
+    /** What Raze loads: packs, game scripts, definition files, and single user levels (shown as "Start on this map"). */
+    val BUILD_EXTENSIONS = setOf("grp", "zip", "pk3", "pk7", "con", "def", "map")
+
+    /** The file types a mod for [family] can have. */
+    fun extensionsFor(family: GameFamily): Set<String> = if (family == GameFamily.BUILD) BUILD_EXTENSIONS else EXTENSIONS
+
     /** Zip-style packages: only ZDoom-family engines like UZDoom understand them. */
     private val PACKAGES = setOf("pk3", "pk7", "zip")
 
@@ -65,9 +74,9 @@ object Mods {
         val mods = File(root, "mods")
         val gameFolders = KnownGame.entries.map { it.folder }.toSet()
         val perGame = KnownGame.entries.flatMap { game ->
-            entries(folderFor(root, game)).mapNotNull { inspectOrNull(it, it.relativeTo(mods).path, game) }
+            entries(folderFor(root, game), extensionsFor(game.family)).mapNotNull { inspectOrNull(it, it.relativeTo(mods).path, game) }
         }
-        val loose = entries(mods)
+        val loose = entries(mods, EXTENSIONS + BUILD_EXTENSIONS)
             .filterNot { it.isDirectory && it.name in gameFolders }  // the game folders themselves
             .mapNotNull { inspectOrNull(it, it.relativeTo(mods).path, null) }
         return (perGame + loose).sortedBy { it.path.lowercase() }
@@ -80,16 +89,21 @@ object Mods {
      * maps/ and so on (KYIV is one). UZDoom loads such a folder like a PK3. Counting the files
      * inside it as separate mods made one mod show up as fourteen (Alex spotted it on the Thor).
      */
-    fun entries(dir: File): List<File> =
+    fun entries(dir: File, extensions: Set<String> = EXTENSIONS): List<File> =
         dir.listFiles().orEmpty().filter {
             !it.name.startsWith(".") && !it.name.equals("voices.wad", ignoreCase = true) &&
-                (it.isDirectory || it.extension.lowercase() in EXTENSIONS)
+                (it.isDirectory || it.extension.lowercase() in extensions)
         }
 
     private fun inspectOrNull(file: File, path: String, game: KnownGame?): ModFile? =
         runCatching { inspect(file, path, game) }.getOrNull()
 
     fun inspect(file: File, path: String, game: KnownGame?): ModFile {
+        // Raze loads whatever Build mod it is given: the "needs UZDoom" checks are about Doom.
+        if (game?.family == GameFamily.BUILD) {
+            val size = if (file.isDirectory) file.walkTopDown().filter { it.isFile }.sumOf { it.length() } else file.length()
+            return ModFile(path, file, size, null, game)
+        }
         if (file.isDirectory) {
             // A folder mod: like an unzipped PK3, so only UZDoom loads it.
             val size = file.walkTopDown().filter { it.isFile }.sumOf { it.length() }

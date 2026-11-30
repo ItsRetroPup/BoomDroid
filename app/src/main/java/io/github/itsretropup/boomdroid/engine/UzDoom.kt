@@ -78,7 +78,7 @@ object UzDoom {
     }
 
     /** Copies an assets folder and everything inside it. */
-    private fun copyAssetFolder(context: Context, path: String, target: File) {
+    internal fun copyAssetFolder(context: Context, path: String, target: File) {
         // assets.list() gives the names inside a folder; for a file it gives an empty list.
         val children = context.assets.list(path).orEmpty()
         if (children.isEmpty()) {

@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.ui.theme.TEXT_SCALE
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -74,11 +75,11 @@ class InGameMenu(
         for (action in actions) {
             val button = button(action)
             buttons += button to action
-            column.addView(button, LinearLayout.LayoutParams(px(420), LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
+            column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
         }
         addView(column, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
-        addView(controlsPanel(controls), LayoutParams(px(330), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
-            topMargin = px(150); marginEnd = px(72)
+        addView(controlsPanel(controls), LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
+            topMargin = px(96); marginEnd = px(72)
         })
         addView(
             text("A  Select      B  Resume", 16f, R.font.inter_medium, Color.argb(205, 255, 255, 255)),
@@ -127,7 +128,7 @@ class InGameMenu(
     private fun text(value: String, size: Float, font: Int, color: Int) = TextView(context).apply {
         text = value
         typeface = resources.getFont(font)
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u * TEXT_SCALE)  // same bigger text as the launcher
         setTextColor(color)
     }
 
@@ -164,7 +165,7 @@ class InGameMenu(
         background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(Color.argb(184, 10, 11, 14)) }
         addView(text("Controls", 17f, R.font.inter_bold, Color.WHITE).apply { setPadding(0, 0, 0, px(6)) })
         for ((buttonName, meaning) in rows) {
-            val row = LinearLayout(context).apply { setPadding(0, px(5), 0, px(5)) }
+            val row = LinearLayout(context).apply { setPadding(0, px(3), 0, px(3)) }
             row.addView(
                 text(buttonName, 16f, R.font.inter_regular, Color.argb(180, 255, 255, 255)),
                 LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),

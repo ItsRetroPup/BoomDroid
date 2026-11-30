@@ -14,6 +14,12 @@ import androidx.compose.ui.unit.Density
 const val DESIGN_WIDTH = 1280f
 
 /**
+ * Text is drawn this much bigger than the mock-ups (Alex: "very small" on the Thor). Only text
+ * grows: boxes, cards and spacing stay as designed, so a long label can wrap sooner.
+ */
+const val TEXT_SCALE = 1.25f
+
+/**
  * Wraps the whole app so that it looks the same on every screen size.
  *
  * The problem: Android measures layouts in "dp", and how many dp a screen has depends on the
@@ -30,7 +36,7 @@ const val DESIGN_WIDTH = 1280f
 @Composable
 fun BoomDroidTheme(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val scaled = Density(density = constraints.maxWidth / DESIGN_WIDTH, fontScale = 1f)
+        val scaled = Density(density = constraints.maxWidth / DESIGN_WIDTH, fontScale = TEXT_SCALE)
         // CompositionLocalProvider: "everything inside sees this value instead".
         CompositionLocalProvider(LocalDensity provides scaled) {
             content()

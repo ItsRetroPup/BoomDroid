@@ -72,8 +72,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
-        versionCode = 109  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.9.0-beta.1"  // human-readable version shown to players
+        versionCode = 110  // whole number Android uses to tell which build is newer (old app was < 100)
+        versionName = "0.10.0-beta.1"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket
@@ -141,8 +141,8 @@ android {
 
     packaging {
         jniLibs {
-            // The app and the uzdoom module both build libSDL2.so from the same SDL source
-            // with the same settings (UZDoom links against it). Keep one copy.
+            // The app and the uzdoom and raze modules all build libSDL2.so from the same SDL source
+            // with the same settings (UZDoom and Raze link against it). Keep one copy.
             pickFirsts += "**/libSDL2.so"
         }
     }
@@ -168,6 +168,7 @@ kotlin {
 
 dependencies {
     implementation(project(":uzdoom"))                // the UZDoom engine (libuzdoom.so) and its data files
+    implementation(project(":raze"))                  // the Raze engine (libraze.so) for the Build games, and its data files
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread

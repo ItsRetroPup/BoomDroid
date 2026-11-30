@@ -58,7 +58,11 @@ fun BoxArt(
         when {
             picture != null -> Image(picture, contentDescription = title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             art == null -> Box(Modifier.fillMaxSize().padding(14.dp), contentAlignment = Alignment.BottomStart) {
-                BoomText(title.uppercase(), size = titleSize, weight = FontWeight.ExtraBold, maxLines = 3)
+                // A long word ("DESTRUCTION") is wider than the card at full size and would break in the middle
+                // of the word, so long words get a smaller size and stay in one piece.
+                val longest = title.split(' ').maxOfOrNull { it.length } ?: 0
+                val size = if (longest > 9) titleSize * (9f / longest) else titleSize
+                BoomText(title.uppercase(), size = size, weight = FontWeight.ExtraBold, maxLines = 3)
             }
         }
     }

@@ -24,3 +24,4 @@ rootProject.name = "BoomDroid"
 // will join as their own modules, because each has its own C/C++ build.
 include(":app")
 include(":uzdoom")   // the UZDoom engine: its own module because its C++ build is large and self-contained
+include(":raze")      // the Raze engine (Build games: Duke Nukem 3D, Blood, Shadow Warrior...), same shape as :uzdoom

@@ -32,7 +32,11 @@ object Importer {
 
     private fun importOne(context: Context, uri: Uri, name: String, folder: File, game: KnownGame?): Outcome {
         val ext = name.substringAfterLast('.', "").lowercase()
-        if (ext !in Mods.EXTENSIONS) return Outcome(name, null, "$name isn't a WAD, PK3, PK7, ZIP or DEH file")
+        val build = game?.family == GameFamily.BUILD
+        val allowed = if (game == null) Mods.EXTENSIONS + Mods.BUILD_EXTENSIONS else Mods.extensionsFor(game.family)
+        if (ext !in allowed) {
+            return Outcome(name, null, if (build) "$name isn't a GRP, ZIP, PK3, CON, DEF or MAP file" else "$name isn't a WAD, PK3, PK7, ZIP or DEH file")
+        }
 
         // Copy to a temporary file first: we can only look inside it (is it a game?) once it's here.
         val temp = File(context.cacheDir, "import.partial")
@@ -40,6 +44,11 @@ object Importer {
         input.use { source -> temp.outputStream().use { source.copyTo(it) } }
 
         // Strife's VOICES.WAD belongs beside the game, not among the mods.
+        // A Build game's own main file isn't a mod: it comes in with "Add a game folder".
+        if (build && BuildGames.match(temp, name)?.exact == true && BuildGames.isMainFileName(name)) {
+            temp.delete()
+            return Outcome(name, null, "$name is a game, not a mod. Use \"Add a game folder\" for it")
+        }
         val isGame = ext == "wad" && (name.equals("voices.wad", ignoreCase = true) || WadInspector.identify(temp, name) != null)
         val dir = when {
             isGame -> File(folder, "iwads")

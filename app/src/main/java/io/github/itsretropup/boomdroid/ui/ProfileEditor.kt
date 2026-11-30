@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.engine.Engine
 import io.github.itsretropup.boomdroid.library.Art
+import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.ModRef
@@ -77,6 +79,20 @@ import java.io.File
 /** The wizard's six steps. LB and RB move between them; the pills along the top show where you are. */
 private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Art("Box art"), Name("Name") }
 
+/**
+ * The steps of the wizard for [game]. A Build game has only one engine (Raze), so choosing it
+ * would be a button press with one answer: that step is skipped. (The pills still show
+ * "Engine: Raze", so you can see what will run.)
+ */
+private fun stepsFor(game: KnownGame): List<EditStep> =
+    EditStep.entries.filter { it != EditStep.Engine || game.family != GameFamily.BUILD }
+
+private fun nextStep(step: EditStep, game: KnownGame): EditStep =
+    stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) + 1) { step } }
+
+private fun previousStep(step: EditStep, game: KnownGame): EditStep =
+    stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) - 1) { step } }
+
 /** Doom's five skill levels, for "Start on skill". Index 0 means "show the title screen as usual". */
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
 
@@ -95,6 +111,8 @@ private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "He
  *
  * @param original the profile being edited, or null for a new one.
  * @param onImport copy a file in from this device (a mod goes into the given game's folder).
+ * @param onImportFolder copy a Build game's whole folder in from this device ("Add a game folder").
+ * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
  * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
  * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
  */
@@ -107,11 +125,20 @@ fun ProfileEditor(
     onDuplicate: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
     onImport: (KnownGame) -> Unit,
+    onImportFolder: () -> Unit,
+    refocus: Int,
     onMoveMod: (ModFile, KnownGame) -> Unit,
     onArtChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var draft by remember { mutableStateOf(original ?: Profile(game = data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1, name = "", engine = Engine.UZDOOM)) }
+    var draft by remember {
+        mutableStateOf(
+            original ?: (data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1).let { game ->
+                // UZDoom for the Doom family (the modern choice), Raze for a Build game.
+                Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
+            },
+        )
+    }
     var step by remember { mutableStateOf(EditStep.Game) }
     // True while the on-screen keyboard is typing into a box: then every button goes to the box.
     var typing by remember { mutableStateOf(false) }
@@ -174,11 +201,11 @@ fun ProfileEditor(
                     return@onPreviewKeyEvent true
                 }
                 when (event.key) {
-                    Key.ButtonL1 -> { if (down) step = EditStep.entries.getOrElse(step.ordinal - 1) { step }; true }
-                    Key.ButtonR1 -> { if (down) step = EditStep.entries.getOrElse(step.ordinal + 1) { step }; true }
+                    Key.ButtonL1 -> { if (down) step = previousStep(step, draft.game); true }
+                    Key.ButtonR1 -> { if (down) step = nextStep(step, draft.game); true }
                     Key.ButtonStart -> { if (up) save(); true }
                     Key.ButtonB -> {
-                        if (up) { if (step == EditStep.Game) leave() else step = EditStep.entries[step.ordinal - 1] }
+                        if (up) { if (step == EditStep.Game) leave() else step = previousStep(step, draft.game) }
                         true
                     }
                     else -> false
@@ -199,9 +226,9 @@ fun ProfileEditor(
             Column(Modifier.weight(1f).padding(start = 56.dp, end = 56.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(22.dp)) {
                 StepPills(step, draft)
                 // key(step): each step is built fresh, so its cursor starts on its first item.
-                key(step) {
+                key(step, refocus) {
                     when (step) {
-                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }) { chosen ->
+                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }, onImportFolder = onImportFolder) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
                             // And if the new game can't run on the chosen engine, the first engine that can.
                             draft = if (chosen == draft.game) draft else draft.copy(
@@ -209,7 +236,7 @@ fun ProfileEditor(
                                 mods = emptyList(),
                                 engine = if (draft.engine in chosen.engines) draft.engine else chosen.engines.first(),
                             )
-                            step = EditStep.Engine
+                            step = nextStep(EditStep.Game, chosen)
                         }
                         EditStep.Engine -> EngineStep(draft, data) { engine ->
                             draft = draft.copy(engine = engine)
@@ -303,37 +330,72 @@ private fun StepPills(current: EditStep, draft: Profile) {
 // --- Step 1: game -------------------------------------------------------------------
 
 /**
- * Which game this profile plays: one of the games BoomDroid found in iwads/. The cursor starts
- * on the profile's current game. If none were found there is nothing to pick, so the step says
- * so and offers to import a game file.
+ * Which game this profile plays: one of the games BoomDroid found in iwads/, under a heading for
+ * each family ("Doom", "Build"). The cursor starts on the profile's current game. At the end,
+ * two rows add more: a game file (Doom's WADs are single files) and a game folder (a Build game
+ * is a whole folder of files).
  */
 @Composable
-private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onChoose: (KnownGame) -> Unit) {
+private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImportFolder: () -> Unit, onChoose: (KnownGame) -> Unit) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
+    // The games under their family's heading, in the order of the families. A family nobody has a game of is left out.
+    val groups = GameFamily.entries
+        .map { family -> family to data.visibleGames.filter { it.game.family == family } }
+        .filter { it.second.isNotEmpty() }
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.visibleGames.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad or another game file from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("No game files found yet. Import doom2.wad or add a Build game's folder from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
-            itemsIndexed(data.visibleGames, key = { _, it -> it.game.name }) { _, found ->
-                ListRow(
-                    title = found.game.title,
-                    detail = "${found.game.kicker} · ${found.file.name}",
-                    requester = if (found.game == draft.game) first else null,
-                    onFocused = { anyFocused = true },
-                    onSelect = { onChoose(found.game) },
-                )
+        // The list only builds the rows on screen, and the cursor can only land on a row that exists.
+        // When the profile's game is far down (Wanton Destruction), scroll to it first.
+        val listState = rememberLazyListState()
+        LaunchedEffect(Unit) {
+            var index = 0
+            for ((_, games) in groups) {
+                index++   // the heading
+                val at = games.indexOfFirst { it.game == draft.game }
+                if (at >= 0) { listState.scrollToItem(index + at); break }
+                index += games.size
+            }
+        }
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp)) {
+            for ((family, games) in groups) {
+                item(key = "heading-${family.name}") {
+                    BoomText(
+                        family.heading.uppercase(), Modifier.padding(top = 6.dp),
+                        size = 14.sp, weight = FontWeight.Bold, color = BoomColors.TextQuiet, letterSpacing = 0.14.em,
+                    )
+                }
+                itemsIndexed(games, key = { _, it -> it.game.name }) { _, found ->
+                    ListRow(
+                        title = found.game.title,
+                        detail = "${found.game.kicker} · ${found.file.name}",
+                        requester = if (found.game == draft.game) first else null,
+                        onFocused = { anyFocused = true },
+                        onSelect = { onChoose(found.game) },
+                    )
+                }
             }
             item(key = "import") {
                 ListRow(
                     title = "+ Import a game file",
-                    detail = "Copies it into your BoomDroid folder",
+                    detail = "Doom, Heretic and the like: one WAD file, copied into your BoomDroid folder",
                     requester = if (data.visibleGames.isEmpty()) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
                     onSelect = onImport,
+                )
+            }
+            item(key = "import-folder") {
+                ListRow(
+                    title = "+ Add a game folder",
+                    detail = "Duke Nukem 3D, Blood, Shadow Warrior and the other Build games: the whole folder from GOG or Steam",
+                    requester = null,
+                    dashed = true,
+                    onFocused = { anyFocused = true },
+                    onSelect = onImportFolder,
                 )
             }
         }
@@ -386,7 +448,7 @@ private fun EngineStep(draft: Profile, data: AppData, onChoose: (Engine) -> Unit
                     }
                     BoomText(engine.pitch, size = 19.sp, color = BoomColors.Text.copy(alpha = 0.9f), maxLines = 2)
                     BoomText(engine.loads, size = 16.sp, color = BoomColors.TextDim)
-                    BoomText(engine.bestFor, size = 16.sp, color = BoomColors.TextDim)
+                    BoomText(engine.bestFor, size = 16.sp, color = BoomColors.TextDim, maxLines = 2)
                 }
             }
         }
@@ -418,7 +480,10 @@ private fun ModsStep(
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     val chosen = draft.mods.map { it.path }.toSet()
-    val available = data.modsFor(draft.game).filter { it.path !in chosen }
+    val available = data.modsFor(draft.game).filter { it.path !in chosen && !it.isMap }
+    // Build user levels (.map) aren't mods: you pick one to start on. Loose files only show for the games that can use them.
+    val maps = data.modsFor(draft.game).filter { it.isMap }
+    val looseHere = data.looseMods.filter { it.file.isDirectory || it.file.extension.lowercase() in Mods.extensionsFor(draft.game.family) }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -483,7 +548,7 @@ private fun ModsStep(
                         )
                     }
                     // Mods sitting straight in mods/ belong to no game yet: A files one under this game.
-                    itemsIndexed(data.looseMods, key = { _, it -> "loose-" + it.path }) { index, mod ->
+                    itemsIndexed(looseHere, key = { _, it -> "loose-" + it.path }) { index, mod ->
                         ModRow(
                             number = null,
                             title = mod.name,
@@ -495,6 +560,22 @@ private fun ModsStep(
                             onSelect = { onMoveMod(mod, draft.game) },
                         )
                     }
+                    if (maps.isNotEmpty() || draft.startMap.isNotEmpty()) {
+                        item(key = "start-map") {
+                            // A cycles: none, then each map in turn. Raze starts straight on it.
+                            val order = listOf("") + maps.map { it.path }
+                            ModRow(
+                                number = null,
+                                title = "Start on this map",
+                                detail = if (draft.startMap.isEmpty()) "None: start at the title screen · A to change" else "${File(draft.startMap).name} · A to change",
+                                dim = false,
+                                lifted = false,
+                                requester = null,
+                                onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Next map"))) },
+                                onSelect = { onChange(draft.copy(startMap = order[(order.indexOf(draft.startMap) + 1) % order.size])) },
+                            )
+                        }
+                    }
                     item {
                         ModRow(
                             number = null,
@@ -503,7 +584,7 @@ private fun ModsStep(
                             dim = false,
                             lifted = false,
                             dashed = true,
-                            requester = if (draft.mods.isEmpty() && available.isEmpty() && data.looseMods.isEmpty()) first else null,
+                            requester = if (draft.mods.isEmpty() && available.isEmpty() && looseHere.isEmpty() && maps.isEmpty()) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Import"))) },
                             onSelect = onImport,
                         )
@@ -592,13 +673,29 @@ private fun OptionsStep(
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }
         }
-        OptionRow(
-            "Start on skill", SKILLS[draft.skill.coerceIn(0, 5)],
-            "A to change. A skill skips the title screen and starts a new game straight away.",
-            requester = first, onFocused = { anyFocused = true; confirmDelete = false },
-        ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
+        // Doom's five skill names. Build games get Look and Always run below instead.
+        if (draft.game.family == GameFamily.DOOM) {
+            OptionRow(
+                "Start on skill", SKILLS[draft.skill.coerceIn(0, 5)],
+                "A to change. A skill skips the title screen and starts a new game straight away.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
+        }
+        // Raze can't take a skill from outside (it only asks in its own New Game menu), so Build games have none here.
+        if (draft.game.family == GameFamily.BUILD) {
+            OptionRow(
+                "Look", if (draft.look == 1) "Smooth" else "Classic",
+                "A to change. Classic: sharp pixels and the original palette. Smooth: filtered textures.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(look = 1 - draft.look)) }
+            OptionRow(
+                "Always run", if (draft.alwaysRun) "On" else "Off",
+                "A to change. Off: click the left stick to run while you hold it.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
+        }
         TextOption(
-            "Extra arguments", draft.extraArgs, placeholder = "None (for experts: e.g. -warp 7)",
+            "Extra arguments", draft.extraArgs, placeholder = if (draft.game.family == GameFamily.DOOM) "None (for experts: e.g. -warp 7)" else "None (for experts: e.g. -nomonsters)",
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
         )

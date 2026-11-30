@@ -40,7 +40,7 @@ fun TopBar() {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(96.dp)
             .padding(horizontal = 56.dp),
     ) {
         BoomLogo(Modifier.align(Alignment.CenterStart))
@@ -57,11 +57,11 @@ fun CrumbBar(crumbs: List<String>) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(96.dp)
             .padding(horizontal = 56.dp),
     ) {
         Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BoomLogo(height = 34.dp)
+            BoomLogo(height = 52.dp)
             crumbs.forEachIndexed { index, crumb ->
                 val last = index == crumbs.lastIndex
                 BoomText("·", color = BoomColors.TextDim)
@@ -78,7 +78,7 @@ fun CrumbBar(crumbs: List<String>) {
  * width follow the picture's own shape. contentDescription is what a screen reader says.
  */
 @Composable
-fun BoomLogo(modifier: Modifier = Modifier, height: Dp = 40.dp) {
+fun BoomLogo(modifier: Modifier = Modifier, height: Dp = 64.dp) {
     Image(painterResource(R.drawable.boomdroid_wordmark), contentDescription = "BoomDroid", modifier.height(height))
 }
 
