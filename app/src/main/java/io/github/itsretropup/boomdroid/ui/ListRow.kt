@@ -59,6 +59,6 @@ internal fun ListRow(
                 BoomText(value, size = 18.sp, weight = FontWeight.Bold)
             }
         }
-        BoomText(detail, Modifier.padding(top = 2.dp), size = 14.sp, color = BoomColors.TextDim)
+        BoomText(detail, Modifier.padding(top = 2.dp), size = 14.sp, color = BoomColors.TextDim, maxLines = 2)
     }
 }

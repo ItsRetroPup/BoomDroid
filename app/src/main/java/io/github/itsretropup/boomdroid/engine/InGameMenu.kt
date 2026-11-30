@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.ui.theme.TEXT_SCALE
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -74,10 +75,10 @@ class InGameMenu(
         for (action in actions) {
             val button = button(action)
             buttons += button to action
-            column.addView(button, LinearLayout.LayoutParams(px(420), LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
+            column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
         }
         addView(column, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
-        addView(controlsPanel(controls), LayoutParams(px(330), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
+        addView(controlsPanel(controls), LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
             topMargin = px(150); marginEnd = px(72)
         })
         addView(
@@ -127,7 +128,7 @@ class InGameMenu(
     private fun text(value: String, size: Float, font: Int, color: Int) = TextView(context).apply {
         text = value
         typeface = resources.getFont(font)
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u * TEXT_SCALE)  // same bigger text as the launcher
         setTextColor(color)
     }
 

@@ -448,7 +448,7 @@ private fun EngineStep(draft: Profile, data: AppData, onChoose: (Engine) -> Unit
                     }
                     BoomText(engine.pitch, size = 19.sp, color = BoomColors.Text.copy(alpha = 0.9f), maxLines = 2)
                     BoomText(engine.loads, size = 16.sp, color = BoomColors.TextDim)
-                    BoomText(engine.bestFor, size = 16.sp, color = BoomColors.TextDim)
+                    BoomText(engine.bestFor, size = 16.sp, color = BoomColors.TextDim, maxLines = 2)
                 }
             }
         }

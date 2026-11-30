@@ -11,6 +11,8 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -225,6 +227,7 @@ private fun SettingsList(
             onSelect = onLicences,
         )
         message?.let { BoomText(it, Modifier.padding(top = 6.dp), size = 16.sp, color = BoomColors.TextDim, maxLines = 3) }
+        Spacer(Modifier.height(16.dp))   // room under the last row for its focus outline
     }
     FocusOnStart(first, key = Unit) { focused }
 }
