@@ -79,7 +79,7 @@ class InGameMenu(
         }
         addView(column, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         addView(controlsPanel(controls), LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
-            topMargin = px(150); marginEnd = px(72)
+            topMargin = px(96); marginEnd = px(72)
         })
         addView(
             text("A  Select      B  Resume", 16f, R.font.inter_medium, Color.argb(205, 255, 255, 255)),
@@ -165,7 +165,7 @@ class InGameMenu(
         background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(Color.argb(184, 10, 11, 14)) }
         addView(text("Controls", 17f, R.font.inter_bold, Color.WHITE).apply { setPadding(0, 0, 0, px(6)) })
         for ((buttonName, meaning) in rows) {
-            val row = LinearLayout(context).apply { setPadding(0, px(5), 0, px(5)) }
+            val row = LinearLayout(context).apply { setPadding(0, px(3), 0, px(3)) }
             row.addView(
                 text(buttonName, 16f, R.font.inter_regular, Color.argb(180, 255, 255, 255)),
                 LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f),

@@ -360,7 +360,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
                 index += games.size
             }
         }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp)) {
             for ((family, games) in groups) {
                 item(key = "heading-${family.name}") {
                     BoomText(

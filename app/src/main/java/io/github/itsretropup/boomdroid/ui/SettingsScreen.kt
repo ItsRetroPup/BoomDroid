@@ -286,6 +286,8 @@ private fun SettingRow(
     Row(
         Modifier
             .fillMaxWidth()
+            // A little space around the row so scrolling to it brings its outline fully into view.
+            .padding(vertical = 5.dp)
             .focusOutline(outline, corner = 14.dp)
             .selectable(onFocusChange = { focused = it; onFocus(it) }, onSelect = onSelect, focusRequester = requester)
             .background(BoomColors.Surface, RoundedCornerShape(14.dp))
