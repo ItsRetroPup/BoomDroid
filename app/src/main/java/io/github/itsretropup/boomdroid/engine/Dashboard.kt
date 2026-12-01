@@ -1,0 +1,266 @@
+package io.github.itsretropup.boomdroid.engine
+
+import io.github.itsretropup.boomdroid.R
+import io.github.itsretropup.boomdroid.library.Art
+import io.github.itsretropup.boomdroid.library.ArtSource
+import io.github.itsretropup.boomdroid.ui.theme.TEXT_SCALE
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
+import android.text.format.DateFormat
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.util.Date
+
+/**
+ * WHY THIS FILE EXISTS (milestone T3)
+ *
+ * What the Thor's bottom screen shows while you play: a small dashboard in BoomDroid's Big
+ * Screen style (dark, rounded panels, white text). At the top, what you're playing (its box art
+ * and name) with the clock and the battery. Below, two tabs:
+ *   Buttons   big touch buttons: weapon slots, Quick save, Load, Map, Console, Game menu
+ *             (the list is in DashboardButtons.kt)
+ *   Controls  the same controller list as the pause menu (Controls.help)
+ *
+ * It's touch only. The controller always stays with the game: the window it sits in can never
+ * take focus (see SecondScreen.kt).
+ *
+ * Dimming: both of the Thor's screens are OLED, and a picture that never changes can slowly
+ * burn in. After [DIM_AFTER_MS] (2 minutes) with no touch, the dashboard fades to 30%. The next
+ * touch only brightens it again (it doesn't press a button you can barely see).
+ *
+ * Plain Android Views, for the same reason as the pause menu and the keyboard: they live in
+ * SDL's game screen, which can't host Compose easily.
+ */
+@SuppressLint("ViewConstructor")
+class Dashboard(
+    context: Context,
+    title: String,
+    subtitle: String,
+    art: ArtSource?,
+    engine: Engine,
+    controls: List<Pair<String, String>>,
+    /** A button was touched. */
+    private val onButton: (DashboardButtons.Action) -> Unit,
+) : FrameLayout(context) {
+
+    private val u = resources.displayMetrics.heightPixels / 720f
+    private val handler = Handler(Looper.getMainLooper())
+    private val content = LinearLayout(context)
+    private val clock = text("", 34f, R.font.inter_extrabold, Color.WHITE)
+    private val battery = text("", 16f, R.font.inter_medium, DIM_TEXT)
+    private val buttonsPage = LinearLayout(context)
+    private val controlsPage = LinearLayout(context)
+    private val tabs = mutableListOf<TextView>()
+
+    init {
+        setBackgroundColor(Color.BLACK)
+        content.orientation = LinearLayout.VERTICAL
+        content.setBackgroundColor(Color.rgb(10, 11, 14))
+        content.setPadding(px(32), px(28), px(32), px(24))
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+
+        content.addView(header(title, subtitle, art))
+        content.addView(tabRow(), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(46)).apply { topMargin = px(20) })
+
+        buttonsPage.orientation = LinearLayout.VERTICAL
+        buildButtons(engine)
+        controlsPage.orientation = LinearLayout.VERTICAL
+        buildControls(controls)
+        val pages = FrameLayout(context)
+        pages.addView(buttonsPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        pages.addView(controlsPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        content.addView(pages, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(18) })
+        showTab(0)
+    }
+
+    // --- Clock, battery and dimming, while on screen -----------------------------------------
+
+    private val tick = object : Runnable {
+        override fun run() {
+            clock.text = DateFormat.getTimeFormat(context).format(Date())
+            battery.text = batteryText()
+            handler.postDelayed(this, TICK_MS)
+        }
+    }
+
+    private val dim = Runnable { content.animate().alpha(DIM_ALPHA).setDuration(600).start() }
+    private val dimmed get() = content.alpha < 1f
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        handler.post(tick)
+        wake()
+    }
+
+    override fun onDetachedFromWindow() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDetachedFromWindow()
+    }
+
+    /** Full brightness, and start the 2-minute countdown again. */
+    fun wake() {
+        handler.removeCallbacks(dim)
+        content.animate().cancel()
+        content.alpha = 1f
+        handler.postDelayed(dim, DIM_AFTER_MS)
+    }
+
+    /**
+     * Every touch passes through here before it reaches a button. A touch on the dimmed
+     * dashboard only wakes it: we take that whole touch ourselves (return true), so no button
+     * underneath gets pressed by it.
+     */
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            val wasDim = dimmed
+            wake()
+            if (wasDim) return true
+        }
+        return false
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean = true  // the swallowed wake-up touch
+
+    /** "84%", or "84% · charging". Android keeps the last battery report ready for anyone to read. */
+    private fun batteryText(): String {
+        val status = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return ""
+        val level = status.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = status.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0) return ""
+        val plugged = status.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return "Battery ${level * 100 / scale}%" + if (plugged) " · charging" else ""
+    }
+
+    // --- Building blocks ---------------------------------------------------------------------
+
+    /** Box art, the profile's name and game, and on the right the clock and battery. */
+    private fun header(title: String, subtitle: String, art: ArtSource?) = LinearLayout(context).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        if (art != null) {
+            val cover = ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                background = GradientDrawable().apply { cornerRadius = 10 * u; setColor(PANEL) }
+            }
+            addView(cover, LinearLayout.LayoutParams(px(72), px(108)).apply { marginEnd = px(20) })
+            // Reading the picture file is slow work, so it happens off the main thread.
+            Thread {
+                val bitmap = Art.decode(context, art, px(72))
+                if (bitmap != null) cover.post { cover.setImageBitmap(bitmap) }
+            }.start()
+        }
+        val names = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        names.addView(text(title, 32f, R.font.inter_extrabold, Color.WHITE).apply { maxLines = 1 })
+        names.addView(text(subtitle, 16f, R.font.inter_medium, DIM_TEXT).apply { maxLines = 1; setPadding(0, px(4), 0, 0) })
+        addView(names, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        val status = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+        status.addView(clock)
+        status.addView(battery)
+        addView(status)
+    }
+
+    private fun tabRow() = LinearLayout(context).apply {
+        for ((i, name) in listOf("Buttons", "Controls").withIndex()) {
+            val tab = text(name, 17f, R.font.inter_semibold, Color.WHITE).apply {
+                gravity = Gravity.CENTER
+                setPadding(px(22), 0, px(22), 0)
+                setOnClickListener { showTab(i) }
+            }
+            tabs += tab
+            addView(tab, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT).apply { marginEnd = px(10) })
+        }
+    }
+
+    /** The chosen tab is white with dark text, like the launcher's focus look. */
+    private fun showTab(index: Int) {
+        tabs.forEachIndexed { i, tab ->
+            val on = i == index
+            tab.background = GradientDrawable().apply { cornerRadius = 23 * u; setColor(if (on) Color.WHITE else PANEL) }
+            tab.setTextColor(if (on) DARK_TEXT else Color.WHITE)
+        }
+        buttonsPage.visibility = if (index == 0) View.VISIBLE else View.GONE
+        controlsPage.visibility = if (index == 1) View.VISIBLE else View.GONE
+    }
+
+    private fun buildButtons(engine: Engine) {
+        buttonsPage.addView(text("Weapons", 15f, R.font.inter_semibold, DIM_TEXT).apply { setPadding(px(4), 0, 0, px(8)) })
+        val weapons = LinearLayout(context)
+        for (b in DashboardButtons.weapons(engine)) {
+            weapons.addView(button(b, 28f), LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
+        }
+        buttonsPage.addView(weapons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
+        // Five big buttons in two rows: three, then two.
+        val actions = DashboardButtons.actions(engine)
+        for (row in listOf(actions.take(3), actions.drop(3))) {
+            val line = LinearLayout(context)
+            for (b in row) {
+                line.addView(button(b, 21f), LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
+            }
+            buttonsPage.addView(line, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1.15f).apply { topMargin = px(14) })
+        }
+    }
+
+    private fun buildControls(rows: List<Pair<String, String>>) {
+        val panel = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(24), px(18), px(24), px(18))
+            background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(PANEL) }
+        }
+        for ((buttonName, meaning) in rows) {
+            val row = LinearLayout(context).apply { setPadding(0, px(5), 0, px(5)) }
+            row.addView(text(buttonName, 18f, R.font.inter_regular, DIM_TEXT), LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            row.addView(text(meaning, 18f, R.font.inter_semibold, Color.WHITE))
+            panel.addView(row)
+        }
+        controlsPage.addView(panel, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    /** A big rounded button: a faint panel that flashes white while your finger is on it. */
+    private fun button(b: DashboardButtons.Button, size: Float) = text(b.label, size, R.font.inter_bold, Color.WHITE).apply {
+        gravity = Gravity.CENTER
+        background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { cornerRadius = 14 * u; setColor(Color.WHITE) })
+            addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * u; setColor(PANEL) })
+        }
+        setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(DARK_TEXT, Color.WHITE)))
+        isFocusable = false  // nothing on the bottom screen may hold focus
+        setOnClickListener { onButton(b.action) }
+    }
+
+    private fun px(units: Int): Int = (units * u).toInt()
+
+    private fun text(value: String, size: Float, font: Int, color: Int) = TextView(context).apply {
+        text = value
+        typeface = resources.getFont(font)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, size * u * TEXT_SCALE)
+        setTextColor(color)
+        includeFontPadding = false
+    }
+
+    companion object {
+        /** Dim after this long without a touch (2 minutes)... */
+        const val DIM_AFTER_MS = 120_000L
+        /** ...to this brightness. */
+        private const val DIM_ALPHA = 0.3f
+        private const val TICK_MS = 15_000L
+        private val PANEL = Color.argb(24, 255, 255, 255)
+        private val DIM_TEXT = Color.argb(170, 255, 255, 255)
+        private val DARK_TEXT = Color.rgb(17, 19, 24)
+    }
+}

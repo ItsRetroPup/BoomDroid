@@ -1,6 +1,8 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.library.ArtSource
 import io.github.itsretropup.boomdroid.library.KnownGame
+import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
@@ -97,12 +99,13 @@ class EngineActivity : BoomSDLActivity() {
         val touch = TouchControls(this, Controls.touchLabels(engine, game), onMenu = ::openMenu)
         addContentView(touch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         touchControls = touch
-        // The on-screen keyboard (hidden until you choose Console or Cheat codes), between the
-        // touch controls and the menu.
+        // The on-screen keyboard for the top screen (hidden until you choose Console or Cheat
+        // codes), between the touch controls and the menu. With the second screen on, a twin of
+        // it on the bottom screen is used instead (see SecondScreen).
         typist = Typist(handler, sdlKeys)
         val board = OnScreenKeyboard(this, hasConsole, QuickKeys.forGame(engine, game), typist, onClose = ::closeConsole)
         addContentView(board, board.layoutParams(resources.displayMetrics.heightPixels))
-        keyboard = board
+        topKeyboard = board
         menu = InGameMenu(
             this,
             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
@@ -118,6 +121,12 @@ class EngineActivity : BoomSDLActivity() {
                     refreshTouchControls()
                     closeMenu()
                 },
+                // Only on devices with a second screen (the Thor): flips it live, and remembers.
+                *listOfNotNull(
+                    InGameMenu.Action({ "Second screen: " + if (SecondScreenSetting.isOn(this)) "On" else "Off" }) {
+                        toggleSecondScreen()
+                    }.takeIf { SecondScreenSetting.deviceHasOne(this) },
+                ).toTypedArray(),
                 InGameMenu.Action({ "Quit game" }, danger = true) { quitToHome() },
             ),
             onBack = ::closeMenu,
@@ -125,8 +134,13 @@ class EngineActivity : BoomSDLActivity() {
         addContentView(menu, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         refreshTouchControls()
 
-        // T0 test: a panel on the bottom screen of dual-screen handhelds. See SecondScreenTest.
-        secondScreen = SecondScreenTest(this) { tapKey(KeyEvent.KEYCODE_F6) }
+        // The bottom screen of dual-screen handhelds: the dashboard, and the keyboard while you
+        // type. Shown in onResume. See SecondScreen.
+        secondScreen = SecondScreen(
+            this, intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
+            art, engine, Controls.help(engine, game), QuickKeys.forGame(engine, game), typist,
+            onCloseKeyboard = ::closeConsole, onButton = ::dashboardButton,
+        )
 
         // A controller connected or disconnected mid-game: hide or show the touch controls.
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, null)
@@ -165,11 +179,11 @@ class EngineActivity : BoomSDLActivity() {
         if (!::menu.isInitialized) return super.dispatchKeyEvent(event)
         // While the keyboard is open, every pad press goes to it, never the game. A real USB
         // or Bluetooth keyboard still types straight into the game, as it always did.
-        if (keyboard?.isOpen == true && fromPad(event)) {
+        if (typingKeyboard?.isOpen == true && fromPad(event)) {
             if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return false
             if (event.action == KeyEvent.ACTION_DOWN) keyboardKeysDown += event.keyCode
             else if (event.action == KeyEvent.ACTION_UP) keyboardKeysDown -= event.keyCode
-            keyboard?.handleKey(event)
+            typingKeyboard?.handleKey(event)
             return true
         }
         // A button pressed on the keyboard and let go after it closed (Select, for one): its
@@ -204,8 +218,8 @@ class EngineActivity : BoomSDLActivity() {
      */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (startingUp) return true
-        if (keyboard?.isOpen == true && fromPad(event)) {
-            keyboard?.handleMotion(event)
+        if (typingKeyboard?.isOpen == true && fromPad(event)) {
+            typingKeyboard?.handleMotion(event)
             return true
         }
         if (!::menu.isInitialized || menu.visibility != View.VISIBLE) return super.dispatchGenericMotionEvent(event)
@@ -316,8 +330,10 @@ class EngineActivity : BoomSDLActivity() {
     /** When we pressed the console key (uptime ms), to give up if it never opens. */
     private var consoleOpenedAt = 0L
 
-    /** The on-screen keyboard (OnScreenKeyboard.kt). */
-    private var keyboard: OnScreenKeyboard? = null
+    /** The on-screen keyboard on the top screen (OnScreenKeyboard.kt). */
+    private var topKeyboard: OnScreenKeyboard? = null
+    /** The keyboard you're typing on now: the bottom screen's or the top one's. Null when not typing. */
+    private var typingKeyboard: OnScreenKeyboard? = null
     /** Pad buttons pressed while the keyboard was open, whose release we still owe it. */
     private val keyboardKeysDown = mutableSetOf<Int>()
 
@@ -339,7 +355,7 @@ class EngineActivity : BoomSDLActivity() {
     private fun openConsole() {
         closeMenu()
         typing = true
-        keyboard?.open()
+        showTypingKeyboard()
         if (!hasConsole) {
             Log.i(TAG, "Cheat codes: typing straight into Chocolate Doom")
             return
@@ -371,7 +387,17 @@ class EngineActivity : BoomSDLActivity() {
         typing = false
         handler.removeCallbacks(consolePoll)
         typist.cancel()  // anything not typed yet would land in the game
-        keyboard?.close()
+        typingKeyboard?.close()
+        typingKeyboard = null
+        secondScreen?.showDashboard()
+    }
+
+    /**
+     * The keyboard goes on the bottom screen when the second screen is showing (the dashboard
+     * makes way for it), otherwise across the lower part of the top screen.
+     */
+    private fun showTypingKeyboard() {
+        typingKeyboard = secondScreen?.showKeyboard() ?: topKeyboard?.also { it.open() }
     }
 
     /**
@@ -401,14 +427,40 @@ class EngineActivity : BoomSDLActivity() {
         }
     }
 
-    // --- T0: the second screen ---------------------------------------------------------------------
+    // --- The second screen ---------------------------------------------------------------------------
 
-    private var secondScreen: SecondScreenTest? = null
+    private var secondScreen: SecondScreen? = null
 
-    /** The game is on screen (first start, or back from Home): show the bottom-screen panel. */
+    /** The profile's box art, passed by the launcher (see [withArt]). */
+    private val art: ArtSource?
+        get() = intent.getStringExtra(EXTRA_ART_FILE)?.let { java.io.File(it) }?.takeIf { it.isFile }
+            ?.let { ArtSource.OnDisk(it, it.lastModified()) }
+            ?: intent.getStringExtra(EXTRA_ART_ASSET)?.let { ArtSource.Bundled(it) }
+
+    /**
+     * The game is on screen (first start, or back from Home): show the dashboard. If you were
+     * typing when you left, the keyboard comes back where it belongs.
+     */
     override fun onResume() {
         super.onResume()
         secondScreen?.show()
+        if (typing && typingKeyboard?.isOpen != true) showTypingKeyboard()
+    }
+
+    /** A button on the dashboard: a key press in the game, or the console. */
+    private fun dashboardButton(action: DashboardButtons.Action) {
+        when (action) {
+            is DashboardButtons.Action.Key -> tapKey(action.keyCode)
+            DashboardButtons.Action.Console -> if (!typing) openConsole()
+        }
+    }
+
+    /** The pause menu's "Second screen" button: flip the setting, apply it now, and carry on. */
+    private fun toggleSecondScreen() {
+        val on = !SecondScreenSetting.isOn(this)
+        SecondScreenSetting.setOn(this, on)
+        if (on) secondScreen?.show() else secondScreen?.hide()
+        closeMenu()
     }
 
     /** Home, the recent-apps button or quitting: clear the bottom screen. */
@@ -461,6 +513,18 @@ class EngineActivity : BoomSDLActivity() {
         private const val EXTRA_TITLE = "io.github.itsretropup.boomdroid.extra.TITLE"
         private const val EXTRA_SUBTITLE = "io.github.itsretropup.boomdroid.extra.SUBTITLE"
         private const val EXTRA_GAME = "io.github.itsretropup.boomdroid.extra.GAME"
+        private const val EXTRA_ART_FILE = "io.github.itsretropup.boomdroid.extra.ART_FILE"
+        private const val EXTRA_ART_ASSET = "io.github.itsretropup.boomdroid.extra.ART_ASSET"
+
+        /**
+         * Adds the profile's box art to a game [intent], for the second-screen dashboard: a
+         * picture file's path, or the name of one bundled in the app.
+         */
+        fun withArt(intent: Intent, art: ArtSource?): Intent = when (art) {
+            is ArtSource.OnDisk -> intent.putExtra(EXTRA_ART_FILE, art.file.absolutePath)
+            is ArtSource.Bundled -> intent.putExtra(EXTRA_ART_ASSET, art.name)
+            null -> intent
+        }
 
         /**
          * The Intent the launcher uses to start [engine] with [args] and [environment].

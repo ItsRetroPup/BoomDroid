@@ -117,7 +117,9 @@ class OnScreenKeyboard(
         pillViews.forEachIndexed { i, view -> view.setOnClickListener { rowActions[0][i]() } }
 
         keysArea.orientation = VERTICAL
-        addView(keysArea, LayoutParams(px(1000), 0, 1f).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        // 1000 units wide, or less on a narrow screen (the Thor's bottom screen is 1240 pixels).
+        val keysWidth = minOf(px(1000), resources.displayMetrics.widthPixels - px(48))
+        addView(keysArea, LayoutParams(keysWidth, 0, 1f).apply { gravity = Gravity.CENTER_HORIZONTAL })
         addView(
             text(hint(), 13f, R.font.inter_medium).apply {
                 setTextColor(Color.argb(150, 255, 255, 255))

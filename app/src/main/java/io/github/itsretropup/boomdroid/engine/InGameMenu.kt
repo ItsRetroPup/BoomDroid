@@ -51,6 +51,14 @@ class InGameMenu(
 
     private val u = resources.displayMetrics.heightPixels / 720f
     private val buttons = mutableListOf<Pair<TextView, Action>>()
+    /**
+     * Seven buttons (on a device with a second screen) don't fit the 720-unit-tall design with
+     * the original spacing: "Quit game" fell off the bottom. So with more than six, the buttons
+     * are a little slimmer and closer together.
+     */
+    private val roomy = actions.size <= 6
+    private val gap = if (roomy) 10 else 7
+    private val padding = if (roomy) 15 else 11
     /** Which button the cursor is on. */
     private var selected = 0
 
@@ -75,7 +83,7 @@ class InGameMenu(
         for (action in actions) {
             val button = button(action)
             buttons += button to action
-            column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
+            column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(gap) })
         }
         addView(column, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         addView(controlsPanel(controls), LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
@@ -145,7 +153,7 @@ class InGameMenu(
      * Not focused: a faint panel. "Quit to BoomDroid" has pink text, as a gentle warning.
      */
     private fun button(action: Action) = text(action.label(), 21f, R.font.inter_semibold, Color.WHITE).apply {
-        setPadding(px(20), px(15), px(20), px(15))
+        setPadding(px(20), px(padding), px(20), px(padding))
         paintButton(this, action, highlighted = false)
         setOnClickListener { action.run() }  // a finger tap, for touch players
     }
