@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.theme.TEXT_SCALE
 import android.annotation.SuppressLint
 import android.content.Context
@@ -16,7 +17,7 @@ import android.widget.TextView
 import io.github.itsretropup.boomdroid.R
 
 /**
- * BoomDroid's in-game menu (Select + Start), drawn over the paused game. It follows the approved
+ * BoomDroid's in-game menu (Select), drawn over the paused game. It follows the approved
  * "In-game menu" design: a dark fade from the left, the logo, what you're playing, a column of
  * big buttons, and the controls on the right.
  *
@@ -51,6 +52,14 @@ class InGameMenu(
 
     private val u = resources.displayMetrics.heightPixels / 720f
     private val buttons = mutableListOf<Pair<TextView, Action>>()
+    /**
+     * Seven buttons (on a device with a second screen) don't fit the 720-unit-tall design with
+     * the original spacing: "Quit game" fell off the bottom. So with more than six, the buttons
+     * are a little slimmer and closer together.
+     */
+    private val roomy = actions.size <= 6
+    private val gap = if (roomy) 10 else 7
+    private val padding = if (roomy) 15 else 11
     /** Which button the cursor is on. */
     private var selected = 0
 
@@ -61,7 +70,7 @@ class InGameMenu(
             intArrayOf(Color.argb(245, 10, 11, 14), Color.argb(225, 10, 11, 14), Color.argb(90, 10, 11, 14)),
         )
         isClickable = true  // touches on the menu must not fall through to the game
-        visibility = View.GONE  // hidden until Select + Start
+        visibility = View.GONE  // hidden until Select
 
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -75,7 +84,7 @@ class InGameMenu(
         for (action in actions) {
             val button = button(action)
             buttons += button to action
-            column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(10) })
+            column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(gap) })
         }
         addView(column, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
         addView(controlsPanel(controls), LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
@@ -108,7 +117,8 @@ class InGameMenu(
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) select(selected + 1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
                 if (up) buttons[selected].second.run()
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (up) onBack()
+            // B, or Select again, closes the menu (on the let-go, like A, so it can't leak).
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_SELECT -> if (up) onBack()
         }
     }
 
@@ -136,7 +146,7 @@ class InGameMenu(
     private fun logo() = ImageView(context).apply {
         setImageResource(R.drawable.boomdroid_wordmark)
         adjustViewBounds = true  // keep the picture's shape: width follows the height we set
-        layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(56))
+        layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(LogoSize.PAUSE_MENU_UNITS))
     }
 
     /**
@@ -144,7 +154,7 @@ class InGameMenu(
      * Not focused: a faint panel. "Quit to BoomDroid" has pink text, as a gentle warning.
      */
     private fun button(action: Action) = text(action.label(), 21f, R.font.inter_semibold, Color.WHITE).apply {
-        setPadding(px(20), px(15), px(20), px(15))
+        setPadding(px(20), px(padding), px(20), px(padding))
         paintButton(this, action, highlighted = false)
         setOnClickListener { action.run() }  // a finger tap, for touch players
     }

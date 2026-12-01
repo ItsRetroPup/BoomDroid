@@ -150,6 +150,10 @@ object Raze {
             // colour textures). Smooth: filtered textures.
             "gl_texture_filter ${if (smooth) 4 else 0}",
             "hw_useindexedcolortextures ${!smooth}",
+            // Console text three times as big: 1x was very small on the Thor (see
+            // UzDoom.CONSOLE_TEXT for how con_scale works). Raze forgets settings unless it quits
+            // cleanly, so like everything here it's applied on every launch.
+            "con_scale 6",
             "bind pad_a +Fire",
             "bind rtrigger +Fire",
             "bind ltrigger $second",
@@ -164,6 +168,8 @@ object Raze {
             "bind dpadup invuse",
             "bind pad_start menu_main",
             "bind pad_back togglemap",
+            // The backtick key opens the console: BoomDroid's Console button presses it.
+            "bind ` toggleconsole",
             // With always run off, clicking the left stick runs while held (instead of crouching).
             if (alwaysRun) "bind lthumb +Crouch" else "bind lthumb +Run",
         )

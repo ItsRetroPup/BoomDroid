@@ -40,10 +40,10 @@ fun TopBar() {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(96.dp)
+            .height(LogoSize.HomeBar)
             .padding(horizontal = 56.dp),
     ) {
-        BoomLogo(Modifier.align(Alignment.CenterStart))
+        BoomLogo(Modifier.align(Alignment.CenterStart), height = LogoSize.Home)
         StatusText(Modifier.align(Alignment.CenterEnd))
     }
 }
@@ -61,7 +61,7 @@ fun CrumbBar(crumbs: List<String>) {
             .padding(horizontal = 56.dp),
     ) {
         Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BoomLogo(height = 52.dp)
+            BoomLogo(height = LogoSize.Editor)
             crumbs.forEachIndexed { index, crumb ->
                 val last = index == crumbs.lastIndex
                 BoomText("·", color = BoomColors.TextDim)
@@ -78,7 +78,7 @@ fun CrumbBar(crumbs: List<String>) {
  * width follow the picture's own shape. contentDescription is what a screen reader says.
  */
 @Composable
-fun BoomLogo(modifier: Modifier = Modifier, height: Dp = 64.dp) {
+fun BoomLogo(modifier: Modifier = Modifier, height: Dp = LogoSize.Home) {
     Image(painterResource(R.drawable.boomdroid_wordmark), contentDescription = "BoomDroid", modifier.height(height))
 }
 
@@ -114,4 +114,30 @@ private fun clockText(context: Context): String =
 private fun batteryPercent(context: Context): Int {
     val manager = context.getSystemService(BatteryManager::class.java)
     return manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+}
+
+/**
+ * Every size the BOOMDROID logo is drawn at, in one place (milestone T4). They used to be
+ * numbers scattered over five files, which is how they drifted apart; now each screen asks for
+ * its size by name, and making the logo bigger or smaller is a one-line change here.
+ *
+ * T4 made them all 50% bigger. Will the picture stay sharp? The wordmark is 900 x 347 pixels,
+ * and on the Thor 1 dp is about 1.5 pixels, so even the 220 dp welcome logo is about 330 pixels
+ * tall: still just inside the picture's 347. Anything bigger would need a fresh export of the
+ * original artwork.
+ */
+object LogoSize {
+    /** Home's top bar (the bar itself grows to [HomeBar] to fit it). */
+    val Home = 96.dp
+    val HomeBar = 128.dp
+    /** The profile editor's bar, next to the crumbs ("Doom II · New profile"). It fits the 96 dp bar. */
+    val Editor = 76.dp
+    val Settings = 108.dp
+    /** The loading screen while a game starts. */
+    val Loading = 144.dp
+    /** The setup wizard: big on the welcome page, smaller on the steps after it. */
+    val WizardWelcome = 220.dp
+    val Wizard = 120.dp
+    /** The in-game pause menu draws in its own "design units" (see InGameMenu), not dp. */
+    const val PAUSE_MENU_UNITS = 84
 }

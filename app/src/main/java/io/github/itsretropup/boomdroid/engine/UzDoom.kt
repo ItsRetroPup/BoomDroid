@@ -104,6 +104,10 @@ object UzDoom {
         "queryiwad" to "false",         // never show UZDoom's own game picker: BoomDroid already chose
         "use_mouse" to "false",         // Android reports touches as a mouse; ignore them in game
         "use_joystick" to "true",
+        // UZDoom has a guard for handheld PCs: if a keyboard key and a pad button arrive at the
+        // same moment, it turns the keyboard off and shows a message box. BoomDroid's on-screen
+        // keyboard sends keyboard keys while you hold a pad, so the guard must stay off.
+        "joykey_stop_conflict" to "0",
     )
 
     /**
@@ -112,14 +116,16 @@ object UzDoom {
      *   2 = Select freed up for BoomDroid's in-game menu (Select + Start)
      *   3 = written straight into uzdoom.ini instead (see [withPadBindings])
      *   4 = the same layout for Heretic, Hexen, Strife and Chex Quest
+     *   5 = the backtick key bound to the console (see [CONSOLE_BINDING])
+     *   6 = bigger console text (see [CONSOLE_TEXT])
      */
-    private const val CONTROLS_VERSION = 4
+    private const val CONTROLS_VERSION = 6
 
     /**
      * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
      * key name = action. A + action is held (it acts while the button is down).
      *   A and RT fire, LT runs, B uses, X jumps, Y automap, LB/RB weapons, Start menu.
-     * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select + Start).
+     * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select).
      * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks, and the
      * D-pad works the inventory in Heretic, Hexen and Strife (left and right pick, down uses).
      */
@@ -133,6 +139,30 @@ object UzDoom {
         "LShoulder" to "weapprev",
         "RShoulder" to "weapnext",
         "Pad_Start" to "menu_main",
+    )
+
+    /**
+     * The backtick key (left of 1 on a PC keyboard) opens and closes the console. It already
+     * does by default, but BoomDroid's Console button relies on it, so we write it in for
+     * anyone who unbound it. UZDoom names that key "`" in its ini file.
+     */
+    private val CONSOLE_BINDING = mapOf("`" to "toggleconsole")
+
+    /**
+     * Console text three times as big (milestone T4). By default UZDoom draws its console font
+     * at 1x on the Thor's 1920 x 1080 screen, which Alex found very small. con_scale picks the
+     * size: the engine turns a value v into a scale of (v + 1) / 2, and never more than fits
+     * the screen, which is 3x on the Thor. So 6 means "3x" (measured on the Thor: 2 gave 1x,
+     * 4 gave 2x). It's a matter of taste, so like the controls it's written once (version 6),
+     * and a change you make in UZDoom's options afterwards stays.
+     *
+     * UZDoom keeps console settings in two places: [GlobalSettings] and a "ConsoleVariables"
+     * section per game, so we write both.
+     */
+    private val CONSOLE_TEXT = mapOf("con_scale" to "6")
+    private val CONSOLE_TEXT_SECTIONS = listOf(
+        "GlobalSettings", "Doom.ConsoleVariables", "Heretic.ConsoleVariables",
+        "Hexen.ConsoleVariables", "Strife.ConsoleVariables", "Chex.ConsoleVariables",
     )
 
     /**
@@ -170,7 +200,17 @@ object UzDoom {
             File(root, "configs/controls.json").delete()
             result = Ini.merge(result, DOOM_SECTION, PAD_BINDINGS)
         }
-        for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
+        if (applied < 4) {
+            for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
+        }
+        // Version 5 only adds the console key, so it leaves your own pad changes alone.
+        if (applied < 5) {
+            for (section in listOf(DOOM_SECTION) + OTHER_SECTIONS) {
+                result = Ini.merge(result, section, CONSOLE_BINDING)
+            }
+        }
+        // Version 6 only makes the console text bigger.
+        for (section in CONSOLE_TEXT_SECTIONS) result = Ini.merge(result, section, CONSOLE_TEXT)
         versionFile.writeText(CONTROLS_VERSION.toString())
         return result
     }

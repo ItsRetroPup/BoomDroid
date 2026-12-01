@@ -16,10 +16,12 @@ class ControlsTest {
     }
 
     @Test
-    fun everyEngineListsTheMenuCombo() {
+    fun everyEngineListsTheMenuButton() {
+        // Select alone opens BoomDroid's menu (it used to be Select + Start).
         for (engine in Engine.entries) {
-            assertEquals("This menu", Controls.help(engine).last().second)
+            assertEquals("Select" to "This menu", Controls.help(engine).last())
         }
+        assertEquals("Select" to "This menu", Controls.help(Engine.RAZE, KnownGame.DUKE3D).last())
     }
 
     @Test

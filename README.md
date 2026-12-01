@@ -27,7 +27,8 @@ git history before this restart.
 | 7b | Heretic, Hexen, Strife, Chex Quest (UZDoom); launching profiles from other apps ([how](docs/launching-from-other-apps.md)) | Done (PRs #19, #20) |
 | 8 | v0.9 beta release | Done |
 | R1-R5 | Build engine games with Raze: engine, game folder import, play and saves, one controller layout, mods and options ([R1](docs/raze-r1-walkthrough.md), [R2](docs/raze-r2-walkthrough.md), [R3](docs/raze-r3-walkthrough.md), [R4](docs/raze-r4-walkthrough.md), [R5](docs/raze-r5-walkthrough.md)) | Done (PR #22) |
-| R6 | Bigger logo and text, Licences screen, 0.10.0 beta | This branch |
+| R6 | Bigger logo and text, Licences screen, 0.10.0 beta | Done (PR #22) |
+| T0-T4 | In-game console and cheat codes with BoomDroid's own controller keyboard and quick keys; the AYN Thor's bottom screen as a dashboard and keyboard (switch in Settings and the pause menu); Select alone opens the pause menu; bigger logo; 0.11.0 beta ([T0](docs/terminal-t0-walkthrough.md), [T1](docs/terminal-t1-walkthrough.md), [T2](docs/terminal-t2-walkthrough.md), [T3](docs/terminal-t3-walkthrough.md), [T4](docs/terminal-t4-walkthrough.md)) | This branch |
 
 Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
 [milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),

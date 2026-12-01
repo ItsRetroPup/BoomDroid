@@ -1,5 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
+import io.github.itsretropup.boomdroid.library.Art
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,13 +69,13 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                 Engine.CHOCOLATE_DOOM ->
                                     EngineActivity.intent(
                                         context, profile.engine, ChocolateDoom.arguments(context, game),
-                                        title = title, subtitle = subtitle,
+                                        title = title, subtitle = subtitle, game = profile.game,
                                     )
                                 Engine.UZDOOM -> {
                                     val launch = UzDoom.prepare(context, game)
                                     EngineActivity.intent(
                                         context, profile.engine, launch.args, launch.environment,
-                                        title = title, subtitle = subtitle,
+                                        title = title, subtitle = subtitle, game = profile.game,
                                     )
                                 }
                                 Engine.RAZE -> Raze.prepare(
@@ -89,6 +91,8 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                 )
                             }
                         }
+                        // The box art, for the second-screen dashboard.
+                        EngineActivity.withArt(intent, Art.forProfile(latest.folder, profile.id, latest.art[profile.game]))
                         onStarted(profile)
                         context.startActivity(intent)
                         onLaunched()

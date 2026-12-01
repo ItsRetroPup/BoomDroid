@@ -51,6 +51,7 @@ import io.github.itsretropup.boomdroid.library.StorageAccess
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
+import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hint
@@ -127,7 +128,7 @@ fun SetupWizard(onDone: () -> Unit) {
             },
     ) {
         Column(Modifier.fillMaxSize().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoomLogo(height = if (step == Step.Welcome) 160.dp else 80.dp)
+            BoomLogo(height = if (step == Step.Welcome) LogoSize.WizardWelcome else LogoSize.Wizard)
             StepPills(step, Modifier.padding(top = 22.dp))
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 26.dp), contentAlignment = Alignment.TopCenter) {
                 // key(step): a fresh copy of the step each time, so its cursor starts on its button.

@@ -39,9 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.FreedoomSetting
+import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
+import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hint
@@ -80,6 +82,11 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
     var sounds by remember { mutableStateOf(UiSounds.enabled) }
     var showFreedoom by remember { mutableStateOf(FreedoomSetting.shown(context)) }
+    // Read fresh each time Settings opens: a game may have changed it (see SecondScreenSetting).
+    // null on devices without a second screen, where the row isn't shown.
+    var secondScreen by remember {
+        mutableStateOf(if (SecondScreenSetting.deviceHasOne(context)) SecondScreenSetting.isOn(context) else null)
+    }
 
     Box(
         Modifier
@@ -100,12 +107,18 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
             },
     ) {
         Column(Modifier.fillMaxSize().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoomLogo(height = 72.dp)
+            BoomLogo(height = LogoSize.Settings)
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
                         folder, message, apiKey, sounds, showFreedoom,
                         onFreedoom = { showFreedoom = !showFreedoom; FreedoomSetting.setShown(context, showFreedoom) },
+                        secondScreen = secondScreen,
+                        onSecondScreen = {
+                            val on = secondScreen != true
+                            secondScreen = on
+                            SecondScreenSetting.setOn(context, on)
+                        },
                         onChangeFolder = { message = null; stage = Stage.Browse },
                         onKey = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                         onTyping = { typing = it },
@@ -172,6 +185,8 @@ private fun SettingsList(
     sounds: Boolean,
     showFreedoom: Boolean,
     onFreedoom: () -> Unit,
+    secondScreen: Boolean?,
+    onSecondScreen: () -> Unit,
     onChangeFolder: () -> Unit,
     onKey: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
@@ -202,6 +217,17 @@ private fun SettingsList(
             onFocus = onFocus,
             onSelect = onFreedoom,
         )
+        if (secondScreen != null) {
+            Heading("Second screen")
+            SettingRow(
+                label = "Second screen",
+                value = if (secondScreen) "On" else "Off",
+                detail = "Buttons and the keyboard on the bottom screen while you play. A to switch",
+                requester = null,
+                onFocus = onFocus,
+                onSelect = onSecondScreen,
+            )
+        }
         Heading("Box art")
         TextOption(
             "SteamGridDB key (optional: fetches covers for games you add)", apiKey, secret = true,

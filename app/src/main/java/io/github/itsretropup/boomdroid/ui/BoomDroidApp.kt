@@ -56,6 +56,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
+import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.focusOutline
@@ -441,7 +442,7 @@ private fun Loading() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        BoomLogo(height = 96.dp)
+        BoomLogo(height = LogoSize.Loading)
         BoomText("Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
     }
     FocusOnStart(requester, key = Unit) { focused }
