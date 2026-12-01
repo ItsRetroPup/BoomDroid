@@ -40,7 +40,7 @@ object Controls {
         "Left stick" to "Move (always run)",
         "Right stick" to "Turn and look",
         "Start" to "Game menu",
-        "Select + Start" to "This menu",
+        "Select" to "This menu",
     )
 
     private fun doomHelp(engine: Engine): List<Pair<String, String>> = buildList {
@@ -53,7 +53,7 @@ object Controls {
         add("LB / RB" to "Weapons")
         add("Right stick" to if (engine == Engine.UZDOOM) "Turn and look" else "Turn")
         add("Start" to "Game menu")
-        add("Select + Start" to "This menu")
+        add("Select" to "This menu")
     }
 
     /** The small word under each touch button. Select opens BoomDroid's menu on touch. */

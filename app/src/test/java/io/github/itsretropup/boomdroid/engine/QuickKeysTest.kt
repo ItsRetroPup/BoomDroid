@@ -54,4 +54,17 @@ class QuickKeysTest {
         assertTrue(idclev.needsValue)
         assertEquals(listOf("IDCLEV", "IDMUS", "IDBEHOLD"), keys.filter { it.needsValue }.map { it.label })
     }
+
+    @Test
+    fun idclevWaitsForTwoDigitsWithAHintForTheGame() {
+        val doom = QuickKeys.forGame(Engine.CHOCOLATE_DOOM, KnownGame.DOOM).first { it.label == "IDCLEV" }
+        assertEquals(2, doom.valueLength)
+        assertTrue(doom.valueIsDigits)
+        assertTrue("episode" in doom.valueHint)
+        val doom2 = QuickKeys.forGame(Engine.CHOCOLATE_DOOM, KnownGame.DOOM2).first { it.label == "IDCLEV" }
+        assertTrue("map number" in doom2.valueHint)
+        val behold = QuickKeys.forGame(Engine.CHOCOLATE_DOOM, KnownGame.DOOM).first { it.label == "IDBEHOLD" }
+        assertEquals(1, behold.valueLength)
+        assertFalse(behold.valueIsDigits)
+    }
 }

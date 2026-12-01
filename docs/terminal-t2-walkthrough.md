@@ -85,19 +85,50 @@ How the parts work:
 | LB / RB history | LB brought back `fly`, then `god` (UZDoom) and `map e1l2` (Raze) |
 | Select | Closed the keyboard and the console. The next press (Y, then keyboard Tab) reached the game |
 | Android keyboard | Never shown |
-| Unit tests | KeyboardLayoutTest 5/5, QuickKeysTest 5/5, all 89 app tests pass |
+| Unit tests | KeyboardLayoutTest 5/5, QuickKeysTest 6/6 (after the fixes), all 90 app tests pass |
 
 Two things we learned:
 - **`kill monsters` closes UZDoom's console by itself:** the `kill` command ends with `C_HideConsole()`. The poll noticed and the keyboard hid, which is exactly the "console closed by itself" case T1 built for.
 - **adb can't fake the real controller:** SDL ignores adb's made-up pad buttons, and the Thor's D-pad hat can't be sent at all. So the D-pad, stick and hold-repeat need checking by hand.
 
 ## How to try it
-1. Start a UZDoom game. Select + Start, then Console. The keyboard appears with the highlight on Q.
+1. Start a UZDoom game. Select, then Console. The keyboard appears with the highlight on Q.
 2. D-pad up twice to the pills, then A on **god**.
 3. Type `fly` with the D-pad and A, or by tapping, then Start.
 4. LB brings back `fly`. B deletes it, holding B deletes faster.
 5. Select: the keyboard and the console both close. Play on.
-6. In a Chocolate Doom game: Select + Start, then Cheat codes. Tap **IDCLEV**, then 1 and 3 (Doom) or 0 and 3 (Doom II).
+6. In a Chocolate Doom game: Select, then Cheat codes. Pick **IDCLEV**: the cursor jumps to 1. Press 1 and 3 (Doom) or 0 and 3 (Doom II).
+
+## Fixes after Alex's first test (2026-12-01)
+
+### 1. IDCLEV seemed to do nothing
+**What was going on.** Chocolate Doom's cheats work like the 1993 game: after IDCLEV, the game takes **the very next two keys you press** as the episode and map, whatever they are. It never says "wrong", it just ignores a bad value. With a pad, the trouble was the journey from the IDCLEV pill to the numbers:
+- D-pad down from the pill lands on **7**, and getting to **1** and **3** takes several presses and a few seconds.
+- After 3 seconds the strip cleared "IDCLEV" away, so it *looked* cancelled.
+- Any stray A on the way (a 7, or a letter) became the episode, and the game silently ignored the cheat.
+
+Typed by touch, or with the cursor already on the numbers, IDCLEV always worked on the Thor (Alex's own Doom profile: E1M3, then E1M2). So the code typed the right keys; the keyboard just made it easy to spoil the value without noticing.
+
+**The fix** (`QuickKeys.kt`, `OnScreenKeyboard.kt`):
+- A cheat pill that waits now says how much it waits for: IDCLEV and IDMUS 2 digits, IDBEHOLD 1 letter (`valueLength`, `valueIsDigits`, `valueHint`).
+- Pressing it moves the cursor straight to the right place: **1** for digits, the letters for IDBEHOLD.
+- The strip stays up while it waits and shows what's left: `IDCLEV _ _ · episode, map (e.g. 1 3)`, then `IDCLEV1 _`, then `IDCLEV12`. (Doom II says "map number (e.g. 0 7)".)
+- Backspace or Enter while it waits spoils the cheat in Doom (the game can't take a key back), so the strip clears to show it's been dropped.
+
+Checked on the Thor with the pad: IDCLEV 1 2 went to E1M2: Nuclear Plant. IDMUS 1 3 said "Music change", and IDBEHOLD S said "Power-up toggled".
+
+### 2. Select alone opens the pause menu
+Before, you held Select and pressed Start. Now **Select** on its own opens BoomDroid's menu, and Start is left to the game's own menu.
+- **`EngineActivity.dispatchKeyEvent`:** the menu opens when Select is **let go**, not when it goes down. The whole press is finished before the menu appears, so the menu never sees half of it.
+- **No double action:** when the keyboard is open, Select closes it on the way *down*. Its "let go" is then swallowed (the `keyboardKeysDown` list from T2), so the same press can't also open the menu.
+- **In the menu,** Select closes it again, like B (`InGameMenu.handleKey`). Start in the menu still does nothing, as before.
+- **The words** in the menu's Controls panel say "Select — This menu" (`Controls.kt`), and `ControlsTest` checks it for every engine.
+- **The D-pad hat** needed no change: the menu was always opened by a button, never by the D-pad.
+
+Checked on the Thor:
+- Select opened the menu, Select again closed it, and Start in the menu did nothing.
+- In Chocolate Doom and UZDoom, Select with the keyboard open closed the keyboard (and the console) without opening the menu.
+- Start on the keyboard still pressed Enter.
 
 ## What's next
 T3 moves the keyboard to the Thor's bottom screen when the second screen is on, adds the dashboard and the on/off switch, and removes T0's test panel.

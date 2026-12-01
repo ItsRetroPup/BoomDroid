@@ -148,16 +148,17 @@ class EngineActivity : BoomSDLActivity() {
      */
     private var startingUp = true
 
-    // --- Select + Start opens the menu ---------------------------------------------------------
-
-    private var selectHeld = false
-    /** After Start opened the menu, its "let go" must not reach the game either. */
-    private var swallowStartUp = false
+    // --- Select opens the menu ------------------------------------------------------------------
 
     /**
      * Every button press passes through here first, before SDL sends it to the game.
-     * Select does nothing in either engine's layout, so we keep it for ourselves: while it's
-     * held, Start opens BoomDroid's menu instead of the game's.
+     * Select does nothing in any engine's layout, so we keep it for ourselves: it opens
+     * BoomDroid's menu. Start is left to the game (its own menu).
+     *
+     * The menu opens when Select is *let go*, not when it goes down. That way the press is
+     * finished before the menu appears, so the menu never sees half of it. And a Select that
+     * closed the on-screen keyboard can't open the menu too: the keyboard took its "down", so
+     * its "let go" is swallowed below (keyboardKeysDown), before it gets here.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (startingUp) return true
@@ -181,22 +182,9 @@ class EngineActivity : BoomSDLActivity() {
             menu.handleKey(event)
             return true
         }
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_SELECT -> {
-                selectHeld = event.action == KeyEvent.ACTION_DOWN
-                return true
-            }
-            KeyEvent.KEYCODE_BUTTON_START -> {
-                if (event.action == KeyEvent.ACTION_DOWN && selectHeld) {
-                    swallowStartUp = true
-                    openMenu()
-                    return true
-                }
-                if (event.action == KeyEvent.ACTION_UP && swallowStartUp) {
-                    swallowStartUp = false
-                    return true
-                }
-            }
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_SELECT) {
+            if (event.action == KeyEvent.ACTION_UP) openMenu()
+            return true  // the game never sees Select
         }
         return super.dispatchKeyEvent(event)
     }
@@ -246,7 +234,6 @@ class EngineActivity : BoomSDLActivity() {
      */
     private fun openMenu() {
         if (menu.visibility == View.VISIBLE) return
-        selectHeld = false
         nativePause()
         menuPausedGame = true
         menu.visibility = View.VISIBLE

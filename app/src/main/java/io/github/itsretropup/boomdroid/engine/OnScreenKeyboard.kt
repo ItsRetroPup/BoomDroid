@@ -113,7 +113,7 @@ class OnScreenKeyboard(
             }
         }
         rowViews.add(pillViews)
-        rowActions.add(quickKeys.mapIndexed { i, key -> { quickKey(key); moveTo(0, i) } })
+        rowActions.add(quickKeys.mapIndexed { i, key -> { moveTo(0, i); quickKey(key) } })
         pillViews.forEachIndexed { i, view -> view.setOnClickListener { rowActions[0][i]() } }
 
         keysArea.orientation = VERTICAL
@@ -133,6 +133,8 @@ class OnScreenKeyboard(
         page = Page.LETTERS
         shift = false
         typedSoFar = ""
+        waitingFor = null
+        waitingLeft = 0
         buildKeys()
         visibility = View.VISIBLE
         moveTo(2, 0)
@@ -271,11 +273,21 @@ class OnScreenKeyboard(
             is Action.Type -> {
                 val c = if (shift && action.char.isLetter()) action.char.uppercaseChar() else action.char
                 typist.type(c.toString())
+                // One more character of the value a cheat is waiting for (IDCLEV's digits).
+                if (waitingLeft > 0 && --waitingLeft == 0) waitingFor = null
                 typed(typedSoFar + c)
                 if (shift) setShift(false)  // Shift is for one letter, like a phone keyboard
             }
             is Action.Press -> {
                 typist.press(action.key)
+                // Doom can't take back a key: Enter or Backspace while a cheat waits for its
+                // value would count as part of the value, so the cheat is spoilt. Say so plainly.
+                if (waitingFor != null && (action.key == Typist.Special.ENTER || action.key == Typist.Special.BACKSPACE)) {
+                    waitingFor = null
+                    waitingLeft = 0
+                    typed("")
+                    return
+                }
                 when (action.key) {
                     Typist.Special.ENTER -> typed("")
                     Typist.Special.BACKSPACE -> typed(typedSoFar.dropLast(1))
@@ -291,13 +303,33 @@ class OnScreenKeyboard(
         }
     }
 
-    /** A quick key: type the whole thing, and press Enter if it's complete and there's a console. */
+    /**
+     * A quick key: type the whole thing, and press Enter if it's complete and there's a console.
+     *
+     * One that waits for a value moves the cursor straight to where the value is typed: the
+     * number row for IDCLEV and IDMUS, the letters for the rest. This matters for cheats:
+     * Doom takes the very next keys you press as the value, so a stray press on the way (the
+     * "7" under the IDCLEV pill, say) used it up, and the game ignored the cheat without a word.
+     */
     private fun quickKey(key: QuickKeys.QuickKey) {
         typist.type(key.text)
         if (key.enter) typist.press(Typist.Special.ENTER)
+        waitingFor = key.takeIf { it.needsValue && it.valueLength > 0 }
+        waitingLeft = waitingFor?.valueLength ?: 0
         // A quick key starts a new code, so the strip shows just that one (not "IDDQDIDKFA").
         typed(if (key.enter) "" else key.text)
+        if (key.needsValue) {
+            if (page != Page.LETTERS) {
+                page = Page.LETTERS
+                buildKeys()
+            }
+            moveTo(if (key.valueIsDigits) DIGITS_ROW else LETTERS_ROW, 0)
+        }
     }
+
+    /** A cheat waiting for its value (IDCLEV, IDMUS, IDBEHOLD), and how many characters are left. */
+    private var waitingFor: QuickKeys.QuickKey? = null
+    private var waitingLeft = 0
 
     private fun setShift(on: Boolean) {
         shift = on
@@ -309,18 +341,26 @@ class OnScreenKeyboard(
 
     private val clearTyped = Runnable { typed("") }
 
-    /** Shows [text] in the strip, and clears it after 3 seconds without typing. */
+    /**
+     * Shows [text] in the strip, and clears it after 3 seconds without typing. Not while a
+     * cheat waits for its value: then the strip stays, so you can see what it still needs.
+     */
     private fun typed(text: String) {
         if (hasConsole) return
         typedSoFar = text
         showTyped()
         handler.removeCallbacks(clearTyped)
-        if (text.isNotEmpty()) handler.postDelayed(clearTyped, TYPED_CLEAR_MS)
+        if (text.isNotEmpty() && waitingFor == null) handler.postDelayed(clearTyped, TYPED_CLEAR_MS)
     }
 
     private fun showTyped() {
         if (hasConsole) return
-        typedStrip.text = typedSoFar.uppercase().ifEmpty { "Type a cheat code" }
+        val waiting = waitingFor
+        typedStrip.text = when {
+            // "IDCLEV _ _   ·   episode, map (e.g. 1 3)", then "IDCLEV1 _", then "IDCLEV13".
+            waiting != null -> typedSoFar.uppercase() + " _".repeat(waitingLeft) + "   ·   " + waiting.valueHint
+            else -> typedSoFar.uppercase().ifEmpty { "Type a cheat code" }
+        }
         typedStrip.setTextColor(if (typedSoFar.isEmpty()) Color.argb(120, 255, 255, 255) else Color.WHITE)
     }
 
@@ -403,6 +443,9 @@ class OnScreenKeyboard(
         private const val TYPED_CLEAR_MS = 3_000L
         /** Every row is laid out on 11 letter-widths, so shorter rows sit in the middle. */
         private const val ROW_UNITS = 11f
+        /** Cursor rows: 0 is the quick keys, 1 the numbers, 2 the top row of letters. */
+        private const val DIGITS_ROW = 1
+        private const val LETTERS_ROW = 2
         /** Stands for "the stick or hat" in [heldKey] (not a real key code). */
         private const val STICK = -1
     }

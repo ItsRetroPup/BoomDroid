@@ -16,7 +16,7 @@ import android.widget.TextView
 import io.github.itsretropup.boomdroid.R
 
 /**
- * BoomDroid's in-game menu (Select + Start), drawn over the paused game. It follows the approved
+ * BoomDroid's in-game menu (Select), drawn over the paused game. It follows the approved
  * "In-game menu" design: a dark fade from the left, the logo, what you're playing, a column of
  * big buttons, and the controls on the right.
  *
@@ -61,7 +61,7 @@ class InGameMenu(
             intArrayOf(Color.argb(245, 10, 11, 14), Color.argb(225, 10, 11, 14), Color.argb(90, 10, 11, 14)),
         )
         isClickable = true  // touches on the menu must not fall through to the game
-        visibility = View.GONE  // hidden until Select + Start
+        visibility = View.GONE  // hidden until Select
 
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -108,7 +108,8 @@ class InGameMenu(
             KeyEvent.KEYCODE_DPAD_DOWN -> if (down) select(selected + 1)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
                 if (up) buttons[selected].second.run()
-            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK -> if (up) onBack()
+            // B, or Select again, closes the menu (on the let-go, like A, so it can't leak).
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_BUTTON_SELECT -> if (up) onBack()
         }
     }
 

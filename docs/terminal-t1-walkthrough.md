@@ -3,7 +3,7 @@
 T1 builds everything *under* the keyboard: the button that opens the console, the code that types into a game, and the check that notices when the console closes. There's no keyboard on screen yet (that's T2), so for now a debug-only adb command does the typing.
 
 ## What you get
-- A new button in the pause menu (Select + Start), third, after **Load a save**:
+- A new button in the pause menu (Select; Select + Start before the T2 fixes), right after **Load a save**:
   - **Console** in UZDoom and Raze games. It closes the menu and drops down the engine's own console.
   - **Cheat codes** in Chocolate Doom, which has no console. It closes the menu, ready for typing cheats straight into the game, like IDDQD on a 1993 PC.
 - Android's own keyboard never pops up over a game.
@@ -64,7 +64,7 @@ No. UZDoom (`P_CheckTickerPaused`) and Raze (`M_Active`) already pause a single-
 - **`Raze.kt`:** `bind ` toggleconsole` joins the commands Raze runs at every launch.
 
 ## How to try it
-1. Install the debug build and start a UZDoom game. Select + Start: the menu's third button says **Console**. Pick it: the console drops down.
+1. Install the debug build and start a UZDoom game. Select: the menu's third button says **Console**. Pick it: the console drops down.
 2. On the Mac, run the adb command above with `god`. The console says god mode is on.
 3. Type `map map02` (Doom II) the same way. The level loads, and the console stays open (see below).
 4. Press Escape on a keyboard (or `adb shell input keyevent KEYCODE_ESCAPE`). The console slides up, and `adb logcat -s BoomDroidConsole` says `Console closed by the game` within half a second.

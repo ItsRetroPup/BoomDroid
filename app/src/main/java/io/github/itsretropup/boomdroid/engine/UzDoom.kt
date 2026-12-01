@@ -124,7 +124,7 @@ object UzDoom {
      * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
      * key name = action. A + action is held (it acts while the button is down).
      *   A and RT fire, LT runs, B uses, X jumps, Y automap, LB/RB weapons, Start menu.
-     * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select + Start).
+     * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select).
      * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks, and the
      * D-pad works the inventory in Heretic, Hexen and Strife (left and right pick, down uses).
      */
