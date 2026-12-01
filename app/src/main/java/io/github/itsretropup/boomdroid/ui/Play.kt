@@ -67,13 +67,13 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                 Engine.CHOCOLATE_DOOM ->
                                     EngineActivity.intent(
                                         context, profile.engine, ChocolateDoom.arguments(context, game),
-                                        title = title, subtitle = subtitle,
+                                        title = title, subtitle = subtitle, game = profile.game,
                                     )
                                 Engine.UZDOOM -> {
                                     val launch = UzDoom.prepare(context, game)
                                     EngineActivity.intent(
                                         context, profile.engine, launch.args, launch.environment,
-                                        title = title, subtitle = subtitle,
+                                        title = title, subtitle = subtitle, game = profile.game,
                                     )
                                 }
                                 Engine.RAZE -> Raze.prepare(

@@ -1,17 +1,16 @@
 package io.github.itsretropup.boomdroid.engine
 
 import io.github.itsretropup.boomdroid.library.KnownGame
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.ApplicationInfo
 import android.hardware.input.InputManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.system.Os
 import android.util.Log
+import android.view.InputDevice
+import android.view.InputEvent
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -98,6 +97,12 @@ class EngineActivity : BoomSDLActivity() {
         val touch = TouchControls(this, Controls.touchLabels(engine, game), onMenu = ::openMenu)
         addContentView(touch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         touchControls = touch
+        // The on-screen keyboard (hidden until you choose Console or Cheat codes), between the
+        // touch controls and the menu.
+        typist = Typist(handler, sdlKeys)
+        val board = OnScreenKeyboard(this, hasConsole, QuickKeys.forGame(engine, game), typist, onClose = ::closeConsole)
+        addContentView(board, board.layoutParams(resources.displayMetrics.heightPixels))
+        keyboard = board
         menu = InGameMenu(
             this,
             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
@@ -119,8 +124,6 @@ class EngineActivity : BoomSDLActivity() {
         )
         addContentView(menu, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         refreshTouchControls()
-        typist = Typist(handler, sdlKeys)
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) registerDebugTyping()
 
         // T0 test: a panel on the bottom screen of dual-screen handhelds. See SecondScreenTest.
         secondScreen = SecondScreenTest(this) { tapKey(KeyEvent.KEYCODE_F6) }
@@ -159,6 +162,18 @@ class EngineActivity : BoomSDLActivity() {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (startingUp) return true
         if (!::menu.isInitialized) return super.dispatchKeyEvent(event)
+        // While the keyboard is open, every pad press goes to it, never the game. A real USB
+        // or Bluetooth keyboard still types straight into the game, as it always did.
+        if (keyboard?.isOpen == true && fromPad(event)) {
+            if (event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) return false
+            if (event.action == KeyEvent.ACTION_DOWN) keyboardKeysDown += event.keyCode
+            else if (event.action == KeyEvent.ACTION_UP) keyboardKeysDown -= event.keyCode
+            keyboard?.handleKey(event)
+            return true
+        }
+        // A button pressed on the keyboard and let go after it closed (Select, for one): its
+        // "let go" belongs to the keyboard too, so it mustn't reach the game.
+        if (event.action == KeyEvent.ACTION_UP && keyboardKeysDown.remove(event.keyCode)) return true
         // While the menu is open, every press goes to the menu and none reaches the game.
         // (Volume keys still change the volume.)
         if (menu.visibility == View.VISIBLE) {
@@ -201,6 +216,10 @@ class EngineActivity : BoomSDLActivity() {
      */
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         if (startingUp) return true
+        if (keyboard?.isOpen == true && fromPad(event)) {
+            keyboard?.handleMotion(event)
+            return true
+        }
         if (!::menu.isInitialized || menu.visibility != View.VISIBLE) return super.dispatchGenericMotionEvent(event)
         val hat = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         val stick = event.getAxisValue(MotionEvent.AXIS_Y)
@@ -310,17 +329,30 @@ class EngineActivity : BoomSDLActivity() {
     /** When we pressed the console key (uptime ms), to give up if it never opens. */
     private var consoleOpenedAt = 0L
 
+    /** The on-screen keyboard (OnScreenKeyboard.kt). */
+    private var keyboard: OnScreenKeyboard? = null
+    /** Pad buttons pressed while the keyboard was open, whose release we still owe it. */
+    private val keyboardKeysDown = mutableSetOf<Int>()
+
+    /** True for a controller (buttons, D-pad, sticks), false for a real keyboard. */
+    private fun fromPad(event: InputEvent) =
+        event.isFromSource(InputDevice.SOURCE_GAMEPAD) || event.isFromSource(InputDevice.SOURCE_DPAD) ||
+            event.isFromSource(InputDevice.SOURCE_JOYSTICK)
+
     /**
-     * The menu's Console (or Cheat codes) button.
+     * The menu's Console (or Cheat codes) button: shows the keyboard and, in UZDoom and Raze,
+     * opens the console.
      *
      * The menu closes first and the game un-freezes: the console is drawn by the engine, so the
      * engine must be running. You won't be shot while typing: UZDoom and Raze pause the game by
      * themselves while their console is down (UZDoom's P_CheckTickerPaused, Raze's M_Active),
-     * the same as for their own menus.
+     * the same as for their own menus. Chocolate Doom has no console and keeps running, as it
+     * did in 1993 when you typed a cheat.
      */
     private fun openConsole() {
         closeMenu()
         typing = true
+        keyboard?.open()
         if (!hasConsole) {
             Log.i(TAG, "Cheat codes: typing straight into Chocolate Doom")
             return
@@ -334,9 +366,31 @@ class EngineActivity : BoomSDLActivity() {
     }
 
     /**
+     * Select on the keyboard: hide it, stop typing, and close the console too. We press the
+     * console key only if the console really is still open: pressing it on a closed console
+     * would open it again.
+     */
+    private fun closeConsole() {
+        stopTyping()
+        if (hasConsole && nativeConsoleOpen()) {
+            tapKey(KeyEvent.KEYCODE_GRAVE)
+            Log.i(TAG, "Keyboard closed; console key pressed to close the console")
+        } else {
+            Log.i(TAG, "Keyboard closed")
+        }
+    }
+
+    private fun stopTyping() {
+        typing = false
+        handler.removeCallbacks(consolePoll)
+        typist.cancel()  // anything not typed yet would land in the game
+        keyboard?.close()
+    }
+
+    /**
      * Every quarter second while typing, ask the engine whether its console is still open. It
      * can close without us (Escape on a real keyboard, or the engine hiding it when a level
-     * starts from the title screen): then BoomDroid stops typing too.
+     * starts from the title screen): then the keyboard hides too.
      */
     private val consolePoll = object : Runnable {
         override fun run() {
@@ -347,47 +401,18 @@ class EngineActivity : BoomSDLActivity() {
                 open -> consoleSeenOpen = true
                 consoleSeenOpen -> {
                     Log.i(TAG, "Console closed by the game (noticed by the poll)")
-                    typing = false
+                    stopTyping()
                     return
                 }
                 now - consoleOpenedAt > CONSOLE_GIVE_UP_MS -> {
                     Log.w(TAG, "Console never opened")
-                    typing = false
+                    stopTyping()
                     return
                 }
             }
             handler.postDelayed(this, CONSOLE_POLL_MS)
         }
     }
-
-    /**
-     * DEBUG BUILDS ONLY, removed in T2 when the real keyboard arrives. Lets a computer type
-     * into the game over adb, to test the Typist without a keyboard on screen:
-     *   adb shell am broadcast -a io.github.itsretropup.boomdroid.debug.TYPE --es text "god" --ez enter true
-     * "key" instead of "text" presses one special key: --es key BACKSPACE (or ENTER, TAB, UP...).
-     * It only exists in debuggable builds, so a release build has no such back door.
-     */
-    private fun registerDebugTyping() {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                intent.getStringExtra("text")?.let { typist.type(it) }
-                intent.getStringExtra("key")?.let { name ->
-                    Typist.Special.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                        ?.let { typist.press(it) }
-                }
-                if (intent.getBooleanExtra("enter", false)) typist.press(Typist.Special.ENTER)
-                Log.i(TAG, "Debug typing: text=${intent.getStringExtra("text")} key=${intent.getStringExtra("key")}")
-            }
-        }
-        debugReceiver = receiver
-        // EXPORTED: the broadcast comes from adb's shell, another app as far as Android is concerned.
-        // (Android 13 made apps say so; older versions have no such flag.)
-        val filter = IntentFilter(DEBUG_TYPE_ACTION)
-        if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(receiver, filter, RECEIVER_EXPORTED)
-        else registerReceiver(receiver, filter)
-    }
-
-    private var debugReceiver: BroadcastReceiver? = null
 
     // --- T0: the second screen ---------------------------------------------------------------------
 
@@ -409,7 +434,6 @@ class EngineActivity : BoomSDLActivity() {
 
     override fun onDestroy() {
         secondScreen?.hide()
-        debugReceiver?.let { unregisterReceiver(it) }
         if (::typist.isInitialized) typist.cancel()
         handler.removeCallbacksAndMessages(null)
         if (touchControls != null) getSystemService(InputManager::class.java).unregisterInputDeviceListener(deviceListener)
@@ -426,7 +450,6 @@ class EngineActivity : BoomSDLActivity() {
         private const val CONSOLE_POLL_MS = 250L
         /** If the console hasn't opened this long after pressing its key, stop waiting. */
         private const val CONSOLE_GIVE_UP_MS = 3_000L
-        private const val DEBUG_TYPE_ACTION = "io.github.itsretropup.boomdroid.debug.TYPE"
 
         /**
          * Asks UZDoom or Raze whether its console is open (boomdroid_console.cpp). Only call it
