@@ -315,7 +315,9 @@ private fun suggestedName(draft: Profile, data: AppData, taken: List<String>): S
 /** "✓ Engine: UZDoom  2 · Mods  3 · Options  4 · Name": the steps, and what you chose in each. */
 @Composable
 private fun StepPills(current: EditStep, draft: Profile) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    // Seven steps plus summaries ("Buttons: 3 changed") only just fit across the screen, so
+    // the pills are a little more compact than the rest of the wizard (F1).
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (step in EditStep.entries) {
             val now = step == current
             val done = step.ordinal < current.ordinal
@@ -332,8 +334,8 @@ private fun StepPills(current: EditStep, draft: Profile) {
                         when { now -> BoomColors.Text; done -> BoomColors.Text.copy(alpha = 0.1f); else -> Color.Transparent },
                         RoundedCornerShape(18.dp),
                     )
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                size = 16.sp,
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                size = 15.sp,
                 weight = FontWeight.SemiBold,
                 color = when { now -> BoomColors.OnWhite; done -> BoomColors.TextDim; else -> BoomColors.TextQuiet },
             )
