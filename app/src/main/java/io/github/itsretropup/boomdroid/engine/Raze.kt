@@ -164,6 +164,8 @@ object Raze {
             "bind dpadup invuse",
             "bind pad_start menu_main",
             "bind pad_back togglemap",
+            // The backtick key opens the console: BoomDroid's Console button presses it.
+            "bind ` toggleconsole",
             // With always run off, clicking the left stick runs while held (instead of crouching).
             if (alwaysRun) "bind lthumb +Crouch" else "bind lthumb +Run",
         )

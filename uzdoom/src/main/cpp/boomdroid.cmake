@@ -148,6 +148,11 @@ function(boomdroid_finish_uzdoom)
     # which can't use it, so leave it out (UZDoom does the same for its own C files).
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_uzdoom.c TARGET_DIRECTORY zdoom
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    # Lets BoomDroid ask whether the console is open (explained in the file). C++, because the
+    # engine's ConsoleState variable has C++ linkage. No precompiled header: it needs none.
+    target_sources(zdoom PRIVATE ${BOOMDROID_CPP}/boomdroid_console.cpp)
+    set_source_files_properties(${BOOMDROID_CPP}/boomdroid_console.cpp TARGET_DIRECTORY zdoom
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_link_options(zdoom PRIVATE "-Wl,--wrap=seteuid")
     # UZDoom finds OpenMP (a library that spreads loops over several CPU cores) and uses it.
     # The NDK links OpenMP as a separate libomp.so by default, and that file isn't in the APK,

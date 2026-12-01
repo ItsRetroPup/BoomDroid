@@ -165,6 +165,11 @@ function(boomdroid_finish_raze)
     target_sources(raze PRIVATE ${BOOMDROID_CPP}/boomdroid_raze.c)
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_raze.c TARGET_DIRECTORY raze
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    # Lets BoomDroid ask whether the console is open. Shared with UZDoom (same console code);
+    # explained at the top of the file.
+    target_sources(raze PRIVATE ${SHARED_CPP}/boomdroid_console.cpp)
+    set_source_files_properties(${SHARED_CPP}/boomdroid_console.cpp TARGET_DIRECTORY raze
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_link_options(raze PRIVATE "-Wl,--wrap=seteuid")
     if(ANDROID)
         # OpenMP copied into libraze.so (libomp.so isn't in the APK; see the UZDoom notes).

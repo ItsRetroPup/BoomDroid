@@ -25,4 +25,15 @@ public abstract class BoomSDLActivity extends SDLActivity {
         }
         return super.sendCommand(command, data);
     }
+
+    /**
+     * Sends [text] to the game as typed text, the "text message" half of a real keyboard press
+     * (see Typist.kt). This is exactly what SDL does itself when you type on a USB keyboard.
+     *
+     * Why here: SDL's SDLInputConnection class, which owns nativeCommitText, isn't public. Only
+     * code in this package (org.libsdl.app) can call it, so this one line lives in this file.
+     */
+    public static void typeText(String text) {
+        SDLInputConnection.nativeCommitText(text, 1);
+    }
 }

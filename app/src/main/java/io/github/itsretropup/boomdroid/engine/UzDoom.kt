@@ -104,6 +104,10 @@ object UzDoom {
         "queryiwad" to "false",         // never show UZDoom's own game picker: BoomDroid already chose
         "use_mouse" to "false",         // Android reports touches as a mouse; ignore them in game
         "use_joystick" to "true",
+        // UZDoom has a guard for handheld PCs: if a keyboard key and a pad button arrive at the
+        // same moment, it turns the keyboard off and shows a message box. BoomDroid's on-screen
+        // keyboard sends keyboard keys while you hold a pad, so the guard must stay off.
+        "joykey_stop_conflict" to "0",
     )
 
     /**
@@ -112,8 +116,9 @@ object UzDoom {
      *   2 = Select freed up for BoomDroid's in-game menu (Select + Start)
      *   3 = written straight into uzdoom.ini instead (see [withPadBindings])
      *   4 = the same layout for Heretic, Hexen, Strife and Chex Quest
+     *   5 = the backtick key bound to the console (see [CONSOLE_BINDING])
      */
-    private const val CONTROLS_VERSION = 4
+    private const val CONTROLS_VERSION = 5
 
     /**
      * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
@@ -134,6 +139,13 @@ object UzDoom {
         "RShoulder" to "weapnext",
         "Pad_Start" to "menu_main",
     )
+
+    /**
+     * The backtick key (left of 1 on a PC keyboard) opens and closes the console. It already
+     * does by default, but BoomDroid's Console button relies on it, so we write it in for
+     * anyone who unbound it. UZDoom names that key "`" in its ini file.
+     */
+    private val CONSOLE_BINDING = mapOf("`" to "toggleconsole")
 
     /**
      * UZDoom keeps one set of bindings per game, in its own section of the ini: "[Doom.Bindings]"
@@ -170,7 +182,13 @@ object UzDoom {
             File(root, "configs/controls.json").delete()
             result = Ini.merge(result, DOOM_SECTION, PAD_BINDINGS)
         }
-        for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
+        if (applied < 4) {
+            for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
+        }
+        // Version 5 only adds the console key, so it leaves your own pad changes alone.
+        for (section in listOf(DOOM_SECTION) + OTHER_SECTIONS) {
+            result = Ini.merge(result, section, CONSOLE_BINDING)
+        }
         versionFile.writeText(CONTROLS_VERSION.toString())
         return result
     }
