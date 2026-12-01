@@ -117,8 +117,9 @@ object UzDoom {
      *   3 = written straight into uzdoom.ini instead (see [withPadBindings])
      *   4 = the same layout for Heretic, Hexen, Strife and Chex Quest
      *   5 = the backtick key bound to the console (see [CONSOLE_BINDING])
+     *   6 = bigger console text (see [CONSOLE_TEXT])
      */
-    private const val CONTROLS_VERSION = 5
+    private const val CONTROLS_VERSION = 6
 
     /**
      * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
@@ -146,6 +147,23 @@ object UzDoom {
      * anyone who unbound it. UZDoom names that key "`" in its ini file.
      */
     private val CONSOLE_BINDING = mapOf("`" to "toggleconsole")
+
+    /**
+     * Console text three times as big (milestone T4). By default UZDoom draws its console font
+     * at 1x on the Thor's 1920 x 1080 screen, which Alex found very small. con_scale picks the
+     * size: the engine turns a value v into a scale of (v + 1) / 2, and never more than fits
+     * the screen, which is 3x on the Thor. So 6 means "3x" (measured on the Thor: 2 gave 1x,
+     * 4 gave 2x). It's a matter of taste, so like the controls it's written once (version 6),
+     * and a change you make in UZDoom's options afterwards stays.
+     *
+     * UZDoom keeps console settings in two places: [GlobalSettings] and a "ConsoleVariables"
+     * section per game, so we write both.
+     */
+    private val CONSOLE_TEXT = mapOf("con_scale" to "6")
+    private val CONSOLE_TEXT_SECTIONS = listOf(
+        "GlobalSettings", "Doom.ConsoleVariables", "Heretic.ConsoleVariables",
+        "Hexen.ConsoleVariables", "Strife.ConsoleVariables", "Chex.ConsoleVariables",
+    )
 
     /**
      * UZDoom keeps one set of bindings per game, in its own section of the ini: "[Doom.Bindings]"
@@ -186,9 +204,13 @@ object UzDoom {
             for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
         }
         // Version 5 only adds the console key, so it leaves your own pad changes alone.
-        for (section in listOf(DOOM_SECTION) + OTHER_SECTIONS) {
-            result = Ini.merge(result, section, CONSOLE_BINDING)
+        if (applied < 5) {
+            for (section in listOf(DOOM_SECTION) + OTHER_SECTIONS) {
+                result = Ini.merge(result, section, CONSOLE_BINDING)
+            }
         }
+        // Version 6 only makes the console text bigger.
+        for (section in CONSOLE_TEXT_SECTIONS) result = Ini.merge(result, section, CONSOLE_TEXT)
         versionFile.writeText(CONTROLS_VERSION.toString())
         return result
     }

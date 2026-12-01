@@ -150,6 +150,10 @@ object Raze {
             // colour textures). Smooth: filtered textures.
             "gl_texture_filter ${if (smooth) 4 else 0}",
             "hw_useindexedcolortextures ${!smooth}",
+            // Console text three times as big: 1x was very small on the Thor (see
+            // UzDoom.CONSOLE_TEXT for how con_scale works). Raze forgets settings unless it quits
+            // cleanly, so like everything here it's applied on every launch.
+            "con_scale 6",
             "bind pad_a +Fire",
             "bind rtrigger +Fire",
             "bind ltrigger $second",

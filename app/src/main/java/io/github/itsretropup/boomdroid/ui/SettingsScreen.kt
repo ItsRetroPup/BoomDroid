@@ -43,6 +43,7 @@ import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
+import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.FocusOnStart
 import io.github.itsretropup.boomdroid.ui.components.Hint
@@ -106,7 +107,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
             },
     ) {
         Column(Modifier.fillMaxSize().padding(top = 36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            BoomLogo(height = 72.dp)
+            BoomLogo(height = LogoSize.Settings)
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(

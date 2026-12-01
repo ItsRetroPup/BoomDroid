@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.engine
 
+import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.theme.TEXT_SCALE
 import android.annotation.SuppressLint
 import android.content.Context
@@ -145,7 +146,7 @@ class InGameMenu(
     private fun logo() = ImageView(context).apply {
         setImageResource(R.drawable.boomdroid_wordmark)
         adjustViewBounds = true  // keep the picture's shape: width follows the height we set
-        layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(56))
+        layoutParams = LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(LogoSize.PAUSE_MENU_UNITS))
     }
 
     /**
