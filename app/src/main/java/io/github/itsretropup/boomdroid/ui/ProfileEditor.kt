@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.engine.Engine
+import io.github.itsretropup.boomdroid.engine.UzDoom
+import io.github.itsretropup.boomdroid.engine.ButtonMap
 import io.github.itsretropup.boomdroid.library.Art
 import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.KnownGame
@@ -76,8 +78,8 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import io.github.itsretropup.boomdroid.ui.theme.BoomFonts
 import java.io.File
 
-/** The wizard's six steps. LB and RB move between them; the pills along the top show where you are. */
-private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Art("Box art"), Name("Name") }
+/** The wizard's seven steps. LB and RB move between them; the pills along the top show where you are. */
+private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Buttons("Buttons"), Art("Box art"), Name("Name") }
 
 /**
  * The steps of the wizard for [game]. A Build game has only one engine (Raze), so choosing it
@@ -98,7 +100,7 @@ private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "He
 
 /**
  * Create or edit a profile: the home page's "+ New profile" card, and X on a profile card.
- * A wizard in six steps: Game, Engine, Mods (and their order), Options, Box art, Name. Start
+ * A wizard in seven steps: Game, Engine, Mods (and their order), Options, Buttons, Box art, Name. Start
  * saves from any step.
  *
  * (The name comes last so BoomDroid can suggest one from the mods you picked: add
@@ -219,6 +221,7 @@ fun ProfileEditor(
                 EditStep.Game, EditStep.Engine -> listOf(Hint("A", "Choose"))
                 EditStep.Mods, EditStep.Art -> emptyList()
                 EditStep.Options, EditStep.Name -> listOf(Hint("A", "Select"))
+                EditStep.Buttons -> listOf(Hint("A", "Change"), Hint("X", "No button"))
             }
         }
         Column(Modifier.fillMaxSize()) {
@@ -255,6 +258,16 @@ fun ProfileEditor(
                             onTyping = { typing = it },
                             onDuplicate = { onDuplicate(draft) },
                             onDelete = { onDelete(draft) },
+                            onResetDisplay = {
+                                // Only this profile's UZDoom settings file (F1).
+                                if (UzDoom.resetDisplay(data.folder, draft.id)) toast.show("Console text and menu size reset for this profile")
+                                else toast.show("Nothing to reset yet: this profile starts with BoomDroid's settings")
+                            },
+                            onNext = { step = EditStep.Buttons },
+                        )
+                        EditStep.Buttons -> ButtonsStep(
+                            draft, toast,
+                            onChange = { draft = it },
                             onNext = { step = EditStep.Art },
                         )
                         EditStep.Art -> ArtStep(
@@ -309,6 +322,7 @@ private fun StepPills(current: EditStep, draft: Profile) {
             val summary = when (step) {
                 EditStep.Engine -> ": ${draft.engine.displayName}"
                 EditStep.Mods -> if (draft.mods.isEmpty()) "" else ": ${draft.mods.size}"
+                EditStep.Buttons -> ButtonMap.changedCount(draft.engine, draft.alwaysRun, draft.buttons).let { if (it == 0) "" else ": $it changed" }
                 else -> ""
             }
             BoomText(
@@ -661,12 +675,15 @@ private fun OptionsStep(
     onTyping: (Boolean) -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onResetDisplay: () -> Unit,
     onNext: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     // Delete asks twice: the first A turns the button into "Press A again to delete".
     var confirmDelete by remember { mutableStateOf(false) }
+    // So does "Reset display settings".
+    var confirmReset by remember { mutableStateOf(false) }
 
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -699,8 +716,16 @@ private fun OptionsStep(
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
         )
+        // UZDoom keeps one settings file per profile (F1), so this resets only this profile.
+        if (editing && draft.engine == Engine.UZDOOM) {
+            OptionRow(
+                if (confirmReset) "Press A again to reset" else "Reset display settings", "",
+                "Puts back BoomDroid's console text size and main menu size, if you changed them in UZDoom's options",
+                onFocused = { confirmDelete = false },
+            ) { if (confirmReset) { onResetDisplay(); confirmReset = false } else confirmReset = true }
+        }
         if (editing) {
-            OptionRow("Duplicate profile", "", "Makes a copy you can change without touching this one", onFocused = { confirmDelete = false }, onSelect = onDuplicate)
+            OptionRow("Duplicate profile", "", "Makes a copy you can change without touching this one", onFocused = { confirmDelete = false; confirmReset = false }, onSelect = onDuplicate)
             OptionRow(
                 if (confirmDelete) "Press A again to delete" else "Delete profile", "",
                 "Its saves stay in the saves folder", danger = true, onFocused = {},
@@ -913,7 +938,7 @@ private fun NameStep(
  * like the other big buttons. [onFocused] lets the step set its hint bar.
  */
 @Composable
-private fun NextButton(onNext: () -> Unit, onFocused: () -> Unit = {}) {
+internal fun NextButton(onNext: () -> Unit, onFocused: () -> Unit = {}) {
     var focused by remember { mutableStateOf(false) }
     BoomText(
         "Next  ›",

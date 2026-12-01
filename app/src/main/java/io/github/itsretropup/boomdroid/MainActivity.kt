@@ -3,6 +3,8 @@ package io.github.itsretropup.boomdroid
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -13,6 +15,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
+import io.github.itsretropup.boomdroid.ui.PadCapture
 import io.github.itsretropup.boomdroid.ui.UiSounds
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
 
@@ -54,6 +57,17 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         launchRequest = requestFrom(intent)
     }
+
+    /**
+     * Every button press reaches the screen through here. While the Buttons step's "Press a
+     * button" panel waits, PadCapture sees it first (F1): it can catch any button, even the
+     * triggers and the D-pad hat, which otherwise never arrive as plain key presses.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        PadCapture.dispatchKey(event) || super.dispatchKeyEvent(event)
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        PadCapture.dispatchMotion(event) || super.dispatchGenericMotionEvent(event)
 
     private fun launchHandled() {
         launchRequest = null

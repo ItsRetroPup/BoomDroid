@@ -20,9 +20,13 @@ object UzDoom {
         val engineDir = installEngineFiles(context)
         val root = ChocolateDoom.dataFolder(context)
         val configDir = File(root, "configs/uzdoom").apply { mkdirs() }
-        val config = File(configDir, "uzdoom.ini")
+        val config = profileConfig(configDir, game.profileId)
         var text = Ini.merge(if (config.exists()) config.readText() else "", "GlobalSettings", GLOBAL_SETTINGS)
-        text = withPadBindings(configDir, root, text)
+        text = withDefaults(versionFile(configDir, game.profileId), configDir, root, text)
+        // The profile's buttons, at every launch: the Buttons step is where they're changed.
+        if (game.layout.isNotEmpty()) {
+            for (section in BINDING_SECTIONS) text = Ini.merge(text, section, ButtonMap.uzdoomBindings(game.layout))
+        }
         config.writeText(text)
         game.saveDir.mkdirs()
 
@@ -34,6 +38,52 @@ object UzDoom {
             content = game.content,
         )
         return Launch(args, environment(engineDir, configDir))
+    }
+
+    // --- One settings file per profile (F1) --------------------------------------------------
+
+    /**
+     * Each profile has its own UZDoom settings file, configs/uzdoom/profiles/<id>.ini, so that
+     * "Reset display settings" in one profile leaves the others alone (Alex, F1).
+     *
+     * Moving in: before F1 every profile shared configs/uzdoom/uzdoom.ini. The first time a
+     * profile starts, it gets a COPY of that file, with everything you'd already changed, and
+     * from then on its own copy. The shared file itself is never changed or deleted.
+     */
+    private fun profileConfig(configDir: File, profileId: String): File {
+        val shared = File(configDir, "uzdoom.ini")
+        if (profileId.isEmpty()) return shared
+        val own = File(configDir, "profiles/$profileId.ini")
+        if (!own.exists()) {
+            own.parentFile?.mkdirs()
+            if (shared.exists()) {
+                shared.copyTo(own)
+                // It also inherits which of our one-off defaults the shared file already had.
+                val sharedVersion = File(configDir, "boomdroid-controls-Doom")
+                if (sharedVersion.exists()) sharedVersion.copyTo(versionFile(configDir, profileId), overwrite = true)
+            }
+        }
+        return own
+    }
+
+    /** Which of our one-off defaults a profile's settings file already has (see [withDefaults]). */
+    private fun versionFile(configDir: File, profileId: String): File =
+        if (profileId.isEmpty()) File(configDir, "boomdroid-controls-Doom") else File(configDir, "profiles/$profileId.version")
+
+    /**
+     * "Reset display settings" in the profile editor: puts BoomDroid's console text size and
+     * main-menu scale back in this profile's settings file, even if they were changed in
+     * UZDoom's own options. Only this profile's file. Returns false if the profile hasn't been
+     * played yet (it has no file, and will start with the defaults anyway).
+     */
+    fun resetDisplay(root: File, profileId: String): Boolean {
+        val file = File(root, "configs/uzdoom/profiles/$profileId.ini")
+        if (!file.exists()) return false
+        var text = file.readText()
+        for (section in CONSOLE_TEXT_SECTIONS) text = Ini.merge(text, section, CONSOLE_TEXT)
+        text = Ini.merge(text, "GlobalSettings", MENU_SCALE)
+        file.writeText(text)
+        return true
     }
 
     /**
@@ -111,35 +161,18 @@ object UzDoom {
     )
 
     /**
-     * Bump when [PAD_BINDINGS] changes, so everyone gets the new layout once.
+     * Bump when a one-off default below changes, so every profile gets it once.
      *   1 = milestone 2 (written with an -exec file)
-     *   2 = Select freed up for BoomDroid's in-game menu (Select + Start)
-     *   3 = written straight into uzdoom.ini instead (see [withPadBindings])
+     *   2 = Select freed up for BoomDroid's in-game menu
+     *   3 = written straight into uzdoom.ini instead
      *   4 = the same layout for Heretic, Hexen, Strife and Chex Quest
      *   5 = the backtick key bound to the console (see [CONSOLE_BINDING])
      *   6 = bigger console text (see [CONSOLE_TEXT])
+     *   7 = a smaller main menu (see [MENU_SCALE])
+     * Versions 1 to 4 were the controller layout. Since F1 the layout is the profile's own,
+     * written at every launch (ButtonMap.uzdoomBindings), so those steps are gone.
      */
-    private const val CONTROLS_VERSION = 6
-
-    /**
-     * The controller layout, as the lines UZDoom keeps in its ini file under [Doom.Bindings]:
-     * key name = action. A + action is held (it acts while the button is down).
-     *   A and RT fire, LT runs, B uses, X jumps, Y automap, LB/RB weapons, Start menu.
-     * Select is left alone: EngineActivity keeps it for BoomDroid's menu (Select).
-     * UZDoom's own defaults do the rest: left stick moves, right stick turns and looks, and the
-     * D-pad works the inventory in Heretic, Hexen and Strife (left and right pick, down uses).
-     */
-    private val PAD_BINDINGS = linkedMapOf(
-        "Pad_A" to "+attack",
-        "RTrigger" to "+attack",
-        "LTrigger" to "+speed",
-        "Pad_B" to "+use",
-        "Pad_X" to "+jump",
-        "Pad_Y" to "togglemap",
-        "LShoulder" to "weapprev",
-        "RShoulder" to "weapnext",
-        "Pad_Start" to "menu_main",
-    )
+    private const val CONTROLS_VERSION = 7
 
     /**
      * The backtick key (left of 1 on a PC keyboard) opens and closes the console. It already
@@ -153,13 +186,25 @@ object UzDoom {
      * at 1x on the Thor's 1920 x 1080 screen, which Alex found very small. con_scale picks the
      * size: the engine turns a value v into a scale of (v + 1) / 2, and never more than fits
      * the screen, which is 3x on the Thor. So 6 means "3x" (measured on the Thor: 2 gave 1x,
-     * 4 gave 2x). It's a matter of taste, so like the controls it's written once (version 6),
-     * and a change you make in UZDoom's options afterwards stays.
+     * 4 gave 2x). It's a matter of taste, so it's written once (version 6), and a change you
+     * make in UZDoom's options afterwards stays (until "Reset display settings").
      *
      * UZDoom keeps console settings in two places: [GlobalSettings] and a "ConsoleVariables"
      * section per game, so we write both.
      */
     private val CONSOLE_TEXT = mapOf("con_scale" to "6")
+
+    /**
+     * A slightly smaller main menu (milestone F1). Alex found UZDoom's main menu (New Game,
+     * Options...) a bit cut off on the Thor. By default UZDoom stretches the menu's 320 x 200
+     * layout to fill the screen (about 4.5x on the Thor). m_cleanscale draws it at UZDoom's
+     * "clean" scale instead, which is 3x at 1920 x 1080: about two thirds of the size, so the
+     * whole menu fits. It's one setting for every game, kept in [GlobalSettings]. Written once
+     * (version 7), so a change you make in UZDoom's options afterwards stays (until "Reset
+     * display settings").
+     */
+    private val MENU_SCALE = mapOf("m_cleanscale" to "true")
+
     private val CONSOLE_TEXT_SECTIONS = listOf(
         "GlobalSettings", "Doom.ConsoleVariables", "Heretic.ConsoleVariables",
         "Hexen.ConsoleVariables", "Strife.ConsoleVariables", "Chex.ConsoleVariables",
@@ -170,27 +215,17 @@ object UzDoom {
      * for Doom, Doom II, Final Doom and Freedoom, and a section each for the others. (Chex Quest
      * has its own, "Chex", not Doom's.)
      */
-    private const val DOOM_SECTION = "Doom.Bindings"
-    private val OTHER_SECTIONS = listOf("Heretic.Bindings", "Hexen.Bindings", "Strife.Bindings", "Chex.Bindings")
+    private val BINDING_SECTIONS = listOf("Doom.Bindings", "Heretic.Bindings", "Hexen.Bindings", "Strife.Bindings", "Chex.Bindings")
 
     /**
-     * Puts [PAD_BINDINGS] into the ini [text], once per [CONTROLS_VERSION]. After that the
-     * player's own choices in UZDoom's Options > Customize Controls are theirs: UZDoom saves them
-     * in this same file, and we leave them alone.
+     * Puts our one-off defaults into the ini [text], once per [CONTROLS_VERSION], recorded in
+     * [versionFile]. After that they're yours: UZDoom saves your own changes in this same file,
+     * and we leave them alone.
      *
-     * Version 4 only adds the sections of the new games: anyone who already had the Doom layout
-     * keeps whatever they changed in it since.
-     *
-     * Why the ini file and not an -exec file of `bind` commands, as before? On Alex's Thor the
-     * exec binds ran but the saved ini ended up with no pad bindings at all, so every button was
-     * dead (only the sticks, which aren't bindings, worked). Writing the lines ourselves, where
-     * UZDoom reads its bindings from when it starts, doesn't depend on that.
-     *
-     * It also tidies two files an earlier build left behind: the old -exec file, and the
-     * controls.json of the short-lived remapping screen.
+     * It also tidies two files a much earlier build left behind: an old -exec file, and the
+     * controls.json of a short-lived remapping screen.
      */
-    private fun withPadBindings(configDir: File, root: File, text: String): String {
-        val versionFile = File(configDir, "boomdroid-controls-Doom")
+    private fun withDefaults(versionFile: File, configDir: File, root: File, text: String): String {
         val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
         if (applied >= CONTROLS_VERSION) return text
 
@@ -198,19 +233,15 @@ object UzDoom {
         if (applied < 3) {
             File(configDir, "boomdroid-controls.cfg").delete()
             File(root, "configs/controls.json").delete()
-            result = Ini.merge(result, DOOM_SECTION, PAD_BINDINGS)
         }
-        if (applied < 4) {
-            for (section in OTHER_SECTIONS) result = Ini.merge(result, section, PAD_BINDINGS)
-        }
-        // Version 5 only adds the console key, so it leaves your own pad changes alone.
         if (applied < 5) {
-            for (section in listOf(DOOM_SECTION) + OTHER_SECTIONS) {
-                result = Ini.merge(result, section, CONSOLE_BINDING)
-            }
+            for (section in BINDING_SECTIONS) result = Ini.merge(result, section, CONSOLE_BINDING)
         }
-        // Version 6 only makes the console text bigger.
-        for (section in CONSOLE_TEXT_SECTIONS) result = Ini.merge(result, section, CONSOLE_TEXT)
+        if (applied < 6) {
+            for (section in CONSOLE_TEXT_SECTIONS) result = Ini.merge(result, section, CONSOLE_TEXT)
+        }
+        if (applied < 7) result = Ini.merge(result, "GlobalSettings", MENU_SCALE)
+        versionFile.parentFile?.mkdirs()
         versionFile.writeText(CONTROLS_VERSION.toString())
         return result
     }

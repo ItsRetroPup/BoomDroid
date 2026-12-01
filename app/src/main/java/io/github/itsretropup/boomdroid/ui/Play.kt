@@ -88,11 +88,14 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     startMap = latest.modsByPath[profile.startMap]?.file,
                                     smooth = profile.look == 1,
                                     alwaysRun = profile.alwaysRun,
+                                    layout = profile.layout(),
                                 )
                             }
                         }
                         // The box art, for the second-screen dashboard.
                         EngineActivity.withArt(intent, Art.forProfile(latest.folder, profile.id, latest.art[profile.game]))
+                        // The profile's buttons, for the Controls lists and touch labels (F1).
+                        EngineActivity.withButtons(intent, profile.layout())
                         onStarted(profile)
                         context.startActivity(intent)
                         onLaunched()

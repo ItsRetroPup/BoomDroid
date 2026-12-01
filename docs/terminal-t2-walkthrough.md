@@ -97,7 +97,7 @@ Two things we learned:
 3. Type `fly` with the D-pad and A, or by tapping, then Start.
 4. LB brings back `fly`. B deletes it, holding B deletes faster.
 5. Select: the keyboard and the console both close. Play on.
-6. In a Chocolate Doom game: Select, then Cheat codes. Pick **IDCLEV**: the cursor jumps to 1. Press 1 and 3 (Doom) or 0 and 3 (Doom II).
+6. In a Chocolate Doom game: Select, then Console (called Cheat codes before F1). Pick **IDCLEV**: the cursor jumps to 1. Press 1 and 3 (Doom) or 0 and 3 (Doom II).
 
 ## Fixes after Alex's first test (2026-12-01)
 

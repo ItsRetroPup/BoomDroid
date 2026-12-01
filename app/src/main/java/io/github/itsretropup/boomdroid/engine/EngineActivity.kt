@@ -96,7 +96,7 @@ class EngineActivity : BoomSDLActivity() {
 
         // Our layers, on top of SDL's game surface. addContentView adds a view over the
         // existing screen instead of replacing it. Touch controls first, so the menu covers them.
-        val touch = TouchControls(this, Controls.touchLabels(engine, game), onMenu = ::openMenu)
+        val touch = TouchControls(this, Controls.touchLabels(engine, game, layout), onMenu = ::openMenu)
         addContentView(touch, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         touchControls = touch
         // The on-screen keyboard for the top screen (hidden until you choose Console or Cheat
@@ -110,12 +110,13 @@ class EngineActivity : BoomSDLActivity() {
             this,
             title = intent.getStringExtra(EXTRA_TITLE).orEmpty(),
             subtitle = intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
-            controls = Controls.help(engine, game),
+            controls = Controls.help(engine, game, layout),
             actions = listOf(
                 InGameMenu.Action({ "Resume" }) { closeMenu() },
                 InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F6) },
                 InGameMenu.Action({ "Load a save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F3) },
-                InGameMenu.Action({ if (hasConsole) "Console" else "Cheat codes" }) { openConsole() },
+                // "Console" everywhere (F1); in Chocolate Doom it's where you type cheat codes.
+                InGameMenu.Action({ "Console" }) { openConsole() },
                 InGameMenu.Action({ if (touchShowing()) "Hide touch controls" else "Show touch controls" }) {
                     touchWanted = !touchShowing()
                     refreshTouchControls()
@@ -138,7 +139,7 @@ class EngineActivity : BoomSDLActivity() {
         // type. Shown in onResume. See SecondScreen.
         secondScreen = SecondScreen(
             this, intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
-            art, engine, Controls.help(engine, game), QuickKeys.forGame(engine, game), typist,
+            art, engine, Controls.help(engine, game, layout), QuickKeys.forGame(engine, game), typist,
             onCloseKeyboard = ::closeConsole, onButton = ::dashboardButton,
         )
 
@@ -321,7 +322,7 @@ class EngineActivity : BoomSDLActivity() {
     }
 
     /**
-     * True while you're typing: the console is open (UZDoom, Raze), or you chose Cheat codes
+     * True while you're typing: the console is open (UZDoom, Raze), or you chose Console
      * (Chocolate Doom). In T2 this is when the on-screen keyboard shows.
      */
     private var typing = false
@@ -343,7 +344,7 @@ class EngineActivity : BoomSDLActivity() {
             event.isFromSource(InputDevice.SOURCE_JOYSTICK)
 
     /**
-     * The menu's Console (or Cheat codes) button: shows the keyboard and, in UZDoom and Raze,
+     * The menu's Console button: shows the keyboard and, in UZDoom and Raze,
      * opens the console.
      *
      * The menu closes first and the game un-freezes: the console is drawn by the engine, so the
@@ -431,6 +432,15 @@ class EngineActivity : BoomSDLActivity() {
 
     private var secondScreen: SecondScreen? = null
 
+    /**
+     * The profile's controller layout, passed by the launcher (see [withButtons]), for the
+     * Controls lists and the touch buttons' labels. The engine itself was given it in its
+     * settings files.
+     */
+    private val layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?>
+        get() = intent.getStringExtra(EXTRA_BUTTONS)?.let(ButtonMap::decode)?.takeIf { it.isNotEmpty() }
+            ?: ButtonMap.effective(engine, true, emptyMap())
+
     /** The profile's box art, passed by the launcher (see [withArt]). */
     private val art: ArtSource?
         get() = intent.getStringExtra(EXTRA_ART_FILE)?.let { java.io.File(it) }?.takeIf { it.isFile }
@@ -515,6 +525,11 @@ class EngineActivity : BoomSDLActivity() {
         private const val EXTRA_GAME = "io.github.itsretropup.boomdroid.extra.GAME"
         private const val EXTRA_ART_FILE = "io.github.itsretropup.boomdroid.extra.ART_FILE"
         private const val EXTRA_ART_ASSET = "io.github.itsretropup.boomdroid.extra.ART_ASSET"
+        private const val EXTRA_BUTTONS = "io.github.itsretropup.boomdroid.extra.BUTTONS"
+
+        /** Adds the profile's controller [layout] to a game [intent] (F1). */
+        fun withButtons(intent: Intent, layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?>): Intent =
+            intent.putExtra(EXTRA_BUTTONS, ButtonMap.encode(layout))
 
         /**
          * Adds the profile's box art to a game [intent], for the second-screen dashboard: a
