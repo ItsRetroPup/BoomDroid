@@ -110,6 +110,8 @@ class EngineActivity : BoomSDLActivity() {
         )
         addContentView(menu, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         refreshTouchControls()
+        // T0 test: a panel on the bottom screen of dual-screen handhelds. See SecondScreenTest.
+        secondScreen = SecondScreenTest(this) { tapKey(KeyEvent.KEYCODE_F6) }
 
         // A controller connected or disconnected mid-game: hide or show the touch controls.
         getSystemService(InputManager::class.java).registerInputDeviceListener(deviceListener, null)
@@ -271,9 +273,26 @@ class EngineActivity : BoomSDLActivity() {
         override fun onInputDeviceChanged(deviceId: Int) = refreshTouchControls()
     }
 
+    // --- T0: the second screen ---------------------------------------------------------------------
+
+    private var secondScreen: SecondScreenTest? = null
+
+    /** The game is on screen (first start, or back from Home): show the bottom-screen panel. */
+    override fun onResume() {
+        super.onResume()
+        secondScreen?.show()
+    }
+
+    /** Home, the recent-apps button or quitting: clear the bottom screen. */
+    override fun onPause() {
+        secondScreen?.hide()
+        super.onPause()
+    }
+
     // --- Leaving -----------------------------------------------------------------------------------
 
     override fun onDestroy() {
+        secondScreen?.hide()
         handler.removeCallbacksAndMessages(null)
         if (touchControls != null) getSystemService(InputManager::class.java).unregisterInputDeviceListener(deviceListener)
         super.onDestroy()
