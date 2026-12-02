@@ -25,9 +25,9 @@ class EcWolfTest {
         EcWolf.settings("", File("/b/iwads/Wolfenstein 3D")),
     )
 
-    /** ECWolf's own settings stay; ours replace their old values, whatever the capitals. */
+    /** ECWolf's own settings stay; ours replace their old lines, whatever the capitals (in our spelling). */
     @Test fun existingSettingsAreKept() = assertEquals(
-        "Vsync = 1;\nbasedatapaths = \"/new\";\nShowIWadPicker = 0;\n",
+        "Vsync = 1;\nBaseDataPaths = \"/new\";\nShowIWadPicker = 0;\n",
         EcWolf.setValues(
             "Vsync = 1;\nbasedatapaths = \"/old\";\n",
             linkedMapOf("BaseDataPaths" to "\"/new\"", "ShowIWadPicker" to "0"),
