@@ -54,6 +54,9 @@ class EngineActivity : BoomSDLActivity() {
         Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
         // Raze is libraze.so from the raze module. It shares SDL2 with the other engines.
         Engine.RAZE -> arrayOf("SDL2", "raze")
+        // ECWolf is libecwolf.so from the ecwolf module. Like Chocolate Doom, it plays sound
+        // through SDL_mixer (and has network code through SDL_net), so those load first.
+        Engine.ECWOLF -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "ecwolf")
     }
 
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */
@@ -310,7 +313,7 @@ class EngineActivity : BoomSDLActivity() {
 
     /** UZDoom and Raze have a real console. Chocolate Doom has none: there you type cheat codes. */
     private val hasConsole: Boolean
-        get() = engine != Engine.CHOCOLATE_DOOM
+        get() = engine.hasConsole
 
     private lateinit var typist: Typist
 

@@ -90,6 +90,8 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     alwaysRun = profile.alwaysRun,
                                     layout = profile.layout(),
                                 )
+                                // No game offers ECWolf yet: Wolfenstein games arrive in milestone W2.
+                                Engine.ECWOLF -> error("Wolfenstein games can't be started from a profile yet")
                             }
                         }
                         // The box art, for the second-screen dashboard.

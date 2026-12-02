@@ -22,3 +22,6 @@
 [submodule "third_party/Raze"]
 	path = third_party/Raze
 	url = https://github.com/ZDoom/Raze.git
+[submodule "third_party/ECWolf"]
+	path = third_party/ECWolf
+	url = https://github.com/ECWolfEngine/ecwolf.git

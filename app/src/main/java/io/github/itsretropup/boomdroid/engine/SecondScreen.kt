@@ -118,7 +118,7 @@ class SecondScreen(
             // density, so "u" in Dashboard and OnScreenKeyboard is worked out for that screen.
             val root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
             val board = Dashboard(context, title, subtitle, art, engine, controls, onButton)
-            val keys = OnScreenKeyboard(context, engine != Engine.CHOCOLATE_DOOM, quickKeys, typist, onCloseKeyboard)
+            val keys = OnScreenKeyboard(context, engine.hasConsole, quickKeys, typist, onCloseKeyboard)
             root.addView(board, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             root.addView(keys, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             setContentView(root)
