@@ -7,10 +7,12 @@ import java.io.File
 import java.util.concurrent.CancellationException
 
 /**
- * "Add a game folder": copies a Build game's folder (from GOG, Steam, a CD...) into iwads/.
+ * "Add a game folder": copies a Build or Wolfenstein game's folder (from GOG, Steam, a CD...)
+ * into iwads/.
  *
  * A Doom game is one WAD file, but a Build game is a whole folder: Blood's BLOOD.RFF needs
- * SOUNDS.RFF, the tiles*.ART pictures and more beside it. So we copy folders.
+ * SOUNDS.RFF, the tiles*.ART pictures and more beside it. A Wolfenstein game is eight files
+ * ending in .WL6 (or .SOD...). So we copy folders.
  *
  * Stores often bury the game one level down and put their own launcher beside it: your Steam
  * Shadow Warrior is 551 MB, but the game itself is only the folder called "gameroot". So first
@@ -33,7 +35,8 @@ object GameFolders {
     /**
      * Decides what to copy from the picked folder. [pickedName] is the picked folder's own name.
      *
-     * A game folder is one holding a game's main file (DUKE3D.GRP, BLOOD.RFF, SW.GRP...). If the
+     * A game folder is one holding a game's main file (DUKE3D.GRP, BLOOD.RFF, SW.GRP, or
+     * Wolfenstein's VSWAP.WL6...). If the
      * folder has none, one holding any Build file (an add-on's GRP) will do. A folder inside
      * another game folder isn't a game of its own (Steam's gameroot/classic/ has a second SW.GRP).
      *
@@ -44,7 +47,7 @@ object GameFolders {
         fun dirOf(path: String) = path.substringBeforeLast('/', "")
         fun nameOf(path: String) = path.substringAfterLast('/')
 
-        var markers = entries.filter { BuildGames.isMainFileName(nameOf(it.path)) }
+        var markers = entries.filter { BuildGames.isMainFileName(nameOf(it.path)) || WolfGames.isMarkerName(nameOf(it.path)) }
         if (markers.isEmpty()) markers = entries.filter { BuildGames.isCandidateName(nameOf(it.path)) }
 
         // The nearest-the-top folders win; a folder inside an already chosen one is skipped.
@@ -151,7 +154,7 @@ object GameFolders {
             throw e
         }
 
-        val games = folders.flatMap { Library.findBuildGames(it) }.map { it.game }.distinct()
+        val games = folders.flatMap { Library.findBuildGames(it) + Library.findWolfGames(it) }.map { it.game }.distinct()
         // Copied, but nothing in it is a game we know: don't keep 500 MB of something else.
         if (games.isEmpty()) {
             folders.forEach { it.deleteRecursively() }

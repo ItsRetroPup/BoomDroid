@@ -216,7 +216,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     )
                 }
                 toast.show(
-                    if (result.games.isEmpty()) "Didn't find a Build game in that folder"
+                    if (result.games.isEmpty()) "Didn't find a game BoomDroid knows in that folder"
                     else "Added " + result.games.joinToString(", ") { it.title },
                 )
                 scans++

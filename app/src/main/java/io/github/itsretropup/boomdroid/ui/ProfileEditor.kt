@@ -82,12 +82,12 @@ import java.io.File
 private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Buttons("Buttons"), Art("Box art"), Name("Name") }
 
 /**
- * The steps of the wizard for [game]. A Build game has only one engine (Raze), so choosing it
- * would be a button press with one answer: that step is skipped. (The pills still show
- * "Engine: Raze", so you can see what will run.)
+ * The steps of the wizard for [game]. A Build or Wolfenstein game has only one engine (Raze or
+ * ECWolf), so choosing it would be a button press with one answer: that step is skipped. (The
+ * pills still show "Engine: Raze" or "Engine: ECWolf", so you can see what will run.)
  */
 private fun stepsFor(game: KnownGame): List<EditStep> =
-    EditStep.entries.filter { it != EditStep.Engine || game.family != GameFamily.BUILD }
+    EditStep.entries.filter { it != EditStep.Engine || game.family == GameFamily.DOOM }
 
 private fun nextStep(step: EditStep, game: KnownGame): EditStep =
     stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) + 1) { step } }
@@ -136,7 +136,7 @@ fun ProfileEditor(
     var draft by remember {
         mutableStateOf(
             original ?: (data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1).let { game ->
-                // UZDoom for the Doom family (the modern choice), Raze for a Build game.
+                // UZDoom for the Doom family (the modern choice), Raze for a Build game, ECWolf for Wolfenstein.
                 Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
             },
         )
@@ -362,7 +362,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.visibleGames.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad or add a Build game's folder from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
@@ -407,7 +407,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             item(key = "import-folder") {
                 ListRow(
                     title = "+ Add a game folder",
-                    detail = "Duke Nukem 3D, Blood, Shadow Warrior and the other Build games: the whole folder from GOG or Steam",
+                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D and the other non-Doom games: the whole folder from GOG or Steam",
                     requester = null,
                     dashed = true,
                     onFocused = { anyFocused = true },

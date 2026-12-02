@@ -1,5 +1,10 @@
 package io.github.itsretropup.boomdroid
 
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -8,21 +13,11 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import android.content.Intent
-import android.content.pm.ApplicationInfo
-import android.net.Uri
-import android.os.Bundle
-import android.util.Log
-import android.view.KeyEvent
-import android.view.MotionEvent
-import io.github.itsretropup.boomdroid.engine.ChocolateDoom
-import io.github.itsretropup.boomdroid.engine.EcWolf
 import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.PadCapture
 import io.github.itsretropup.boomdroid.ui.UiSounds
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
-import java.io.File
 
 /**
  * The app's entry point. Android creates this Activity when you open BoomDroid.
@@ -43,7 +38,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         goFullScreen()
         UiSounds.init(this)
-        if (savedInstanceState == null) debugLaunchEcWolf(intent)
         // Only on a fresh start: if Android rebuilds this screen later, the same Intent comes
         // back with it, and the game must not start a second time.
         if (savedInstanceState == null) launchRequest = requestFrom(intent)
@@ -62,25 +56,6 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         launchRequest = requestFrom(intent)
-    }
-
-    /**
-     * Milestone W1's test door (see [EcWolf.debugIntent]): starts a Wolfenstein game from a
-     * folder, for testing over adb before the game list knows these games. Only in debug builds;
-     * a normal install ignores it. Removed in milestone W2.
-     */
-    private fun debugLaunchEcWolf(intent: Intent?) {
-        if (intent?.action != EcWolf.DEBUG_ACTION) return
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
-        val folder = intent.getStringExtra(EcWolf.DEBUG_EXTRA_FOLDER)?.let(::File) ?: return
-        // File work, so off the main thread; the game screen is started back on it.
-        Thread {
-            val engineIntent = EcWolf.debugIntent(this, folder, ChocolateDoom.dataFolder(this))
-            runOnUiThread {
-                if (engineIntent != null) startActivity(engineIntent)
-                else Log.w("BoomDroid", "ECWolf test door: no Wolfenstein files in $folder")
-            }
-        }.start()
     }
 
     /**

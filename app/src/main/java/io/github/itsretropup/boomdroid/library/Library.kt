@@ -24,7 +24,7 @@ object Library {
             .sortedBy { it.name.lowercase() }
             .mapNotNull { file -> runCatching { WadInspector.identify(file) }.getOrNull()?.let { FoundGame(it, file) } }
         // One card per game: if you have two copies of doom2.wad, the first (by name) wins.
-        return (found + findBuildGames(iwads)).distinctBy { it.game }.sortedBy { it.game.ordinal }
+        return (found + findBuildGames(iwads) + findWolfGames(iwads)).distinctBy { it.game }.sortedBy { it.game.ordinal }
     }
 
     /** How deep inside iwads/ we look for Build games: iwads/Game/gameroot/classic/SW.GRP is 3 down. */
@@ -68,6 +68,35 @@ object Library {
             .distinctBy { it.game }
         val have = found.map { it.game }.toSet()
         return found.filter { it.game.requires.let { base -> base == null || base in have } }
+    }
+
+    /**
+     * The Wolfenstein games in [iwads] (see [WolfGames]). Like a Build game, each is a folder,
+     * so we look a few levels down (Steam keeps Wolfenstein 3D in a "base" folder). The copy
+     * nearest the top wins. A Spear mission pack is only listed when Spear of Destiny itself
+     * is in the same folder, because ECWolf takes the rest of the game from there.
+     *
+     * Plain Kotlin with no Android code, so WolfGamesTest can run it on a computer.
+     */
+    fun findWolfGames(iwads: File): List<FoundGame> {
+        val found = mutableListOf<Pair<Int, FoundGame>>()   // depth, game
+        fun walk(dir: File, depth: Int) {
+            for (entry in dir.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
+                when {
+                    entry.name.startsWith(".") -> Unit
+                    entry.isDirectory -> if (depth < BUILD_DEPTH) walk(entry, depth + 1)
+                    entry.isFile -> WolfGames.identify(entry)?.let { found += depth to FoundGame(it, entry) }
+                }
+            }
+        }
+        walk(iwads, 0)
+        val games = found.sortedBy { it.first }.map { it.second }.distinctBy { it.game }
+        return games.filter { item ->
+            val base = item.game.requires ?: return@filter true
+            File(item.file.parentFile, base.fileName).let { sibling ->
+                item.file.parentFile?.list().orEmpty().any { it.equals(sibling.name, ignoreCase = true) }
+            }
+        }
     }
 
     /** The Freedoom release inside the APK. Must match freedoomVersion in app/build.gradle.kts. */

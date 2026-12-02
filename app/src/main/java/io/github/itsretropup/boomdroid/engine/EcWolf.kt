@@ -2,6 +2,7 @@ package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
 import android.content.Intent
+import io.github.itsretropup.boomdroid.library.KnownGame
 import java.io.File
 
 /**
@@ -15,27 +16,6 @@ import java.io.File
 object EcWolf {
 
     /**
-     * The file endings ECWolf recognises a game by, best first. Each Wolfenstein-engine game is
-     * a set of files that all share one ending: Wolfenstein 3D's are VSWAP.WL6, GAMEMAPS.WL6...
-     * ECWolf's --data option takes that ending to choose the game.
-     */
-    val DATA_EXTENSIONS = listOf(
-        "wl6",  // Wolfenstein 3D, all six episodes
-        "sod",  // Spear of Destiny
-        "sd2",  // Spear of Destiny mission pack 2: Return to Danger
-        "sd3",  // Spear of Destiny mission pack 3: Ultimate Challenge
-        "n3d",  // Super 3D Noah's Ark
-        "wl1",  // Wolfenstein 3D shareware (episode 1)
-        "sdm",  // Spear of Destiny demo
-    )
-
-    /** Which game a folder holds, as its file ending ("wl6"), or null if none. Best one first. */
-    fun dataExtension(folder: File): String? {
-        val endings = folder.listFiles().orEmpty().map { it.extension.lowercase() }.toSet()
-        return DATA_EXTENSIONS.firstOrNull { it in endings }
-    }
-
-    /**
      * Gets everything ready to play the game in [gameFolder] (the folder holding the .WL6 files
      * or similar), and returns the Intent that opens the game screen.
      */
@@ -47,7 +27,10 @@ object EcWolf {
         saveDir: File,
         title: String,
         subtitle: String,
+        /** The profile's mods (PK3, ZIP, WAD), in load order. */
+        mods: List<File> = emptyList(),
         extraArgs: List<String> = emptyList(),
+        game: KnownGame? = null,
     ): Intent {
         val engineDir = installEngineFiles(context)
         val configDir = File(root, "configs/ecwolf").apply { mkdirs() }
@@ -64,9 +47,10 @@ object EcWolf {
             // (On the Thor's top screen, 1920 x 1080.)
             width = maxOf(screen.widthPixels, screen.heightPixels),
             height = minOf(screen.widthPixels, screen.heightPixels),
+            mods = mods.map { it.absolutePath },
             extra = extraArgs,
         )
-        return EngineActivity.intent(context, Engine.ECWOLF, args, environment(engineDir, configDir), title, subtitle)
+        return EngineActivity.intent(context, Engine.ECWOLF, args, environment(engineDir, configDir), title, subtitle, game)
     }
 
     /**
@@ -74,9 +58,10 @@ object EcWolf {
      * expects it, and ECWolf skips it).
      *
      *  --config   our settings file, in configs/ecwolf/
-     *  --data     which game, by file ending (see [DATA_EXTENSIONS])
+     *  --data     which game, by file ending ("wl6": see WolfGames)
      *  --savedir  this profile's own saves folder
      *  --fullscreen --res W H   fill the screen at its real resolution
+     *  --file     one per mod, in load order (later ones win, as in Doom)
      */
     fun arguments(
         config: String,
@@ -84,6 +69,7 @@ object EcWolf {
         saveDir: String,
         width: Int,
         height: Int,
+        mods: List<String> = emptyList(),
         extra: List<String> = emptyList(),
     ): List<String> = listOf(
         "ecwolf",
@@ -92,7 +78,7 @@ object EcWolf {
         "--savedir", saveDir,
         "--fullscreen",
         "--res", width.toString(), height.toString(),
-    ) + extra
+    ) + mods.flatMap { listOf("--file", it) } + extra
 
     /**
      * Our settings, written into ECWolf's settings file [text] (its own format: one
@@ -159,24 +145,5 @@ object EcWolf {
         UzDoom.copyAssetFolder(context, "ecwolf", target)
         stamp.writeText("")
         return target
-    }
-
-    // --- Milestone W1's test door -----------------------------------------------------------
-    // Until Wolfenstein games show up in the game list (milestone W2), this starts one straight
-    // from a folder, over adb:
-    //   adb shell am start -n io.github.itsretropup.boomdroid/.MainActivity \
-    //       -a io.github.itsretropup.boomdroid.action.DEBUG_ECWOLF --es folder /sdcard/.../Wolf3D
-    // Debug builds only (MainActivity checks). Removed in W2.
-
-    const val DEBUG_ACTION = "io.github.itsretropup.boomdroid.action.DEBUG_ECWOLF"
-    const val DEBUG_EXTRA_FOLDER = "folder"
-
-    /** The Intent for the test door: the game in [folder], saves in [root]/saves/ecwolf/debug. */
-    fun debugIntent(context: Context, folder: File, root: File): Intent? {
-        val ending = dataExtension(folder) ?: return null
-        return prepare(
-            context, root, folder, ending, File(root, "saves/ecwolf/debug"),
-            title = "Wolfenstein test", subtitle = "ECWolf · $ending",
-        )
     }
 }
