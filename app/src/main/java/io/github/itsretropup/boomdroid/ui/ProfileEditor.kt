@@ -714,7 +714,11 @@ private fun OptionsStep(
             ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
         }
         TextOption(
-            "Extra arguments", draft.extraArgs, placeholder = if (draft.game.family == GameFamily.DOOM) "None (for experts: e.g. -warp 7)" else "None (for experts: e.g. -nomonsters)",
+            "Extra arguments", draft.extraArgs, placeholder = when (draft.game.family) {
+                GameFamily.DOOM -> "None (for experts: e.g. -warp 7)"
+                GameFamily.WOLF -> "None (for experts: e.g. --hard)"
+                else -> "None (for experts: e.g. -nomonsters)"
+            },
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
         )

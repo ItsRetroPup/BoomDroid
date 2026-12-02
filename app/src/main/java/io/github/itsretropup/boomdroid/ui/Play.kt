@@ -99,6 +99,8 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     mods = profile.modsToLoad(latest.modsByPath).map { it.file },
                                     extraArgs = CommandLine.split(profile.extraArgs),
                                     game = profile.game,
+                                    layout = profile.layout(),
+                                    alwaysRun = profile.alwaysRun,
                                 )
                             }
                         }

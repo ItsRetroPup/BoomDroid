@@ -19,10 +19,24 @@ class EcWolfTest {
         ),
     )
 
+    /** The approved layout: RT fires (43), B opens doors (1), LT runs (41), Y map, LB/RB weapons. */
     @Test fun newSettingsFile() = assertEquals(
-        "BaseDataPaths = \"/b/iwads/Wolfenstein 3D\";\nShowIWadPicker = 0;\n",
+        "BaseDataPaths = \"/b/iwads/Wolfenstein 3D\";\nShowIWadPicker = 0;\nAlwaysRun = 1;\n" +
+            "Joystick_Attack = 43;\nJoystick_Use = 1;\nJoystick_Run = 41;\nJoystick_Automap = 3;\n" +
+            "Joystick_Prev_Weapon = 9;\nJoystick_Next_Weapon = 10;\nJoystick_Strafe = -1;\n",
         EcWolf.settings("", File("/b/iwads/Wolfenstein 3D")),
     )
+
+    /** A changed button reaches ECWolf; an action with no button gets -1. */
+    @Test fun changedButtons() {
+        val layout = ButtonMap.defaults(Engine.ECWOLF) + mapOf(
+            ButtonMap.PadAction.FIRE to ButtonMap.PadButton.A,
+            ButtonMap.PadAction.AUTOMAP to null,
+        )
+        val settings = EcWolf.buttonSettings(layout)
+        assertEquals("0", settings["Joystick_Attack"])
+        assertEquals("-1", settings["Joystick_Automap"])
+    }
 
     /** ECWolf's own settings stay; ours replace their old lines, whatever the capitals (in our spelling). */
     @Test fun existingSettingsAreKept() = assertEquals(
@@ -34,7 +48,7 @@ class EcWolfTest {
     )
 
     @Test fun quotesInFolderNamesAreEscaped() = assertEquals(
-        "BaseDataPaths = \"/b/Wolf \\\"3D\\\"\";\nShowIWadPicker = 0;\n",
-        EcWolf.settings("", File("/b/Wolf \"3D\"")),
+        "BaseDataPaths = \"/b/Wolf \\\"3D\\\"\";",
+        EcWolf.settings("", File("/b/Wolf \"3D\"")).lines().first(),
     )
 }

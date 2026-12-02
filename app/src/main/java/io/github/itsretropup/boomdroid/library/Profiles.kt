@@ -51,16 +51,21 @@ data class Profile(
     fun modsToLoad(available: Map<String, ModFile>): List<ModFile> =
         mods.filter { it.enabled }.mapNotNull { available[it.path] }.filter { it.problemWith(engine) == null }
 
+    /** The controller layout this profile plays with: BoomDroid's defaults plus your [buttons]. */
+    fun layout(): Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.effective(engine, alwaysRun, buttons)
+
     /**
      * This profile's saves folder, inside the BoomDroid folder. Each profile has its own:
      * a save made with Brutal Doom won't load without it, so mixing them would fill the load
      * menu with saves that crash. Starter profiles keep the folder they always had.
+     *
+     * The folder is named after the game file (DOOM2-1ad9abb4). Wolfenstein games are the
+     * exception: every one of them is recognised by a file called VSWAP, so they use the game's
+     * own short name instead (wolf3d-shareware-1ad9abb4).
      */
-    /** The controller layout this profile plays with: BoomDroid's defaults plus your [buttons]. */
-    fun layout(): Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.effective(engine, alwaysRun, buttons)
-
     fun saveFolder(root: File, iwad: File): File {
-        val name = if (starter) iwad.nameWithoutExtension else "${iwad.nameWithoutExtension}-${id.take(8)}"
+        val base = if (engine == Engine.ECWOLF) game.folder else iwad.nameWithoutExtension
+        val name = if (starter) base else "$base-${id.take(8)}"
         return File(root, "saves/${engine.folder}/$name")
     }
 

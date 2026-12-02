@@ -31,11 +31,14 @@ object EcWolf {
         mods: List<File> = emptyList(),
         extraArgs: List<String> = emptyList(),
         game: KnownGame? = null,
+        /** The profile's buttons (its Buttons step), written into ECWolf's settings each time. */
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.defaults(Engine.ECWOLF),
+        alwaysRun: Boolean = true,
     ): Intent {
         val engineDir = installEngineFiles(context)
         val configDir = File(root, "configs/ecwolf").apply { mkdirs() }
         val config = File(configDir, "ecwolf.cfg")
-        config.writeText(settings(if (config.exists()) config.readText() else "", gameFolder))
+        config.writeText(settings(if (config.exists()) config.readText() else "", gameFolder, layout, alwaysRun))
 
         saveDir.mkdirs()
         val screen = context.resources.displayMetrics
@@ -87,13 +90,54 @@ object EcWolf {
      *
      *  BaseDataPaths   the folders ECWolf looks in for games: only this game's folder
      *  ShowIWadPicker  0: never ask which game to play (BoomDroid already said, with --data)
+     *  AlwaysRun       the profile's "Always run" option
+     *  Joystick_...    the profile's buttons (see [buttonSettings])
      */
-    fun settings(text: String, gameFolder: File): String = setValues(
+    fun settings(
+        text: String,
+        gameFolder: File,
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.defaults(Engine.ECWOLF),
+        alwaysRun: Boolean = true,
+    ): String = setValues(
         text,
         linkedMapOf(
             "BaseDataPaths" to quoted(gameFolder.absolutePath),
             "ShowIWadPicker" to "0",
-        ),
+            "AlwaysRun" to if (alwaysRun) "1" else "0",
+        ) + buttonSettings(layout),
+    )
+
+    /**
+     * The profile's buttons, as ECWolf's settings. ECWolf gives each controller input a number:
+     * the buttons count up from 0 in SDL's order (A is 0, B is 1... LB is 9, RB 10), and a
+     * stick or trigger pushed one way is 32 + 2 x its axis number (+1 for the other way).
+     * The triggers are axes 4 and 5, so pulling LT is 41 and pulling RT is 43. That's why the
+     * triggers did nothing before: ECWolf's own layout only uses buttons.
+     *
+     * -1 means "no button". Strafe (hold) is switched off too: ECWolf puts it on Y, which is the
+     * automap here, and the left stick already strafes.
+     */
+    fun buttonSettings(layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?>): Map<String, String> {
+        fun code(action: ButtonMap.PadAction) = (layout[action]?.let { PAD_CODES[it] } ?: -1).toString()
+        return linkedMapOf(
+            "Joystick_Attack" to code(ButtonMap.PadAction.FIRE),
+            "Joystick_Use" to code(ButtonMap.PadAction.USE),
+            "Joystick_Run" to code(ButtonMap.PadAction.RUN),
+            "Joystick_Automap" to code(ButtonMap.PadAction.AUTOMAP),
+            "Joystick_Prev_Weapon" to code(ButtonMap.PadAction.PREV_WEAPON),
+            "Joystick_Next_Weapon" to code(ButtonMap.PadAction.NEXT_WEAPON),
+            "Joystick_Strafe" to "-1",
+        )
+    }
+
+    /** ECWolf's number for each pad button (see [buttonSettings]). */
+    private val PAD_CODES = mapOf(
+        ButtonMap.PadButton.A to 0, ButtonMap.PadButton.B to 1, ButtonMap.PadButton.X to 2, ButtonMap.PadButton.Y to 3,
+        ButtonMap.PadButton.L_CLICK to 7, ButtonMap.PadButton.R_CLICK to 8,
+        ButtonMap.PadButton.LB to 9, ButtonMap.PadButton.RB to 10,
+        ButtonMap.PadButton.DPAD_UP to 11, ButtonMap.PadButton.DPAD_DOWN to 12,
+        ButtonMap.PadButton.DPAD_LEFT to 13, ButtonMap.PadButton.DPAD_RIGHT to 14,
+        ButtonMap.PadButton.LT to 32 + 4 * 2 + 1, ButtonMap.PadButton.RT to 32 + 5 * 2 + 1,
     )
 
     /** Sets each `Name = value;` line in [text], replacing an existing one or adding it at the end. */
