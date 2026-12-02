@@ -94,4 +94,8 @@ The Controls rows and touch labels are now built from the layout. Neighbouring p
 | Pause menu Controls panel | Lists the new layout |
 | Buttons step | Panel with countdown; A on Fire swapped with Use ("Use / open moved to RT", "2 changed"); X cleared Jump; Select cancelled; reset asked twice and restored the defaults |
 | Reset display settings | Put m_cleanscale back in Chex's file only |
-| Raze and Chocolate Doom | Not yet checked on the Thor (it dropped off adb); covered by unit tests |
+| Raze (Blood) | Its startup commands: A +Open, B +Crouch, X +Jump, Y map, LT +Alt_Fire, RT +Fire, D-pad up invuse, D-pad down turnaround, left stick click unbound (always run on), right stick click centerview |
+| Chocolate Doom (Doom) | fire = RT (22), use = A (0), run = LT (21), menu = Start (6), automap = Y (3), weapons = LB / RB (9 / 10) |
+| Step pills | All seven fit with "Buttons: 2 changed" showing |
+
+The real controller can't be driven over adb: the pad checks (each button in game, rebinding with triggers and the D-pad, A and B in Chocolate Doom's menus) were done by hand by Alex.
