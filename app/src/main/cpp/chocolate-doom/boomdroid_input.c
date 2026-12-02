@@ -1,24 +1,23 @@
 /*
  * boomdroid_input.c: BoomDroid's controller tweaks for Chocolate Doom.
- *   1. A *and* the right trigger fire.
+ *   1. In the game's menus, A confirms and B goes back, whatever the profile's layout.
  *   2. Y answers "yes" to the game's Y/N questions (like "quit to DOS? press y").
  *   3. BoomDroid's "Quit to Home" quits straight away, saving settings.
  *
- * --- 1. A fires too -----------------------------------------------------------------
- * Chocolate Doom maps each action (fire, use, run...) to exactly one controller button.
- * We want fire on the right trigger AND on A, and A must also confirm in menus (in
- * Chocolate Doom's menus, the fire button is the confirm button).
+ * --- 1. A confirms in menus -----------------------------------------------------------
+ * Chocolate Doom's menus borrow two of the game's buttons: the fire button confirms, and
+ * the use button goes back. Before F1, A was a fire button, so A confirmed. Now each profile
+ * chooses its own buttons (BoomDroid's default puts "use" on A and fire only on RT), which
+ * would make A mean "back" in the menus. That would be confusing, so while a menu is open we
+ * rewrite the controller event the menu receives: A (or the fire button) confirms, and only B
+ * goes back. In the game itself nothing changes: every button does what the profile says.
  *
- * Rather than edit Chocolate Doom's code, we answer one of its questions differently.
- * To read the right trigger, Chocolate Doom calls SDL's
- *     SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT)
- * which returns how far it is pulled (0 = released, 32767 = fully pulled).
- *
- * CMake links libchocolate-doom.so with  -Wl,--wrap=SDL_GameControllerGetAxis .
- * That tells the linker: "inside this library, every call to SDL_GameControllerGetAxis
- * goes to __wrap_SDL_GameControllerGetAxis instead, and __real_SDL_GameControllerGetAxis
- * means the original SDL function". Chocolate Doom's source stays untouched; only the
- * calls it makes are redirected to the function below.
+ * To look at A and B we need SDL's handle for the controller. Chocolate Doom keeps it to
+ * itself, so we note it the first time Chocolate Doom reads a stick, with the linker trick:
+ * CMake links libchocolate-doom.so with  -Wl,--wrap=SDL_GameControllerGetAxis , which says
+ * "inside this library, every call to SDL_GameControllerGetAxis goes to
+ * __wrap_SDL_GameControllerGetAxis instead, and __real_SDL_GameControllerGetAxis means the
+ * original". Chocolate Doom's source stays untouched; only the calls it makes are redirected.
  */
 
 #include "SDL.h"
@@ -32,15 +31,34 @@
 /* The original SDL function. The linker connects this name to the real one. */
 Sint16 __real_SDL_GameControllerGetAxis(SDL_GameController *pad, SDL_GameControllerAxis axis);
 
+/* The controller Chocolate Doom is reading, as soon as it reads one. */
+static SDL_GameController *the_pad = NULL;
+
 Sint16 __wrap_SDL_GameControllerGetAxis(SDL_GameController *pad, SDL_GameControllerAxis axis)
 {
-    /* "How far is the right trigger pulled?" If A is held, answer "all the way". */
-    if (axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT &&
-        SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_A)) {
-        return SDL_JOYSTICK_AXIS_MAX;
+    the_pad = pad;
+    return __real_SDL_GameControllerGetAxis(pad, axis);  /* SDL's real answer, always */
+}
+
+/* Defined in Chocolate Doom's m_menu.c: is a menu open? */
+extern boolean menuactive;
+
+/*
+ * Called for every controller event before the menu sees it (from __wrap_M_Responder
+ * below). ev->data1 holds one bit per "virtual button"; joybfire and joybuse say which bits
+ * are the fire and use buttons. While a menu is open: A (or fire) sets the fire bit, and the
+ * use bit follows B only.
+ */
+static void menu_buttons(event_t *ev)
+{
+    if (!menuactive || ev->type != ev_joystick || the_pad == NULL) return;
+    int a = SDL_GameControllerGetButton(the_pad, SDL_CONTROLLER_BUTTON_A);
+    int b = SDL_GameControllerGetButton(the_pad, SDL_CONTROLLER_BUTTON_B);
+    if (joybfire >= 0 && a) ev->data1 |= 1 << joybfire;
+    if (joybuse >= 0) {
+        ev->data1 &= ~(1 << joybuse);
+        if (b) ev->data1 |= 1 << joybuse;
     }
-    /* Every other question gets SDL's real answer. */
-    return __real_SDL_GameControllerGetAxis(pad, axis);
 }
 
 /*
@@ -48,8 +66,8 @@ Sint16 __wrap_SDL_GameControllerGetAxis(SDL_GameController *pad, SDL_GameControl
  *
  * Doom asks some questions with a message such as "are you sure you want to quit this
  * great game? (press y to quit to dos.)". It wants the keyboard key Y. Chocolate Doom
- * already lets the fire button (A, RT) mean "yes" and use (B) mean "no", but on a
- * controller with a Y button, pressing Y feels natural, and Y is our automap button, so
+ * already lets the fire button (and, in menus, A) mean "yes" and B mean "no", but on a
+ * controller with a Y button, pressing Y feels natural, and Y is the automap button by default, so
  * the automap opened behind the question instead.
  *
  * The same linker trick as above, for Chocolate Doom's own menu function: CMake adds
@@ -82,6 +100,9 @@ boolean __wrap_M_Responder(event_t *ev)
     if (ev->type == ev_quit) {
         I_Quit();
     }
+
+    /* 1. In menus, A confirms and B goes back (see the top of this file). */
+    menu_buttons(ev);
 
     /* joybautomap is the "virtual button" number of the automap (Y in our settings).
        ev->data1 holds one bit per virtual button: bit N is set while button N is held. */

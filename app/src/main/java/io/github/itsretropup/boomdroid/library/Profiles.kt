@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.library
 
+import io.github.itsretropup.boomdroid.engine.ButtonMap
 import io.github.itsretropup.boomdroid.engine.Engine
 import java.io.File
 import java.util.UUID
@@ -37,6 +38,12 @@ data class Profile(
     val look: Int = 0,
     /** Build games: run all the time. Off makes a click of the left stick run while held. */
     val alwaysRun: Boolean = true,
+    /**
+     * The controller buttons you changed in the Buttons step (F1): action name to button name,
+     * "" for "no button", e.g. {"FIRE": "LT"}. Only changes are kept; everything else follows
+     * BoomDroid's defaults (see engine/ButtonMap). Empty for a profile that uses the defaults.
+     */
+    val buttons: Map<String, String> = emptyMap(),
     val starter: Boolean = false,
     val lastPlayed: Long = 0,
 ) {
@@ -49,6 +56,9 @@ data class Profile(
      * a save made with Brutal Doom won't load without it, so mixing them would fill the load
      * menu with saves that crash. Starter profiles keep the folder they always had.
      */
+    /** The controller layout this profile plays with: BoomDroid's defaults plus your [buttons]. */
+    fun layout(): Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.effective(engine, alwaysRun, buttons)
+
     fun saveFolder(root: File, iwad: File): File {
         val name = if (starter) iwad.nameWithoutExtension else "${iwad.nameWithoutExtension}-${id.take(8)}"
         return File(root, "saves/${engine.folder}/$name")

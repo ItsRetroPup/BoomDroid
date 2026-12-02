@@ -32,6 +32,7 @@ object ChocolateDoom {
         val mainConfig = File(configDir, "default.cfg")
         val extraConfig = File(configDir, "chocolate-doom.cfg")
         applyDefaults(configDir, mainConfig, extraConfig)
+        applyButtons(mainConfig, extraConfig, game)
         game.saveDir.mkdirs()
         return CommandLine.chocolateDoom(
             iwad = game.iwad.absolutePath,
@@ -40,6 +41,19 @@ object ChocolateDoom {
             saveDir = game.saveDir.absolutePath,
             content = game.content,
         )
+    }
+
+    /**
+     * The profile's controller layout (its Buttons step, F1), written at every launch, unlike
+     * the defaults: the Buttons step is where buttons are changed, so a change made in Chocolate
+     * Doom's own setup is replaced. (BoomDroid's layout is in ButtonMap.defaults.)
+     */
+    private fun applyButtons(mainConfig: File, extraConfig: File, game: Game) {
+        val layout = game.layout.ifEmpty { ButtonMap.effective(Engine.CHOCOLATE_DOOM, true, emptyMap()) }
+        val (main, extra) = ButtonMap.chocolateSettings(layout)
+        for ((file, settings) in listOf(mainConfig to main, extraConfig to extra)) {
+            file.writeText(ConfigFile.merge(if (file.exists()) file.readText() else "", settings))
+        }
     }
 
     /**
@@ -116,7 +130,7 @@ object ChocolateDoom {
         "joyb_nextweapon" to "6",
         "joyb_strafeleft" to "-1",
         "joyb_straferight" to "-1",
-        "joystick_physical_button0" to "22", // fire        = right trigger (A too: see boomdroid_input.c)
+        "joystick_physical_button0" to "22", // fire        = right trigger (the profile's layout replaces these: applyButtons)
         "joystick_physical_button1" to "1",  // use         = B
         "joystick_physical_button2" to "21", // run         = left trigger
         "joystick_physical_button3" to "6",  // menu        = Start

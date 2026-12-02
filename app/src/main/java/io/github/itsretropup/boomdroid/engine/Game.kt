@@ -12,7 +12,15 @@ import java.io.File
  * profile, and ChocolateDoom / UzDoom turn it into their own command lines. Neither engine
  * needs to know what a profile is.
  */
-data class Game(val iwad: File, val saveDir: File, val content: List<String>) {
+data class Game(
+    val iwad: File,
+    val saveDir: File,
+    val content: List<String>,
+    /** The profile's id: UZDoom keeps one settings file per profile (F1). */
+    val profileId: String = "",
+    /** The profile's controller layout (F1), written into the engine's settings at every launch. */
+    val layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = emptyMap(),
+) {
     companion object {
         /**
          * Files a game needs beside its main data file. Strife's speech lives in a separate
@@ -41,7 +49,7 @@ data class Game(val iwad: File, val saveDir: File, val content: List<String>) {
                 skill = profile.skill,
                 extra = profile.extraArgs,
             )
-            return Game(iwad, profile.saveFolder(root, iwad), content)
+            return Game(iwad, profile.saveFolder(root, iwad), content, profile.id, profile.layout())
         }
     }
 }

@@ -3,9 +3,9 @@ package io.github.itsretropup.boomdroid.engine
 import io.github.itsretropup.boomdroid.library.KnownGame
 
 /**
- * The in-game controller layout, in words: shown in the in-game menu's "Controls" panel and
- * under the touch buttons. It describes the layouts the engines are given (ChocolateDoom.kt and
- * UzDoom.kt), so keep them in step when a layout changes.
+ * The in-game controller layout, in words: shown in the in-game menu's "Controls" panel, on the
+ * second-screen dashboard's Controls tab, and under the touch buttons. Since F1 it's built from
+ * the profile's own layout (ButtonMap), so it always matches what the buttons really do.
  *
  * Plain Kotlin with no Android code, so ControlsTest can check it on your computer.
  */
@@ -22,49 +22,56 @@ object Controls {
         else -> "Quick kick"
     }
 
-    /** The rows of the Controls panel: button(s) on the left, what they do on the right. */
-    fun help(engine: Engine, game: KnownGame? = null): List<Pair<String, String>> =
-        if (engine == Engine.RAZE && game != null) buildHelp(game) else doomHelp(engine)
-
-    /** The Build layout: the same for every Build game (see Raze.controls). You always run. */
-    private fun buildHelp(game: KnownGame) = listOf(
-        "A or RT" to "Fire",
-        "LT" to secondAttack(game),
-        "B" to "Use / open",
-        "X" to "Jump",
-        "Right stick click" to "Crouch",
-        "Y" to "Map",
-        "LB / RB" to "Weapons",
-        "D-pad left / right" to "Inventory",
-        "D-pad up" to "Use item",
-        "Left stick" to "Move (always run)",
-        "Right stick" to "Turn and look",
-        "Start" to "Game menu",
-        "Select" to "This menu",
-    )
-
-    private fun doomHelp(engine: Engine): List<Pair<String, String>> = buildList {
-        add("A or RT" to "Fire")
-        add("LT (hold)" to "Run")
-        add("B" to "Use / open")
-        // Chocolate Doom is the 1993 game: no jumping, and no looking up or down.
-        if (engine == Engine.UZDOOM) add("X" to "Jump")
-        add("Y" to "Automap")
-        add("LB / RB" to "Weapons")
-        add("Right stick" to if (engine == Engine.UZDOOM) "Turn and look" else "Turn")
+    /**
+     * The rows of the Controls panel: button(s) on the left, what they do on the right, for the
+     * profile's real [layout] (its Buttons step, F1). Without one, BoomDroid's defaults.
+     * A pair of neighbouring actions on two buttons shares a row ("LB / RB  Weapons").
+     */
+    fun help(
+        engine: Engine,
+        game: KnownGame? = null,
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.effective(engine, true, emptyMap()),
+    ): List<Pair<String, String>> = buildList {
+        val shown = mutableSetOf<ButtonMap.PadAction>()
+        fun pair(first: ButtonMap.PadAction, second: ButtonMap.PadAction, name: String) {
+            val a = layout[first] ?: return
+            val b = layout[second] ?: return
+            // "D-pad left / right" rather than "D-pad left / D-pad right".
+            val right = if (a.label.startsWith("D-pad ") && b.label.startsWith("D-pad ")) b.label.removePrefix("D-pad ") else b.label
+            add("${a.label} / $right" to name)
+            shown += first; shown += second
+        }
+        for (action in ButtonMap.actions(engine)) {
+            if (action in shown) continue
+            when (action) {
+                ButtonMap.PadAction.PREV_WEAPON -> pair(action, ButtonMap.PadAction.NEXT_WEAPON, "Weapons")
+                ButtonMap.PadAction.INV_PREV -> pair(action, ButtonMap.PadAction.INV_NEXT, "Inventory")
+                else -> {}
+            }
+            if (action in shown) continue
+            val button = layout[action] ?: continue
+            add(button.label to ButtonMap.label(action, game).removeSuffix(" (hold)"))
+        }
+        add("Left stick" to "Move")
+        // Chocolate Doom is the 1993 game: no looking up or down.
+        add("Right stick" to if (engine == Engine.CHOCOLATE_DOOM) "Turn" else "Turn and look")
         add("Start" to "Game menu")
         add("Select" to "This menu")
     }
 
-    /** The small word under each touch button. Select opens BoomDroid's menu on touch. */
-    fun touchLabels(engine: Engine, game: KnownGame? = null): Map<String, String> = buildMap {
-        if (engine == Engine.RAZE && game != null) {
-            put("A", "Fire"); put("RT", "Fire"); put("LT", secondAttack(game)); put("B", "Use"); put("X", "Jump")
-            put("Y", "Map"); put("LB", "Prev"); put("RB", "Next"); put("Start", "Menu"); put("Select", "BoomDroid")
-            return@buildMap
+    /**
+     * The small word under each touch button: what that button does in the profile's [layout].
+     * Select opens BoomDroid's menu on touch.
+     */
+    fun touchLabels(
+        engine: Engine,
+        game: KnownGame? = null,
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.effective(engine, true, emptyMap()),
+    ): Map<String, String> = buildMap {
+        for ((action, button) in layout) {
+            if (button != null && button.label.length <= 2) put(button.label, ButtonMap.shortLabel(action, game))
         }
-        put("A", "Fire"); put("RT", "Fire"); put("LT", "Run"); put("B", "Use"); put("Y", "Map")
-        put("LB", "Prev"); put("RB", "Next"); put("Start", "Menu"); put("Select", "BoomDroid")
-        if (engine == Engine.UZDOOM) put("X", "Jump")
+        put("Start", "Menu")
+        put("Select", "BoomDroid")
     }
 }

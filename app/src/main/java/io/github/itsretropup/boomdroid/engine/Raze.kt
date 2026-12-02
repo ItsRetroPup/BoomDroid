@@ -37,6 +37,8 @@ object Raze {
         startMap: File? = null,
         smooth: Boolean = false,
         alwaysRun: Boolean = true,
+        /** The profile's controller layout (its Buttons step); empty = BoomDroid's defaults. */
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = emptyMap(),
     ): Intent {
         val engineDir = installEngineFiles(context)
         val configDir = File(root, "configs/raze").apply { mkdirs() }
@@ -69,7 +71,7 @@ object Raze {
             gameFile = if (hasTwin(gameFile, folders)) gameFile.name else gameFile.absolutePath,
             config = config.absolutePath,
             saveDir = saveDir.absolutePath,
-            exec = controlsFile(configDir, game, smooth, alwaysRun).absolutePath,
+            exec = controlsFile(configDir, game, smooth, alwaysRun, layout).absolutePath,
             content = CommandLine.razeContent(mods.map { it.absolutePath }, startMap?.absolutePath),
             extra = extraArgs,
         )
@@ -131,16 +133,19 @@ object Raze {
     )
 
     /**
-     * The controller layout for every Build game, as Raze console commands. One shared layout,
-     * so you learn it once:
-     *   A and RT fire, LT is the second attack (Controls.secondAttack), B uses, X jumps,
-     *   click the right stick to crouch, Y map, LB/RB weapons, D-pad left/right inventory,
-     *   D-pad up uses the item. You always run: no run button.
-     * Raze's names differ from UZDoom's: "+Fire" not "+attack", "+Open" not "+use".
-     * Sticks, Start (game menu) are left to Raze: the left stick moves, the right turns and looks.
+     * The settings and controller layout for a Build game, as Raze console commands. The
+     * buttons are the profile's own (its Buttons step, F1; BoomDroid's defaults are in
+     * ButtonMap): RT fires, LT is the second attack (Controls.secondAttack), A opens, B crouches,
+     * X jumps, Y map, LB/RB weapons, D-pad inventory, use item and turn around.
+     * Sticks and Start (game menu) are left to Raze: the left stick moves, the right turns and looks.
      */
-    fun controls(game: KnownGame, smooth: Boolean = false, alwaysRun: Boolean = true): List<String> {
-        val second = if (Controls.secondAttack(game) == "Quick kick") "+Quick_Kick" else "+Alt_Fire"
+    fun controls(
+        game: KnownGame,
+        smooth: Boolean = false,
+        alwaysRun: Boolean = true,
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = emptyMap(),
+    ): List<String> {
+        val buttons = layout.ifEmpty { ButtonMap.effective(Engine.RAZE, alwaysRun, emptyMap()) }
         return listOf(
             // Always run. With cl_runmode on, "autorun" really means run all the time; with it
             // off, the run button would turn the running *off* when held.
@@ -154,25 +159,9 @@ object Raze {
             // UzDoom.CONSOLE_TEXT for how con_scale works). Raze forgets settings unless it quits
             // cleanly, so like everything here it's applied on every launch.
             "con_scale 6",
-            "bind pad_a +Fire",
-            "bind rtrigger +Fire",
-            "bind ltrigger $second",
-            "bind pad_b +Open",
-            "bind pad_x +Jump",
-            "bind rthumb +Crouch",
-            "bind pad_y togglemap",
-            "bind lshoulder weapprev",
-            "bind rshoulder weapnext",
-            "bind dpadleft invprev",
-            "bind dpadright invnext",
-            "bind dpadup invuse",
-            "bind pad_start menu_main",
-            "bind pad_back togglemap",
             // The backtick key opens the console: BoomDroid's Console button presses it.
             "bind ` toggleconsole",
-            // With always run off, clicking the left stick runs while held (instead of crouching).
-            if (alwaysRun) "bind lthumb +Crouch" else "bind lthumb +Run",
-        )
+        ) + ButtonMap.razeCommands(buttons, game)  // the profile's buttons (see ButtonMap)
     }
 
     /**
@@ -183,9 +172,12 @@ object Raze {
      * (Home button, swiping it away). Applied once, our layout was lost after the first time and
      * Raze's own controller defaults came back, with a fire button that doesn't work.
      */
-    private fun controlsFile(configDir: File, game: KnownGame, smooth: Boolean, alwaysRun: Boolean): File =
+    private fun controlsFile(
+        configDir: File, game: KnownGame, smooth: Boolean, alwaysRun: Boolean,
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?>,
+    ): File =
         File(configDir, "boomdroid-controls.cfg").apply {
-            writeText(controls(game, smooth, alwaysRun).joinToString("\n", postfix = "\n"))
+            writeText(controls(game, smooth, alwaysRun, layout).joinToString("\n", postfix = "\n"))
         }
 
     /** True when another copy of [gameFile] (same name, same size) is somewhere Raze will look. */

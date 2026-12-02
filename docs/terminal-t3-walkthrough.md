@@ -8,7 +8,7 @@ T3 turns T0's test panel into a proper second screen. While you play, the Thor's
   - **Buttons tab:**
     - weapon slots 1 to 7 (Build games also get 8, 9 and 0);
     - **Quick save**, **Load**, **Map**;
-    - **Console** (Cheat codes in Chocolate Doom);
+    - **Console** (in Chocolate Doom it's for cheat codes; the button said Cheat codes before F1);
     - **Game menu**.
   - **Controls tab:** the same controller list as the pause menu.
 - **The keyboard moves down.** Console (from the pause menu or the dashboard) puts T2's keyboard on the whole bottom screen. The pad works exactly as in T2, and touch works too. Select (or a console that closes itself) brings the dashboard back.
@@ -37,7 +37,7 @@ The dashboard's buttons as data, like QuickKeys. Each is a key press the app alr
 | Quick save / Load | F6 / F3, as in the pause menu |
 | Map | Tab, the automap in all three engines |
 | Game menu | Escape |
-| Console / Cheat codes | not a key: it opens BoomDroid's keyboard |
+| Console | not a key: it opens BoomDroid's keyboard |
 
 `DashboardButtonsTest` checks the list.
 

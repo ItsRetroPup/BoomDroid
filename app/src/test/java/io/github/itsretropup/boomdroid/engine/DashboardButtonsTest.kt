@@ -36,8 +36,10 @@ class DashboardButtonsTest {
     }
 
     @Test
-    fun chocolateDoomSaysCheatCodes() {
-        val labels = DashboardButtons.actions(Engine.CHOCOLATE_DOOM).map { it.label }
-        assertEquals(listOf("Quick save", "Load", "Map", "Cheat codes", "Game menu"), labels)
+    fun everyEngineSaysConsole() {
+        for (engine in Engine.entries) {
+            val labels = DashboardButtons.actions(engine).map { it.label }
+            assertEquals(listOf("Quick save", "Load", "Map", "Console", "Game menu"), labels)
+        }
     }
 }

@@ -15,7 +15,7 @@ import android.view.KeyEvent
  *   F6 / F3     quick save / load, as in the pause menu
  *   Tab         the automap in all three engines
  *   Escape      the game's own menu
- * The one exception is Console (Cheat codes in Chocolate Doom), which opens BoomDroid's keyboard
+ * The one exception is Console (in Chocolate Doom, where you type cheat codes), which opens BoomDroid's keyboard
  * the same way the pause-menu button does.
  */
 object DashboardButtons {
@@ -40,7 +40,8 @@ object DashboardButtons {
         Button("Quick save", Action.Key(KeyEvent.KEYCODE_F6)),
         Button("Load", Action.Key(KeyEvent.KEYCODE_F3)),
         Button("Map", Action.Key(KeyEvent.KEYCODE_TAB)),
-        Button(if (engine == Engine.CHOCOLATE_DOOM) "Cheat codes" else "Console", Action.Console),
+        // "Console" in every engine (Alex, F1): in Chocolate Doom it's where you type cheat codes.
+        Button("Console", Action.Console),
         Button("Game menu", Action.Key(KeyEvent.KEYCODE_ESCAPE)),
     )
 }
