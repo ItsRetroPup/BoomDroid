@@ -25,7 +25,9 @@ class ButtonMapTest {
         for (engine in Engine.entries) {
             val d = ButtonMap.defaults(engine)
             assertEquals(PadButton.RT, d[PadAction.FIRE])
-            assertEquals(PadButton.A, d[PadAction.USE])
+            // Wolfenstein 3D is the one exception: Alex approved B for doors there (Wolf plan, Q6).
+            val use = if (engine == Engine.ECWOLF) PadButton.B else PadButton.A
+            assertEquals(use, d[PadAction.USE])
         }
     }
 
