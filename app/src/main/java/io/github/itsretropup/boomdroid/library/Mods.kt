@@ -52,7 +52,14 @@ object Mods {
     val BUILD_EXTENSIONS = setOf("grp", "zip", "pk3", "pk7", "con", "def", "map")
 
     /** The file types a mod for [family] can have. */
-    fun extensionsFor(family: GameFamily): Set<String> = if (family == GameFamily.BUILD) BUILD_EXTENSIONS else EXTENSIONS
+    /** What ECWolf loads: the same packs and WADs as UZDoom, but no DeHackEd patches (those are Doom-only). */
+    val WOLF_EXTENSIONS = EXTENSIONS - PATCHES
+
+    fun extensionsFor(family: GameFamily): Set<String> = when (family) {
+        GameFamily.BUILD -> BUILD_EXTENSIONS
+        GameFamily.WOLF -> WOLF_EXTENSIONS
+        else -> EXTENSIONS
+    }
 
     /** Zip-style packages: only ZDoom-family engines like UZDoom understand them. */
     private val PACKAGES = setOf("pk3", "pk7", "zip")
