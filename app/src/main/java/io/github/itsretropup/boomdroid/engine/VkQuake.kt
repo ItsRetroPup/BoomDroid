@@ -2,6 +2,9 @@ package io.github.itsretropup.boomdroid.engine
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.util.DisplayMetrics
+import android.view.WindowManager
 import io.github.itsretropup.boomdroid.library.KnownGame
 import java.io.File
 
@@ -26,16 +29,34 @@ object VkQuake {
         game: KnownGame? = null,
     ): Intent {
         saveDir.mkdirs()
-        val screen = context.resources.displayMetrics
+        val (screenW, screenH) = fullScreenSize(context)
         val args = arguments(
             baseDir = quakeFolder.absolutePath,
             userDir = saveDir.absolutePath,
             // The real screen size, so Quake draws sharp at the screen's own resolution.
-            width = maxOf(screen.widthPixels, screen.heightPixels),
-            height = minOf(screen.widthPixels, screen.heightPixels),
+            width = maxOf(screenW, screenH),
+            height = minOf(screenW, screenH),
             extra = extraArgs,
         )
         return EngineActivity.intent(context, Engine.VKQUAKE, args, environment(saveDir), title, subtitle, game)
+    }
+
+    /**
+     * The whole screen in pixels, system bars included (1920 x 1080 on the Thor's top screen).
+     * displayMetrics leaves out the navigation bar (1920 x 1025 there), but the game screen hides
+     * the bars and fills everything. vkQuake only starts drawing when its size matches the
+     * screen's exactly, so with 1025 it never drew and crashed on its first water texture.
+     */
+    @Suppress("DEPRECATION")
+    private fun fullScreenSize(context: Context): Pair<Int, Int> {
+        val windows = context.getSystemService(WindowManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windows.maximumWindowMetrics.bounds
+            return bounds.width() to bounds.height()
+        }
+        val real = DisplayMetrics()
+        windows.defaultDisplay.getRealMetrics(real)
+        return real.widthPixels to real.heightPixels
     }
 
     /**
