@@ -174,6 +174,7 @@ dependencies {
     implementation(project(":uzdoom"))                // the UZDoom engine (libuzdoom.so) and its data files
     implementation(project(":raze"))                  // the Raze engine (libraze.so) for the Build games, and its data files
     implementation(project(":ecwolf"))                // the ECWolf engine (libecwolf.so) for the Wolfenstein games, and ecwolf.pk3
+    implementation(project(":vkquake"))               // the vkQuake engine (libvkquake.so) for Quake
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread

@@ -57,6 +57,8 @@ class EngineActivity : BoomSDLActivity() {
         // ECWolf is libecwolf.so from the ecwolf module. Like Chocolate Doom, it plays sound
         // through SDL_mixer (and has network code through SDL_net), so those load first.
         Engine.ECWOLF -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "ecwolf")
+        // vkQuake is libvkquake.so from the vkquake module. It plays sound through SDL itself.
+        Engine.VKQUAKE -> arrayOf("SDL2", "vkquake")
     }
 
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */

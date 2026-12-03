@@ -1,8 +1,10 @@
 package io.github.itsretropup.boomdroid
 
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
@@ -13,11 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.itsretropup.boomdroid.engine.ChocolateDoom
+import io.github.itsretropup.boomdroid.engine.VkQuake
 import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.PadCapture
 import io.github.itsretropup.boomdroid.ui.UiSounds
 import io.github.itsretropup.boomdroid.ui.theme.BoomDroidTheme
+import java.io.File
 
 /**
  * The app's entry point. Android creates this Activity when you open BoomDroid.
@@ -38,6 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         goFullScreen()
         UiSounds.init(this)
+        if (savedInstanceState == null) debugLaunchVkQuake(intent)
         // Only on a fresh start: if Android rebuilds this screen later, the same Intent comes
         // back with it, and the game must not start a second time.
         if (savedInstanceState == null) launchRequest = requestFrom(intent)
@@ -46,6 +52,25 @@ class MainActivity : ComponentActivity() {
                 BoomDroidApp(launchRequest = launchRequest, onLaunchHandled = ::launchHandled)
             }
         }
+    }
+
+    /**
+     * Milestone Q1's test door (see [VkQuake.debugIntent]): starts Quake from a folder, for
+     * testing over adb before the game list knows Quake. Only in debug builds; a normal install
+     * ignores it. Removed in milestone Q2.
+     */
+    private fun debugLaunchVkQuake(intent: Intent?) {
+        if (intent?.action != VkQuake.DEBUG_ACTION) return
+        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val folder = intent.getStringExtra(VkQuake.DEBUG_EXTRA_FOLDER)?.let(::File) ?: return
+        // File work, so off the main thread; the game screen is started back on it.
+        Thread {
+            val engineIntent = VkQuake.debugIntent(this, folder, ChocolateDoom.dataFolder(this))
+            runOnUiThread {
+                if (engineIntent != null) startActivity(engineIntent)
+                else Log.w("BoomDroid", "vkQuake test door: no id1/pak0.pak in $folder")
+            }
+        }.start()
     }
 
     /**

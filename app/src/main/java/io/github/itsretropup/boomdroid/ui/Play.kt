@@ -20,6 +20,7 @@ import io.github.itsretropup.boomdroid.engine.UzDoom
 import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.WolfGames
 import io.github.itsretropup.boomdroid.engine.EcWolf
+import io.github.itsretropup.boomdroid.engine.VkQuake
 import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import kotlinx.coroutines.Dispatchers
@@ -91,6 +92,11 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     smooth = profile.look == 1,
                                     alwaysRun = profile.alwaysRun,
                                     layout = profile.layout(),
+                                )
+                                // Quake joins the game list in milestone Q2. Its folder is the one above id1/.
+                                Engine.VKQUAKE -> VkQuake.prepare(
+                                    context, iwad.parentFile?.parentFile ?: latest.folder, game.saveDir, title, subtitle,
+                                    extraArgs = CommandLine.split(profile.extraArgs), game = profile.game,
                                 )
                                 Engine.ECWOLF -> EcWolf.prepare(
                                     // The game's own folder (the one with VSWAP.WL6), and its ending: "wl6".
