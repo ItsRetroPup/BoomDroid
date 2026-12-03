@@ -14,6 +14,14 @@
  * the player sees the screen (1920 x 1080) whenever Android says the screen is turned 90 or 270
  * degrees. vkQuake then makes a normal landscape swapchain ("not pre-rotated"), and Android's
  * compositor turns the finished pictures onto the panel, as it does for most Android games.
+ *
+ * One more thing follows from that. Each time it shows a picture that isn't pre-rotated on a
+ * turned screen, Android answers "done, but suboptimal" (VK_SUBOPTIMAL_KHR): it means "you could
+ * save the compositor some work". vkQuake takes that answer as "the window changed" and rebuilds
+ * its swapchain and every pipeline, which takes about 4 seconds on the Thor, and then it gets the
+ * same answer again. So it sat on its loading screen forever. While the screen is turned, we pass
+ * that answer on as plain success (vkAcquireNextImageKHR and vkQueuePresentKHR, reached through
+ * vkGetDeviceProcAddr). Real changes still come through as VK_ERROR_OUT_OF_DATE_KHR.
  */
 #include <string.h>
 #include <vulkan/vulkan.h>   /* first, so SDL_vulkan.h uses these definitions */
@@ -22,6 +30,10 @@
 static PFN_vkGetInstanceProcAddr real_lookup;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR real_caps;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR real_caps2;
+static PFN_vkGetDeviceProcAddr real_device_lookup;
+static PFN_vkAcquireNextImageKHR real_acquire;
+static PFN_vkQueuePresentKHR real_present;
+static volatile int screen_turned;   /* the last capabilities said 90 or 270 degrees */
 
 static void swap_extent(VkExtent2D *e)
 {
@@ -30,11 +42,22 @@ static void swap_extent(VkExtent2D *e)
     e->height = w;
 }
 
-/* Turned on its side: show vkQuake the sizes the way the player holds the screen. */
+/*
+ * Turned on its side: show vkQuake the sizes the way the player holds the screen.
+ *
+ * Only when the size Android gives is portrait (taller than wide). BoomDroid's game screen is
+ * always landscape, so a portrait size here is the panel's own way round and needs swapping.
+ * Some devices already give the landscape size along with "turned 90 degrees": the Thor's top
+ * screen says 1920 x 1080 and ROTATE_90. That already matches vkQuake's window, and swapping it
+ * would make the mismatch (and the crash) described above.
+ */
 static void unrotate(VkSurfaceCapabilitiesKHR *caps)
 {
-    if (!(caps->currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)))
+    screen_turned = (caps->currentTransform & (VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR | VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR)) != 0;
+    if (!screen_turned)
         return;
+    if (caps->currentExtent.width != 0xFFFFFFFF && caps->currentExtent.width >= caps->currentExtent.height)
+        return;   /* already landscape */
     if (caps->currentExtent.width != 0xFFFFFFFF)
         swap_extent(&caps->currentExtent);
     swap_extent(&caps->minImageExtent);
@@ -58,6 +81,38 @@ static VKAPI_ATTR VkResult VKAPI_CALL boomdroid_caps2(
     return result;
 }
 
+static VkResult not_suboptimal(VkResult result)
+{
+    return (result == VK_SUBOPTIMAL_KHR && screen_turned) ? VK_SUCCESS : result;
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL boomdroid_acquire(
+    VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore, VkFence fence, uint32_t *index)
+{
+    return not_suboptimal(real_acquire(device, swapchain, timeout, semaphore, fence, index));
+}
+
+static VKAPI_ATTR VkResult VKAPI_CALL boomdroid_present(VkQueue queue, const VkPresentInfoKHR *info)
+{
+    return not_suboptimal(real_present(queue, info));
+}
+
+static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL boomdroid_device_lookup(VkDevice device, const char *name)
+{
+    PFN_vkVoidFunction fn = real_device_lookup(device, name);
+    if (fn == NULL || name == NULL)
+        return fn;
+    if (strcmp(name, "vkAcquireNextImageKHR") == 0) {
+        real_acquire = (PFN_vkAcquireNextImageKHR)fn;
+        return (PFN_vkVoidFunction)boomdroid_acquire;
+    }
+    if (strcmp(name, "vkQueuePresentKHR") == 0) {
+        real_present = (PFN_vkQueuePresentKHR)fn;
+        return (PFN_vkVoidFunction)boomdroid_present;
+    }
+    return fn;
+}
+
 static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL boomdroid_lookup(VkInstance instance, const char *name)
 {
     PFN_vkVoidFunction fn = real_lookup(instance, name);
@@ -70,6 +125,10 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL boomdroid_lookup(VkInstance inst
     if (strcmp(name, "vkGetPhysicalDeviceSurfaceCapabilities2KHR") == 0) {
         real_caps2 = (PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR)fn;
         return (PFN_vkVoidFunction)boomdroid_caps2;
+    }
+    if (strcmp(name, "vkGetDeviceProcAddr") == 0) {
+        real_device_lookup = (PFN_vkGetDeviceProcAddr)fn;
+        return (PFN_vkVoidFunction)boomdroid_device_lookup;
     }
     return fn;
 }
