@@ -72,8 +72,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
-        versionCode = 111  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.11.0-beta.1"  // human-readable version shown to players
+        versionCode = 120  // whole number Android uses to tell which build is newer (old app was < 100)
+        versionName = "0.12.0-beta.1"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket

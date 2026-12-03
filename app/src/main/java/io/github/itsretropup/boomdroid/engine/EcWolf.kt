@@ -36,11 +36,13 @@ object EcWolf {
         alwaysRun: Boolean = true,
         /** 1 to 4 starts a new game on that skill straight away; 0 shows the title screen. */
         skill: Int = 0,
+        /** The profile's Screen option: false = classic status bar, true = full screen. */
+        fullScreen: Boolean = false,
     ): Intent {
         val engineDir = installEngineFiles(context)
         val configDir = File(root, "configs/ecwolf").apply { mkdirs() }
         val config = File(configDir, "ecwolf.cfg")
-        config.writeText(settings(if (config.exists()) config.readText() else "", gameFolder, layout, alwaysRun))
+        config.writeText(settings(if (config.exists()) config.readText() else "", gameFolder, layout, alwaysRun, fullScreen))
 
         saveDir.mkdirs()
         val screen = context.resources.displayMetrics
@@ -99,6 +101,9 @@ object EcWolf {
      *  BaseDataPaths   the folders ECWolf looks in for games: only this game's folder
      *  ShowIWadPicker  0: never ask which game to play (BoomDroid already said, with --data)
      *  AlwaysRun       the profile's "Always run" option
+     *  ViewSize        the profile's Screen option: 20 = the view fills the width above the
+     *                  classic status bar (Alex's default), 21 = full screen with a small HUD.
+     *                  (ECWolf's own default, 19, leaves a border round the view.)
      *  Joystick_...    the profile's buttons (see [buttonSettings])
      */
     fun settings(
@@ -106,12 +111,14 @@ object EcWolf {
         gameFolder: File,
         layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.defaults(Engine.ECWOLF),
         alwaysRun: Boolean = true,
+        fullScreen: Boolean = false,
     ): String = setValues(
         text,
         linkedMapOf(
             "BaseDataPaths" to quoted(gameFolder.absolutePath),
             "ShowIWadPicker" to "0",
             "AlwaysRun" to if (alwaysRun) "1" else "0",
+            "ViewSize" to if (fullScreen) "21" else "20",
         ) + buttonSettings(layout),
     )
 

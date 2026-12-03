@@ -28,7 +28,7 @@ class EcWolfTest {
 
     /** The approved layout: RT fires (43), B opens doors (1), LT runs (41), Y map, LB/RB weapons. */
     @Test fun newSettingsFile() = assertEquals(
-        "BaseDataPaths = \"/b/iwads/Wolfenstein 3D\";\nShowIWadPicker = 0;\nAlwaysRun = 1;\n" +
+        "BaseDataPaths = \"/b/iwads/Wolfenstein 3D\";\nShowIWadPicker = 0;\nAlwaysRun = 1;\nViewSize = 20;\n" +
             "Joystick_Attack = 43;\nJoystick_Use = 1;\nJoystick_Run = 41;\nJoystick_Automap = 3;\n" +
             "Joystick_Prev_Weapon = 9;\nJoystick_Next_Weapon = 10;\nJoystick_Strafe = -1;\n" +
             "Keyboard_Automap = 9;\nKeyboard_Show_Status = -1;\n",

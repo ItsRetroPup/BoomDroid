@@ -710,6 +710,12 @@ private fun OptionsStep(
                 "A to change. A skill skips the title screen and starts the first level straight away.",
                 requester = first, onFocused = { anyFocused = true; confirmDelete = false },
             ) { onChange(draft.copy(skill = (draft.skill.coerceIn(0, 4) + 1) % WOLF_SKILLS.size)) }
+            // Stored in look, like the Build games' Look (one number per profile, its meaning per family).
+            OptionRow(
+                "Screen", if (draft.look == 1) "Full screen" else "Classic status bar",
+                "A to change. Classic: the original face-and-ammo bar. Full screen: a bigger view with a small HUD.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(look = 1 - draft.look)) }
             OptionRow(
                 "Always run", if (draft.alwaysRun) "On" else "Off",
                 "A to change. On: you always run, and holding Run walks.",

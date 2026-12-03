@@ -102,6 +102,7 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     layout = profile.layout(),
                                     alwaysRun = profile.alwaysRun,
                                     skill = profile.skill,
+                                    fullScreen = profile.look == 1,
                                 )
                             }
                         }
