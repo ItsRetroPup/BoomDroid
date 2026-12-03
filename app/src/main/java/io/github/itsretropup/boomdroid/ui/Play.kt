@@ -21,6 +21,7 @@ import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.WolfGames
 import io.github.itsretropup.boomdroid.engine.EcWolf
 import io.github.itsretropup.boomdroid.engine.VkQuake
+import io.github.itsretropup.boomdroid.library.QuakeGames
 import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import kotlinx.coroutines.Dispatchers
@@ -93,9 +94,10 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     alwaysRun = profile.alwaysRun,
                                     layout = profile.layout(),
                                 )
-                                // Quake joins the game list in milestone Q2. Its folder is the one above id1/.
+                                // The Quake folder is the one above id1/ (or above the add-on's folder).
                                 Engine.VKQUAKE -> VkQuake.prepare(
-                                    context, iwad.parentFile?.parentFile ?: latest.folder, game.saveDir, title, subtitle,
+                                    context, QuakeGames.quakeFolder(iwad) ?: latest.folder, game.saveDir, title, subtitle,
+                                    addon = QuakeGames.gameFolderArg(iwad),
                                     extraArgs = CommandLine.split(profile.extraArgs), game = profile.game,
                                 )
                                 Engine.ECWOLF -> EcWolf.prepare(

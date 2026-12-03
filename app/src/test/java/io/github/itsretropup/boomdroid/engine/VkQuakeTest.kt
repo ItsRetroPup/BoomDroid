@@ -1,17 +1,10 @@
 package io.github.itsretropup.boomdroid.engine
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
-import java.io.File
 
-/** Checks vkQuake's command line and how a Quake folder is recognised (see VkQuake). */
+/** Checks vkQuake's command line (see VkQuake). */
 class VkQuakeTest {
-
-    @get:Rule val temp = TemporaryFolder()
 
     @Test fun commandLine() = assertEquals(
         listOf(
@@ -21,12 +14,9 @@ class VkQuakeTest {
         VkQuake.arguments("/b/iwads/Quake", "/b/saves/vkquake/p1", 1920, 1080, extra = listOf("+map", "e1m1")),
     )
 
-    /** Quake is a folder with id1/pak0.pak inside; Steam and GOG spell it in any capitals. */
-    @Test fun recognisesAQuakeFolder() {
-        val quake = temp.newFolder("Quake")
-        File(quake, "ID1").mkdirs()
-        File(quake, "ID1/PAK0.PAK").writeText("")
-        assertTrue(VkQuake.isQuakeFolder(quake))
-        assertFalse(VkQuake.isQuakeFolder(temp.newFolder("Empty")))
-    }
+    /** An add-on plays on top of Quake with -game and its folder's name. */
+    @Test fun addonUsesGame() = assertEquals(
+        listOf("-game", "hipnotic"),
+        VkQuake.arguments("/q", "/s", 1920, 1080, addon = "hipnotic").takeLast(2),
+    )
 }

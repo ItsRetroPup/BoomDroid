@@ -24,7 +24,8 @@ object Library {
             .sortedBy { it.name.lowercase() }
             .mapNotNull { file -> runCatching { WadInspector.identify(file) }.getOrNull()?.let { FoundGame(it, file) } }
         // One card per game: if you have two copies of doom2.wad, the first (by name) wins.
-        return (found + findBuildGames(iwads) + findWolfGames(iwads)).distinctBy { it.game }.sortedBy { it.game.ordinal }
+        return (found + findBuildGames(iwads) + findWolfGames(iwads) + findQuakeGames(iwads))
+            .distinctBy { it.game }.sortedBy { it.game.ordinal }
     }
 
     /** How deep inside iwads/ we look for Build games: iwads/Game/gameroot/classic/SW.GRP is 3 down. */
@@ -97,6 +98,29 @@ object Library {
                 item.file.parentFile?.list().orEmpty().any { it.equals(sibling.name, ignoreCase = true) }
             }
         }
+    }
+
+    /**
+     * The Quake games in [iwads], found by their pak0.pak (see [QuakeGames]), a few levels down
+     * (Steam's 2021 edition is iwads/Quake/rerelease/id1/pak0.pak, 3 down). The copy nearest the
+     * top wins, so the original Quake beats a second copy elsewhere.
+     *
+     * Plain Kotlin with no Android code, so QuakeGamesTest can run it on a computer.
+     */
+    fun findQuakeGames(iwads: File): List<FoundGame> {
+        val found = mutableListOf<Pair<Int, FoundGame>>()   // depth, game
+        fun walk(dir: File, depth: Int) {
+            for (entry in dir.listFiles().orEmpty().sortedBy { it.name.lowercase() }) {
+                when {
+                    entry.name.startsWith(".") -> Unit
+                    entry.isDirectory -> if (depth < BUILD_DEPTH) walk(entry, depth + 1)
+                    entry.isFile && QuakeGames.isMarkerName(entry.name) ->
+                        QuakeGames.identify(entry)?.let { found += depth to FoundGame(it, entry) }
+                }
+            }
+        }
+        walk(iwads, 0)
+        return found.sortedBy { it.first }.map { it.second }.distinctBy { it.game }
     }
 
     /** The Freedoom release inside the APK. Must match freedoomVersion in app/build.gradle.kts. */

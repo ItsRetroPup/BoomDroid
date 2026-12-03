@@ -88,6 +88,8 @@ private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"),
  */
 private fun stepsFor(game: KnownGame): List<EditStep> =
     EditStep.entries.filter { it != EditStep.Engine || game.family == GameFamily.DOOM }
+        // Quake's Mods step (pick one mod folder) comes in milestone Q3.
+        .filter { it != EditStep.Mods || game.family != GameFamily.QUAKE }
 
 private fun nextStep(step: EditStep, game: KnownGame): EditStep =
     stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) + 1) { step } }
@@ -365,7 +367,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.visibleGames.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D, Quake...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
@@ -410,7 +412,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             item(key = "import-folder") {
                 ListRow(
                     title = "+ Add a game folder",
-                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D and the other non-Doom games: the whole folder from GOG or Steam",
+                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D, Quake and the other non-Doom games: the whole folder from GOG or Steam",
                     requester = null,
                     dashed = true,
                     onFocused = { anyFocused = true },
@@ -739,6 +741,7 @@ private fun OptionsStep(
             "Extra arguments", draft.extraArgs, placeholder = when (draft.game.family) {
                 GameFamily.DOOM -> "None (for experts: e.g. -warp 7)"
                 GameFamily.WOLF -> "None (for experts: e.g. --hard)"
+                GameFamily.QUAKE -> "None (for experts: e.g. +skill 2)"
                 else -> "None (for experts: e.g. -nomonsters)"
             },
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
