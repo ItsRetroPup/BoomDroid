@@ -35,6 +35,13 @@ class DashboardButtonsTest {
         assertEquals(Action.Console, actions["Console"])
     }
 
+    /** Wolfenstein 3D's quick save is F8 (its F6 opens the controls menu). */
+    @Test
+    fun ecwolfQuickSavesWithF8() {
+        val actions = DashboardButtons.actions(Engine.ECWOLF).associate { it.label to it.action }
+        assertEquals(Action.Key(KeyEvent.KEYCODE_F8), actions["Quick save"])
+    }
+
     @Test
     fun everyEngineSaysConsole() {
         for (engine in Engine.entries) {

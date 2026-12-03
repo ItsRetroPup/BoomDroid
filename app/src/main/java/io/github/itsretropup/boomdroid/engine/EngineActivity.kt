@@ -116,7 +116,7 @@ class EngineActivity : BoomSDLActivity() {
             controls = Controls.help(engine, game, layout),
             actions = listOf(
                 InGameMenu.Action({ "Resume" }) { closeMenu() },
-                InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F6) },
+                InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(DashboardButtons.quickSaveKey(engine)) },
                 InGameMenu.Action({ "Load a save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F3) },
                 // "Console" everywhere (F1); in Chocolate Doom it's where you type cheat codes.
                 InGameMenu.Action({ "Console" }) { openConsole() },
@@ -268,8 +268,8 @@ class EngineActivity : BoomSDLActivity() {
     }
 
     /**
-     * Presses and releases a keyboard key in the game: F6 is quick save and F3 is the load
-     * menu in both engines. The short gap lets the game, just woken up, see the key go down.
+     * Presses and releases a keyboard key in the game: F6 is quick save (F8 in ECWolf) and F3
+     * is the load menu in every engine. The short gap lets the game, just woken up, see the key go down.
      */
     private fun tapKey(keycode: Int) {
         handler.postDelayed({ onNativeKeyDown(keycode) }, 100)

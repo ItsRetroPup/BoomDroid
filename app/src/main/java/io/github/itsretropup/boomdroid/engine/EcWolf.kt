@@ -127,6 +127,11 @@ object EcWolf {
             "Joystick_Prev_Weapon" to code(ButtonMap.PadAction.PREV_WEAPON),
             "Joystick_Next_Weapon" to code(ButtonMap.PadAction.NEXT_WEAPON),
             "Joystick_Strafe" to "-1",
+            // Tab opens the automap, as in the Doom engines (the dashboard's Map button sends Tab).
+            // ECWolf numbers keys the way SDL 1 did, where Tab is 9. Its own use of Tab, showing
+            // the status bar, moves off it.
+            "Keyboard_Automap" to "9",
+            "Keyboard_Show_Status" to "-1",
         )
     }
 
