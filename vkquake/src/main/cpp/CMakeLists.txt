@@ -48,6 +48,7 @@ add_library(vkquake SHARED
     ${SHADERS}
     ${CMAKE_CURRENT_SOURCE_DIR}/generated/embedded_pak.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_mkdir.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_vulkan.c
 )
 target_include_directories(vkquake PRIVATE
     # Our stand-ins first (see compat/execinfo.h), then vkQuake's own folders.
@@ -78,6 +79,9 @@ target_compile_options(vkquake PRIVATE
 # vkQuake's calls to mkdir go through compat/boomdroid_mkdir.c, which steps over folders Android
 # hides from apps, like /storage/emulated (else -userdir under /storage/emulated/0 fails).
 target_link_options(vkquake PRIVATE -Wl,--wrap=mkdir)
+# vkQuake's Vulkan function lookup goes through compat/boomdroid_vulkan.c, which reports a
+# sideways-mounted screen (the Thor's) the way the player holds it, so vkQuake can draw.
+target_link_options(vkquake PRIVATE -Wl,--wrap=SDL_Vulkan_GetVkGetInstanceProcAddr)
 target_link_libraries(vkquake PRIVATE
     SDL2
     vulkan        # Android's own Vulkan library (part of the system since Android 7)
