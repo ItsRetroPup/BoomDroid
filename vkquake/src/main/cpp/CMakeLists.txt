@@ -47,6 +47,7 @@ add_library(vkquake SHARED
     ${SOURCES}
     ${SHADERS}
     ${CMAKE_CURRENT_SOURCE_DIR}/generated/embedded_pak.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_mkdir.c
 )
 target_include_directories(vkquake PRIVATE
     # Our stand-ins first (see compat/execinfo.h), then vkQuake's own folders.
@@ -74,6 +75,9 @@ target_compile_options(vkquake PRIVATE
     -fno-omit-frame-pointer -fno-common
     -Wno-trigraphs -Wno-unused-function
 )
+# vkQuake's calls to mkdir go through compat/boomdroid_mkdir.c, which steps over folders Android
+# hides from apps, like /storage/emulated (else -userdir under /storage/emulated/0 fails).
+target_link_options(vkquake PRIVATE -Wl,--wrap=mkdir)
 target_link_libraries(vkquake PRIVATE
     SDL2
     vulkan        # Android's own Vulkan library (part of the system since Android 7)
