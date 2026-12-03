@@ -39,4 +39,20 @@ enum class Engine(
         loads = "Loads: GRP, ZIP and PK3 packs",
         bestFor = "Best for: Duke Nukem 3D, Blood, Shadow Warrior and friends",
     ),
+
+    /** The Wolfenstein 3D engine games (Wolfenstein 3D, Spear of Destiny, Super 3D Noah's Ark). */
+    ECWOLF(
+        "ECWolf", "ecwolf",
+        pitch = "Plays the 1992 Wolfenstein 3D engine with widescreen, an automap and controller support.",
+        loads = "Loads: PK3, ZIP and WAD mods",
+        bestFor = "Best for: Wolfenstein 3D, Spear of Destiny, Super 3D Noah's Ark",
+    ),
+    ;
+
+    /**
+     * Whether the engine has a console you can type commands into. UZDoom and Raze do (the
+     * Console button opens it); Chocolate Doom and ECWolf don't, like the original games.
+     * BoomDroid only asks the C code "is the console open?" when this is true.
+     */
+    val hasConsole: Boolean get() = this == UZDOOM || this == RAZE
 }

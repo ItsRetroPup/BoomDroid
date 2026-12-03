@@ -54,6 +54,9 @@ class EngineActivity : BoomSDLActivity() {
         Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
         // Raze is libraze.so from the raze module. It shares SDL2 with the other engines.
         Engine.RAZE -> arrayOf("SDL2", "raze")
+        // ECWolf is libecwolf.so from the ecwolf module. Like Chocolate Doom, it plays sound
+        // through SDL_mixer (and has network code through SDL_net), so those load first.
+        Engine.ECWOLF -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "ecwolf")
     }
 
     /** The words C receives in `main(argc, argv)`, built by [CommandLine]. */
@@ -113,7 +116,7 @@ class EngineActivity : BoomSDLActivity() {
             controls = Controls.help(engine, game, layout),
             actions = listOf(
                 InGameMenu.Action({ "Resume" }) { closeMenu() },
-                InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F6) },
+                InGameMenu.Action({ "Quick save" }) { closeMenu(); tapKey(DashboardButtons.quickSaveKey(engine)) },
                 InGameMenu.Action({ "Load a save" }) { closeMenu(); tapKey(KeyEvent.KEYCODE_F3) },
                 // "Console" everywhere (F1); in Chocolate Doom it's where you type cheat codes.
                 InGameMenu.Action({ "Console" }) { openConsole() },
@@ -265,8 +268,8 @@ class EngineActivity : BoomSDLActivity() {
     }
 
     /**
-     * Presses and releases a keyboard key in the game: F6 is quick save and F3 is the load
-     * menu in both engines. The short gap lets the game, just woken up, see the key go down.
+     * Presses and releases a keyboard key in the game: F6 is quick save (F8 in ECWolf) and F3
+     * is the load menu in every engine. The short gap lets the game, just woken up, see the key go down.
      */
     private fun tapKey(keycode: Int) {
         handler.postDelayed({ onNativeKeyDown(keycode) }, 100)
@@ -310,7 +313,7 @@ class EngineActivity : BoomSDLActivity() {
 
     /** UZDoom and Raze have a real console. Chocolate Doom has none: there you type cheat codes. */
     private val hasConsole: Boolean
-        get() = engine != Engine.CHOCOLATE_DOOM
+        get() = engine.hasConsole
 
     private lateinit var typist: Typist
 

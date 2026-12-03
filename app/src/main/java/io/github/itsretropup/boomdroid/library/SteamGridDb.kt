@@ -40,6 +40,8 @@ object SteamGridDb {
         KnownGame.SHADOW_WARRIOR -> "Shadow Warrior Classic"
         KnownGame.SW_TWIN_DRAGON -> "Shadow Warrior Classic: Twin Dragon"
         KnownGame.SW_WANTON -> "Shadow Warrior Classic: Wanton Destruction"
+        KnownGame.WOLF3D, KnownGame.WOLF3D_SHAREWARE -> "Wolfenstein 3D"
+        KnownGame.SPEAR_DEMO -> "Spear of Destiny"
         else -> game.title
     }
 

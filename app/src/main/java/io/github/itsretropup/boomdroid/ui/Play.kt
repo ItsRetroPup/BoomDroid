@@ -18,6 +18,8 @@ import io.github.itsretropup.boomdroid.engine.Game
 import io.github.itsretropup.boomdroid.engine.Raze
 import io.github.itsretropup.boomdroid.engine.UzDoom
 import io.github.itsretropup.boomdroid.library.GameFamily
+import io.github.itsretropup.boomdroid.library.WolfGames
+import io.github.itsretropup.boomdroid.engine.EcWolf
 import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.ui.components.ToastState
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +91,18 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     smooth = profile.look == 1,
                                     alwaysRun = profile.alwaysRun,
                                     layout = profile.layout(),
+                                )
+                                Engine.ECWOLF -> EcWolf.prepare(
+                                    // The game's own folder (the one with VSWAP.WL6), and its ending: "wl6".
+                                    context, latest.folder, iwad.parentFile ?: latest.folder, WolfGames.dataExtension(iwad),
+                                    game.saveDir, title, subtitle,
+                                    mods = profile.modsToLoad(latest.modsByPath).map { it.file },
+                                    extraArgs = CommandLine.split(profile.extraArgs),
+                                    game = profile.game,
+                                    layout = profile.layout(),
+                                    alwaysRun = profile.alwaysRun,
+                                    skill = profile.skill,
+                                    fullScreen = profile.look == 1,
                                 )
                             }
                         }

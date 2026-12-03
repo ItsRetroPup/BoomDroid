@@ -67,6 +67,10 @@ object ButtonMap {
         Engine.CHOCOLATE_DOOM -> listOf(
             PadAction.FIRE, PadAction.USE, PadAction.RUN, PadAction.AUTOMAP, PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
         )
+        // Wolfenstein 3D: the same short list as 1993 Doom (ECWolf adds the automap).
+        Engine.ECWOLF -> listOf(
+            PadAction.FIRE, PadAction.USE, PadAction.RUN, PadAction.AUTOMAP, PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
+        )
     }
 
     /** An action's name for this game: Build games' second attack is a kick or an alt fire. */
@@ -115,6 +119,16 @@ object ButtonMap {
         Engine.CHOCOLATE_DOOM -> mapOf(
             PadAction.FIRE to PadButton.RT,
             PadAction.USE to PadButton.A,
+            PadAction.RUN to PadButton.LT,
+            PadAction.AUTOMAP to PadButton.Y,
+            PadAction.PREV_WEAPON to PadButton.LB,
+            PadAction.NEXT_WEAPON to PadButton.RB,
+        )
+        // The layout approved in the Wolfenstein plan: B opens doors and secret walls.
+        // (Sent to ECWolf in milestone W3; until then ECWolf uses its own default buttons.)
+        Engine.ECWOLF -> mapOf(
+            PadAction.FIRE to PadButton.RT,
+            PadAction.USE to PadButton.B,
             PadAction.RUN to PadButton.LT,
             PadAction.AUTOMAP to PadButton.Y,
             PadAction.PREV_WEAPON to PadButton.LB,

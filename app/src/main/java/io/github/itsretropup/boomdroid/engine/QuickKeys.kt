@@ -48,6 +48,9 @@ object QuickKeys {
         )
         Engine.RAZE -> console(listOf("god", "noclip", "give all"), listOf("map"))
         Engine.CHOCOLATE_DOOM -> cheats(game)
+        // Wolfenstein 3D has no console and its cheats are held-down key combinations, which
+        // the typing keyboard can't do. Its quick keys come with the controls (milestone W3).
+        Engine.ECWOLF -> emptyList()
     }
 
     /** The same pill for every console command: the label is the command. */

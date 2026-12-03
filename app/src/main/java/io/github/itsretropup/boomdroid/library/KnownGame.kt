@@ -9,11 +9,12 @@ import io.github.itsretropup.boomdroid.engine.Engine
 enum class GameFamily(val heading: String) {
     DOOM("Doom"),
     BUILD("Build"),
+    WOLF("Wolfenstein"),
 }
 
 /**
  * Every base game BoomDroid plays, in the order the game list shows them: the Doom family
- * first, then the Build family.
+ * first, then the Build family, then the Wolfenstein family.
  *
  * Files are recognised by what's inside them (see [WadInspector] and [BuildGames]), not by
  * their names, so a renamed doom2.wad still works. [fileName] is only the usual name, used for
@@ -66,10 +67,25 @@ enum class KnownGame(
     NAPALM("Napalm", "NAM stand-alone", "NAPALM.GRP", "napalm", engines = listOf(Engine.RAZE)),
     WW2GI("WWII GI", "Invasion of Normandy", "WW2GI.GRP", "ww2gi", engines = listOf(Engine.RAZE)),
     PLATOON_LEADER("Platoon Leader", "WWII GI add-on", "PLATOONL.DAT", "platoon-leader", engines = listOf(Engine.RAZE)),
+
+    // --- The Wolfenstein 3D engine games, played in ECWolf. Each is a folder of files sharing
+    // one ending (VSWAP.WL6, GAMEMAPS.WL6...); [fileName] is the one we recognise it by. ---
+    WOLF3D("Wolfenstein 3D", "Get Psyched!", "VSWAP.WL6", "wolf3d", engines = listOf(Engine.ECWOLF)),
+    WOLF3D_SHAREWARE("Wolfenstein 3D shareware", "Episode 1 · Free to try", "VSWAP.WL1", "wolf3d-shareware", engines = listOf(Engine.ECWOLF)),
+    SPEAR("Spear of Destiny", "Operation Spear", "VSWAP.SOD", "spear", engines = listOf(Engine.ECWOLF)),
+    SPEAR_RETURN("Spear: Return to Danger", "Spear of Destiny mission 2", "VSWAP.SD2", "spear-return", engines = listOf(Engine.ECWOLF)),
+    SPEAR_ULTIMATE("Spear: Ultimate Challenge", "Spear of Destiny mission 3", "VSWAP.SD3", "spear-ultimate", engines = listOf(Engine.ECWOLF)),
+    SPEAR_DEMO("Spear of Destiny demo", "Free to try", "VSWAP.SDM", "spear-demo", engines = listOf(Engine.ECWOLF)),
+    NOAH("Super 3D Noah's Ark", "Feed the animals", "VSWAP.N3D", "noah3d", engines = listOf(Engine.ECWOLF)),
     ;
 
     /** Which heading the game is listed under. */
-    val family: GameFamily get() = if (Engine.RAZE in engines) GameFamily.BUILD else GameFamily.DOOM
+    val family: GameFamily
+        get() = when {
+            Engine.RAZE in engines -> GameFamily.BUILD
+            Engine.ECWOLF in engines -> GameFamily.WOLF
+            else -> GameFamily.DOOM
+        }
 
     /**
      * The game an add-on needs next to it (Duke It Out in D.C. needs Duke Nukem 3D's own files),
@@ -84,6 +100,8 @@ enum class KnownGame(
             SW_WANTON, SW_TWIN_DRAGON -> SHADOW_WARRIOR
             REDNECK_ROUTE66 -> REDNECK
             PLATOON_LEADER -> WW2GI
+            // Spear's mission packs only hold new levels: the rest comes from Spear of Destiny itself.
+            SPEAR_RETURN, SPEAR_ULTIMATE -> SPEAR
             else -> null
         }
 }

@@ -66,6 +66,15 @@ object LibraryCards {
         KnownGame.NAPALM -> Color(0xFF6A5A2E) to Color(0xFF201A0B)
         KnownGame.WW2GI -> Color(0xFF455238) to Color(0xFF131810)
         KnownGame.PLATOON_LEADER -> Color(0xFF55553E) to Color(0xFF1A1A10)
+        // Wolfenstein (picked by Alex, Wolf plan Q2): steel blue like Wolf3D's stone walls, deep red
+        // for Spear of Destiny and its missions, green for Noah's Ark.
+        KnownGame.WOLF3D -> Color(0xFF2F5FA8) to Color(0xFF0B1A30)
+        KnownGame.WOLF3D_SHAREWARE -> Color(0xFF2A5290) to Color(0xFF0A172A)
+        KnownGame.SPEAR -> Color(0xFF9C1F1F) to Color(0xFF2A0707)
+        KnownGame.SPEAR_RETURN -> Color(0xFF8A2430) to Color(0xFF26080C)
+        KnownGame.SPEAR_ULTIMATE -> Color(0xFF7A1E3A) to Color(0xFF220810)
+        KnownGame.SPEAR_DEMO -> Color(0xFF8A2A2A) to Color(0xFF260A0A)
+        KnownGame.NOAH -> Color(0xFF4F8A3A) to Color(0xFF14260E)
     }
 
     /**

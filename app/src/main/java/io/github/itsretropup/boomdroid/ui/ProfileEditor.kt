@@ -82,12 +82,12 @@ import java.io.File
 private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"), Mods("Mods"), Options("Options"), Buttons("Buttons"), Art("Box art"), Name("Name") }
 
 /**
- * The steps of the wizard for [game]. A Build game has only one engine (Raze), so choosing it
- * would be a button press with one answer: that step is skipped. (The pills still show
- * "Engine: Raze", so you can see what will run.)
+ * The steps of the wizard for [game]. A Build or Wolfenstein game has only one engine (Raze or
+ * ECWolf), so choosing it would be a button press with one answer: that step is skipped. (The
+ * pills still show "Engine: Raze" or "Engine: ECWolf", so you can see what will run.)
  */
 private fun stepsFor(game: KnownGame): List<EditStep> =
-    EditStep.entries.filter { it != EditStep.Engine || game.family != GameFamily.BUILD }
+    EditStep.entries.filter { it != EditStep.Engine || game.family == GameFamily.DOOM }
 
 private fun nextStep(step: EditStep, game: KnownGame): EditStep =
     stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) + 1) { step } }
@@ -97,6 +97,9 @@ private fun previousStep(step: EditStep, game: KnownGame): EditStep =
 
 /** Doom's five skill levels, for "Start on skill". Index 0 means "show the title screen as usual". */
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
+
+/** Wolfenstein 3D's (and Spear of Destiny's) four skill levels, the same way round. */
+private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", "Don't hurt me.", "Bring 'em on!", "I am Death incarnate!")
 
 /**
  * Create or edit a profile: the home page's "+ New profile" card, and X on a profile card.
@@ -136,7 +139,7 @@ fun ProfileEditor(
     var draft by remember {
         mutableStateOf(
             original ?: (data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1).let { game ->
-                // UZDoom for the Doom family (the modern choice), Raze for a Build game.
+                // UZDoom for the Doom family (the modern choice), Raze for a Build game, ECWolf for Wolfenstein.
                 Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
             },
         )
@@ -362,7 +365,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.visibleGames.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad or add a Build game's folder from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
@@ -407,7 +410,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             item(key = "import-folder") {
                 ListRow(
                     title = "+ Add a game folder",
-                    detail = "Duke Nukem 3D, Blood, Shadow Warrior and the other Build games: the whole folder from GOG or Steam",
+                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D and the other non-Doom games: the whole folder from GOG or Steam",
                     requester = null,
                     dashed = true,
                     onFocused = { anyFocused = true },
@@ -700,6 +703,25 @@ private fun OptionsStep(
                 requester = first, onFocused = { anyFocused = true; confirmDelete = false },
             ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
         }
+        // Wolfenstein: four skills, and Always run (written into ECWolf's settings at each start).
+        if (draft.game.family == GameFamily.WOLF) {
+            OptionRow(
+                "Start on skill", WOLF_SKILLS[draft.skill.coerceIn(0, 4)],
+                "A to change. A skill skips the title screen and starts the first level straight away.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(skill = (draft.skill.coerceIn(0, 4) + 1) % WOLF_SKILLS.size)) }
+            // Stored in look, like the Build games' Look (one number per profile, its meaning per family).
+            OptionRow(
+                "Screen", if (draft.look == 1) "Full screen" else "Classic status bar",
+                "A to change. Classic: the original face-and-ammo bar. Full screen: a bigger view with a small HUD.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(look = 1 - draft.look)) }
+            OptionRow(
+                "Always run", if (draft.alwaysRun) "On" else "Off",
+                "A to change. On: you always run, and holding Run walks.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
+        }
         // Raze can't take a skill from outside (it only asks in its own New Game menu), so Build games have none here.
         if (draft.game.family == GameFamily.BUILD) {
             OptionRow(
@@ -714,7 +736,11 @@ private fun OptionsStep(
             ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
         }
         TextOption(
-            "Extra arguments", draft.extraArgs, placeholder = if (draft.game.family == GameFamily.DOOM) "None (for experts: e.g. -warp 7)" else "None (for experts: e.g. -nomonsters)",
+            "Extra arguments", draft.extraArgs, placeholder = when (draft.game.family) {
+                GameFamily.DOOM -> "None (for experts: e.g. -warp 7)"
+                GameFamily.WOLF -> "None (for experts: e.g. --hard)"
+                else -> "None (for experts: e.g. -nomonsters)"
+            },
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,
             onFocused = { anyFocused = true; confirmDelete = false },
         )

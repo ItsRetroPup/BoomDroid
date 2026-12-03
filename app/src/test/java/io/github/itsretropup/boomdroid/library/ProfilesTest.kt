@@ -41,6 +41,16 @@ class ProfilesTest {
         assertEquals(File("/b/saves/uzdoom/doom2-bbbbbbbb"), mine.saveFolder(root, iwad))
     }
 
+    /** Every Wolfenstein game is found by a file called VSWAP, so its saves use the game's name. */
+    @Test
+    fun wolfensteinSavesAreNamedAfterTheGame() {
+        val wolf = Profile(id = "1ad9abb4-1", game = KnownGame.WOLF3D_SHAREWARE, name = "Wolf", engine = Engine.ECWOLF)
+        assertEquals(
+            File("/b/saves/ecwolf/wolf3d-shareware-1ad9abb4"),
+            wolf.saveFolder(File("/b"), File("/b/iwads/Wolfenstein 3D shareware/VSWAP.WL1")),
+        )
+    }
+
     @Test
     fun onlyModsThatAreOnPresentAndLoadableAreLoaded() {
         val dir = Files.createTempDirectory("mods").toFile()

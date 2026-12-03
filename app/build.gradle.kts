@@ -72,8 +72,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
-        versionCode = 111  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.11.0-beta.1"  // human-readable version shown to players
+        versionCode = 120  // whole number Android uses to tell which build is newer (old app was < 100)
+        versionName = "0.12.0-beta.1"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket
@@ -141,9 +141,13 @@ android {
 
     packaging {
         jniLibs {
-            // The app and the uzdoom and raze modules all build libSDL2.so from the same SDL source
-            // with the same settings (UZDoom and Raze link against it). Keep one copy.
+            // The app and the uzdoom, raze and ecwolf modules all build libSDL2.so from the same SDL
+            // source with the same settings (the engines link against it). Keep one copy.
             pickFirsts += "**/libSDL2.so"
+            // Same for SDL_mixer and SDL_net, which the app (for Chocolate Doom) and the ecwolf
+            // module both build, identically.
+            pickFirsts += "**/libSDL2_mixer.so"
+            pickFirsts += "**/libSDL2_net.so"
         }
     }
 
@@ -169,6 +173,7 @@ kotlin {
 dependencies {
     implementation(project(":uzdoom"))                // the UZDoom engine (libuzdoom.so) and its data files
     implementation(project(":raze"))                  // the Raze engine (libraze.so) for the Build games, and its data files
+    implementation(project(":ecwolf"))                // the ECWolf engine (libecwolf.so) for the Wolfenstein games, and ecwolf.pk3
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread

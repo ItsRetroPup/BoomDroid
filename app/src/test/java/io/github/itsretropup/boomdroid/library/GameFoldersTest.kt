@@ -54,4 +54,18 @@ class GameFoldersTest {
         assertEquals("Shadow Warrior", GameFolders.destinationName("Shadow Warrior/gameroot", "common"))
         assertEquals("Game", GameFolders.destinationName("", "..."))
     }
+
+    /** Steam's Wolfenstein 3D: the game in base/, DOSBox and its settings beside it. */
+    @Test fun steamWolfensteinKeepsBase() {
+        val plans = GameFolders.plan(
+            entries(
+                "dosbox/DOSBox.exe", "dosbox.conf",
+                "base/VSWAP.WL6", "base/GAMEMAPS.WL6", "base/MAPHEAD.WL6", "base/AUDIOT.WL6", "base/WOLF3D.EXE",
+            ),
+            pickedName = "Wolfenstein 3D",
+        )
+        assertEquals(listOf("Wolfenstein 3D"), plans.map { it.destName })   // "base" says nothing
+        assertEquals("base/", plans[0].prefix)
+        assertEquals(5, plans[0].files.size)
+    }
 }
