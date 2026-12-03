@@ -34,6 +34,8 @@ object EcWolf {
         /** The profile's buttons (its Buttons step), written into ECWolf's settings each time. */
         layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.defaults(Engine.ECWOLF),
         alwaysRun: Boolean = true,
+        /** 1 to 4 starts a new game on that skill straight away; 0 shows the title screen. */
+        skill: Int = 0,
     ): Intent {
         val engineDir = installEngineFiles(context)
         val configDir = File(root, "configs/ecwolf").apply { mkdirs() }
@@ -51,6 +53,7 @@ object EcWolf {
             width = maxOf(screen.widthPixels, screen.heightPixels),
             height = minOf(screen.widthPixels, screen.heightPixels),
             mods = mods.map { it.absolutePath },
+            skill = skill,
             extra = extraArgs,
         )
         return EngineActivity.intent(context, Engine.ECWOLF, args, environment(engineDir, configDir), title, subtitle, game)
@@ -65,6 +68,8 @@ object EcWolf {
      *  --savedir  this profile's own saves folder
      *  --fullscreen --res W H   fill the screen at its real resolution
      *  --file     one per mod, in load order (later ones win, as in Doom)
+     *  --skill N --tedlevel MAP01   with a [skill] (1 to 4): skip the title screen and start
+     *             the first level on that skill. ECWolf calls every game's levels MAP01, MAP02...
      */
     fun arguments(
         config: String,
@@ -73,6 +78,7 @@ object EcWolf {
         width: Int,
         height: Int,
         mods: List<String> = emptyList(),
+        skill: Int = 0,
         extra: List<String> = emptyList(),
     ): List<String> = listOf(
         "ecwolf",
@@ -81,7 +87,9 @@ object EcWolf {
         "--savedir", saveDir,
         "--fullscreen",
         "--res", width.toString(), height.toString(),
-    ) + mods.flatMap { listOf("--file", it) } + extra
+    ) + mods.flatMap { listOf("--file", it) } +
+        (if (skill in 1..4) listOf("--skill", skill.toString(), "--tedlevel", "MAP01") else emptyList()) +
+        extra
 
     /**
      * Our settings, written into ECWolf's settings file [text] (its own format: one

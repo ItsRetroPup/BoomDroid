@@ -19,6 +19,13 @@ class EcWolfTest {
         ),
     )
 
+    /** A skill skips the title screen: a new game on MAP01. Without one, nothing is added. */
+    @Test fun skillStartsTheFirstLevel() {
+        val args = EcWolf.arguments("/c", "wl6", "/s", 1920, 1080, skill = 3)
+        assertEquals(listOf("--skill", "3", "--tedlevel", "MAP01"), args.takeLast(4))
+        assertEquals(false, "--skill" in EcWolf.arguments("/c", "wl6", "/s", 1920, 1080))
+    }
+
     /** The approved layout: RT fires (43), B opens doors (1), LT runs (41), Y map, LB/RB weapons. */
     @Test fun newSettingsFile() = assertEquals(
         "BaseDataPaths = \"/b/iwads/Wolfenstein 3D\";\nShowIWadPicker = 0;\nAlwaysRun = 1;\n" +

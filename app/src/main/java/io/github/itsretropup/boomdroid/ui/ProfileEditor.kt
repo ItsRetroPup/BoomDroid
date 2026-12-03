@@ -98,6 +98,9 @@ private fun previousStep(step: EditStep, game: KnownGame): EditStep =
 /** Doom's five skill levels, for "Start on skill". Index 0 means "show the title screen as usual". */
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
 
+/** Wolfenstein 3D's (and Spear of Destiny's) four skill levels, the same way round. */
+private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", "Don't hurt me.", "Bring 'em on!", "I am Death incarnate!")
+
 /**
  * Create or edit a profile: the home page's "+ New profile" card, and X on a profile card.
  * A wizard in seven steps: Game, Engine, Mods (and their order), Options, Buttons, Box art, Name. Start
@@ -699,6 +702,19 @@ private fun OptionsStep(
                 "A to change. A skill skips the title screen and starts a new game straight away.",
                 requester = first, onFocused = { anyFocused = true; confirmDelete = false },
             ) { onChange(draft.copy(skill = (draft.skill + 1) % SKILLS.size)) }
+        }
+        // Wolfenstein: four skills, and Always run (written into ECWolf's settings at each start).
+        if (draft.game.family == GameFamily.WOLF) {
+            OptionRow(
+                "Start on skill", WOLF_SKILLS[draft.skill.coerceIn(0, 4)],
+                "A to change. A skill skips the title screen and starts the first level straight away.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(skill = (draft.skill.coerceIn(0, 4) + 1) % WOLF_SKILLS.size)) }
+            OptionRow(
+                "Always run", if (draft.alwaysRun) "On" else "Off",
+                "A to change. On: you always run, and holding Run walks.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
         }
         // Raze can't take a skill from outside (it only asks in its own New Game menu), so Build games have none here.
         if (draft.game.family == GameFamily.BUILD) {
