@@ -41,6 +41,9 @@ object SteamGridDb {
         KnownGame.SW_TWIN_DRAGON -> "Shadow Warrior Classic: Twin Dragon"
         KnownGame.SW_WANTON -> "Shadow Warrior Classic: Wanton Destruction"
         KnownGame.WOLF3D, KnownGame.WOLF3D_SHAREWARE -> "Wolfenstein 3D"
+        KnownGame.QUAKE, KnownGame.QUAKE_SHAREWARE, KnownGame.QUAKE_2021 -> "Quake"
+        KnownGame.QUAKE_SCOURGE -> "Quake Mission Pack 1: Scourge of Armagon"
+        KnownGame.QUAKE_DISSOLUTION -> "Quake Mission Pack 2: Dissolution of Eternity"
         KnownGame.SPEAR_DEMO -> "Spear of Destiny"
         else -> game.title
     }

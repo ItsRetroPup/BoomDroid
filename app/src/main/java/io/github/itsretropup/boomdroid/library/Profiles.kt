@@ -61,10 +61,10 @@ data class Profile(
      *
      * The folder is named after the game file (DOOM2-1ad9abb4). Wolfenstein games are the
      * exception: every one of them is recognised by a file called VSWAP, so they use the game's
-     * own short name instead (wolf3d-shareware-1ad9abb4).
+     * own short name instead (wolf3d-shareware-1ad9abb4). So does Quake, where every game is a pak0.pak.
      */
     fun saveFolder(root: File, iwad: File): File {
-        val base = if (engine == Engine.ECWOLF) game.folder else iwad.nameWithoutExtension
+        val base = if (engine == Engine.ECWOLF || engine == Engine.VKQUAKE) game.folder else iwad.nameWithoutExtension
         val name = if (starter) base else "$base-${id.take(8)}"
         return File(root, "saves/${engine.folder}/$name")
     }

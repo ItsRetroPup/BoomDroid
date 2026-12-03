@@ -48,11 +48,15 @@ object GameFolders {
         fun nameOf(path: String) = path.substringAfterLast('/')
 
         var markers = entries.filter { BuildGames.isMainFileName(nameOf(it.path)) || WolfGames.isMarkerName(nameOf(it.path)) }
-        if (markers.isEmpty()) markers = entries.filter { BuildGames.isCandidateName(nameOf(it.path)) }
+            .map { dirOf(it.path) }
+        // Quake: its pak0.pak sits in id1/ (or an add-on's folder), and the game folder to copy
+        // is the one above, so the add-ons beside id1/ come too.
+        markers = markers + entries.filter { QuakeGames.isMarkerPath(it.path) }.map { dirOf(dirOf(it.path)) }
+        if (markers.isEmpty()) markers = entries.filter { BuildGames.isCandidateName(nameOf(it.path)) }.map { dirOf(it.path) }
 
         // The nearest-the-top folders win; a folder inside an already chosen one is skipped.
         val roots = mutableListOf<String>()
-        for (dir in markers.map { dirOf(it.path) }.distinct().sortedBy { it.count { c -> c == '/' } + if (it.isEmpty()) -1 else 0 }) {
+        for (dir in markers.distinct().sortedBy { it.count { c -> c == '/' } + if (it.isEmpty()) -1 else 0 }) {
             if (roots.none { root -> root.isEmpty() || dir == root || dir.startsWith("$root/") }) roots += dir
         }
 
@@ -154,7 +158,8 @@ object GameFolders {
             throw e
         }
 
-        val games = folders.flatMap { Library.findBuildGames(it) + Library.findWolfGames(it) }.map { it.game }.distinct()
+        val games = folders.flatMap { Library.findBuildGames(it) + Library.findWolfGames(it) + Library.findQuakeGames(it) }
+            .map { it.game }.distinct()
         // Copied, but nothing in it is a game we know: don't keep 500 MB of something else.
         if (games.isEmpty()) {
             folders.forEach { it.deleteRecursively() }

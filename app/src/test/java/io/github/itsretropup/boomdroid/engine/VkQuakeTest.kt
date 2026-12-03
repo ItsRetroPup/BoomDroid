@@ -1,0 +1,22 @@
+package io.github.itsretropup.boomdroid.engine
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Checks vkQuake's command line (see VkQuake). */
+class VkQuakeTest {
+
+    @Test fun commandLine() = assertEquals(
+        listOf(
+            "vkquake", "-basedir", "/b/iwads/Quake", "-userdir", "/b/saves/vkquake/p1",
+            "-fullscreen", "-width", "1920", "-height", "1080", "+map", "e1m1",
+        ),
+        VkQuake.arguments("/b/iwads/Quake", "/b/saves/vkquake/p1", 1920, 1080, extra = listOf("+map", "e1m1")),
+    )
+
+    /** An add-on plays on top of Quake with -game and its folder's name. */
+    @Test fun addonUsesGame() = assertEquals(
+        listOf("-game", "hipnotic"),
+        VkQuake.arguments("/q", "/s", 1920, 1080, addon = "hipnotic").takeLast(2),
+    )
+}

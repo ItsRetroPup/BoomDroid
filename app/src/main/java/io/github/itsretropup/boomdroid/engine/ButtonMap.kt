@@ -49,6 +49,8 @@ object ButtonMap {
         INV_USE("Use item", "Use item"),
         TURN_AROUND("Turn around", "Turn"),
         CENTER_VIEW("Centre view", "Centre"),
+        SWIM_DOWN("Swim down", "Down"),          // Quake: jump swims up, this swims down
+        SCORES("Show scores", "Scores"),         // Quake has no automap; this shows kills and secrets
     }
 
     /** The actions [engine] has, in the order the Buttons list shows them. */
@@ -70,6 +72,11 @@ object ButtonMap {
         // Wolfenstein 3D: the same short list as 1993 Doom (ECWolf adds the automap).
         Engine.ECWOLF -> listOf(
             PadAction.FIRE, PadAction.USE, PadAction.RUN, PadAction.AUTOMAP, PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
+        )
+        // Quake: no use key (doors open when you walk into them) and no automap.
+        Engine.VKQUAKE -> listOf(
+            PadAction.FIRE, PadAction.JUMP, PadAction.SWIM_DOWN, PadAction.RUN, PadAction.SCORES,
+            PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
         )
     }
 
@@ -131,6 +138,16 @@ object ButtonMap {
             PadAction.USE to PadButton.B,
             PadAction.RUN to PadButton.LT,
             PadAction.AUTOMAP to PadButton.Y,
+            PadAction.PREV_WEAPON to PadButton.LB,
+            PadAction.NEXT_WEAPON to PadButton.RB,
+        )
+        // The layout approved in the Quake plan. (Sent to vkQuake in milestone Q4.)
+        Engine.VKQUAKE -> mapOf(
+            PadAction.FIRE to PadButton.RT,
+            PadAction.JUMP to PadButton.X,
+            PadAction.SWIM_DOWN to PadButton.R_CLICK,
+            PadAction.RUN to PadButton.LT,
+            PadAction.SCORES to PadButton.Y,
             PadAction.PREV_WEAPON to PadButton.LB,
             PadAction.NEXT_WEAPON to PadButton.RB,
         )
