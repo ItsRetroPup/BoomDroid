@@ -50,6 +50,8 @@ add_library(vkquake SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_mkdir.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_stdout.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_console.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_events.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_pipelines.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_vulkan.c
 )
 target_include_directories(vkquake PRIVATE
@@ -84,6 +86,12 @@ target_link_options(vkquake PRIVATE -Wl,--wrap=mkdir)
 # vkQuake's Vulkan function lookup goes through compat/boomdroid_vulkan.c, which reports a
 # sideways-mounted screen (the Thor's) the way the player holds it, so vkQuake can draw.
 target_link_options(vkquake PRIVATE -Wl,--wrap=SDL_Vulkan_GetVkGetInstanceProcAddr)
+# compat/boomdroid_events.c: drops the same-size "size changed" SDL sends when BoomDroid's menu
+# pauses the game, which made vkQuake rebuild its renderer (a 5 s freeze).
+target_link_options(vkquake PRIVATE -Wl,--wrap=SDL_PollEvent)
+# compat/boomdroid_pipelines.c: gives vkQuake's pipelines a cache saved on disk, so rebuilds
+# and later starts don't compile them all again.
+target_link_options(vkquake PRIVATE -Wl,--wrap=vkCreateGraphicsPipelines -Wl,--wrap=vkCreateComputePipelines)
 target_link_libraries(vkquake PRIVATE
     SDL2
     vulkan        # Android's own Vulkan library (part of the system since Android 7)

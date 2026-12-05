@@ -60,7 +60,12 @@ object VkQuake {
             extra = extraArgs,
             mod = mod,
         )
-        return EngineActivity.intent(context, Engine.VKQUAKE, args, environment(saveDir), title, subtitle, game)
+        return EngineActivity.intent(
+            context, Engine.VKQUAKE, args,
+            // Shared by every Quake profile: it only holds GPU recipes, not anything of the game's.
+            environment(saveDir) + ("BOOMDROID_PIPELINE_CACHE" to File(context.cacheDir, "vkquake-pipelines.bin").absolutePath),
+            title, subtitle, game,
+        )
     }
 
     /**
