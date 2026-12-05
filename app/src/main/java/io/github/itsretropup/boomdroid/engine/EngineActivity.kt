@@ -423,7 +423,7 @@ class EngineActivity : BoomSDLActivity() {
                     stopTyping()
                     return
                 }
-                now - consoleOpenedAt > CONSOLE_GIVE_UP_MS -> {
+                now - consoleOpenedAt > (if (engine == Engine.VKQUAKE) QUAKE_CONSOLE_GIVE_UP_MS else CONSOLE_GIVE_UP_MS) -> {
                     Log.w(TAG, "Console never opened")
                     stopTyping()
                     return
@@ -504,6 +504,9 @@ class EngineActivity : BoomSDLActivity() {
         private const val CONSOLE_POLL_MS = 250L
         /** If the console hasn't opened this long after pressing its key, stop waiting. */
         private const val CONSOLE_GIVE_UP_MS = 3_000L
+        // vkQuake can take about 5 s to start drawing again after the menu closes (Q4 test), and
+        // only reads the console key after that.
+        private const val QUAKE_CONSOLE_GIVE_UP_MS = 12_000L
 
         /**
          * Asks UZDoom or Raze whether its console is open (boomdroid_console.cpp). Only call it
