@@ -93,4 +93,10 @@ class QuakeGamesTest {
         assertEquals(listOf("b_shell", "start"), QuakeGames.maps(File(q, "copper")))
         assertEquals(emptyList<String>(), QuakeGames.maps(File(q, "ad")))
     }
+
+    /** BoomDroid's stamp beside id1/ marks the bundled LibreQuake, which otherwise looks like full Quake. */
+    @Test fun libreQuakeByItsStamp() {
+        val q = files(temp.newFolder("LibreQuake"), "id1/pak0.pak", "id1/pak1.pak", QuakeGames.LIBREQUAKE_STAMP)
+        assertEquals(KnownGame.LIBREQUAKE, QuakeGames.identify(File(q, "id1/pak0.pak")))
+    }
 }
