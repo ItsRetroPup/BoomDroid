@@ -40,8 +40,15 @@ object VkQuake {
         saveDir.mkdirs()
         // Quake looks for .cfg files in the folder of the game being played, inside -userdir.
         val gameDir = File(saveDir, mod ?: addon ?: "id1").apply { mkdirs() }
-        File(gameDir, CONFIG).writeText(settings(layout, alwaysRun, smooth))
-        val boot = listOf("+exec", CONFIG) + (if (skill in 1..4) listOf("+skill", (skill - 1).toString()) else emptyList())
+        // The shareware ignores every "+" on the command line (vkQuake only reads them for the
+        // registered game), so the settings, skill and start map go in boomdroid.cfg, and
+        // Quake's own autoexec.cfg runs it. That works for both.
+        File(gameDir, CONFIG).writeText(
+            settings(layout, alwaysRun, smooth) +
+                (if (skill in 1..4) "skill ${skill - 1}\n" else "") +
+                (if (startMap != null) "map $startMap\n" else ""),
+        )
+        File(gameDir, "autoexec.cfg").let { it.writeText(withOurExec(if (it.isFile) it.readText() else "")) }
         val (screenW, screenH) = fullScreenSize(context)
         val args = arguments(
             baseDir = quakeFolder.absolutePath,
@@ -50,9 +57,8 @@ object VkQuake {
             width = maxOf(screenW, screenH),
             height = minOf(screenW, screenH),
             addon = addon,
-            extra = boot + extraArgs,
+            extra = extraArgs,
             mod = mod,
-            startMap = startMap,
         )
         return EngineActivity.intent(context, Engine.VKQUAKE, args, environment(saveDir), title, subtitle, game)
     }
@@ -112,6 +118,15 @@ object VkQuake {
         addon.lowercase() in setOf("hipnotic", "rogue") -> listOf("-" + addon.lowercase(), "-game", mod)
         // dopa and mg1 have no switch of their own: the mod wins.
         else -> listOf("-game", mod)
+    }
+
+    /**
+     * [text] (an autoexec.cfg, maybe your own) with "exec boomdroid.cfg" as its first line.
+     * Anything you wrote there is kept, and runs after BoomDroid's settings.
+     */
+    fun withOurExec(text: String): String {
+        val line = "exec $CONFIG"
+        return if (text.lines().any { it.trim() == line }) text else "$line\n$text"
     }
 
     /** BoomDroid's own settings file, run after Quake's config.cfg so the profile's choices win. */

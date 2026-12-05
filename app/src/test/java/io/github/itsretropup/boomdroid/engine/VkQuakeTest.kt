@@ -43,4 +43,11 @@ class VkQuakeTest {
         assertTrue(lines.indexOf("unbind RTRIGGER") < lines.indexOf("bind RTRIGGER \"+attack\""))
         assertTrue("cl_alwaysrun 1" in lines && "vid_filter 1" in lines)
     }
+
+    /** Our line goes first in autoexec.cfg, once, and your own lines stay. */
+    @Test fun autoexecKeepsYourLines() {
+        assertEquals("exec boomdroid.cfg\n", VkQuake.withOurExec(""))
+        assertEquals("exec boomdroid.cfg\nfov 110\n", VkQuake.withOurExec("fov 110\n"))
+        assertEquals("fov 110\nexec boomdroid.cfg\n", VkQuake.withOurExec("fov 110\nexec boomdroid.cfg\n"))
+    }
 }
