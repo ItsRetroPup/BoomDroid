@@ -31,8 +31,17 @@ object VkQuake {
         game: KnownGame? = null,
         mod: String? = null,
         startMap: String? = null,
+        layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.defaults(Engine.VKQUAKE, true),
+        alwaysRun: Boolean = true,
+        smooth: Boolean = false,
+        /** 0 = leave it to the game; 1 to 4 = Easy, Normal, Hard, Nightmare. */
+        skill: Int = 0,
     ): Intent {
         saveDir.mkdirs()
+        // Quake looks for .cfg files in the folder of the game being played, inside -userdir.
+        val gameDir = File(saveDir, mod ?: addon ?: "id1").apply { mkdirs() }
+        File(gameDir, CONFIG).writeText(settings(layout, alwaysRun, smooth))
+        val boot = listOf("+exec", CONFIG) + (if (skill in 1..4) listOf("+skill", (skill - 1).toString()) else emptyList())
         val (screenW, screenH) = fullScreenSize(context)
         val args = arguments(
             baseDir = quakeFolder.absolutePath,
@@ -41,7 +50,7 @@ object VkQuake {
             width = maxOf(screenW, screenH),
             height = minOf(screenW, screenH),
             addon = addon,
-            extra = extraArgs,
+            extra = boot + extraArgs,
             mod = mod,
             startMap = startMap,
         )
@@ -104,6 +113,51 @@ object VkQuake {
         // dopa and mg1 have no switch of their own: the mod wins.
         else -> listOf("-game", mod)
     }
+
+    /** BoomDroid's own settings file, run after Quake's config.cfg so the profile's choices win. */
+    const val CONFIG = "boomdroid.cfg"
+
+    /**
+     * The profile's buttons and options as Quake console commands.
+     *
+     * Every mappable button is unbound first, so vkQuake's own pad layout can't leave a second
+     * action on a button. Then each action gets its button. Quake's names for pad buttons are
+     * in [PAD_NAMES]; "+attack" means "while held", "impulse 10" is a one-off command.
+     */
+    fun settings(layout: Map<ButtonMap.PadAction, ButtonMap.PadButton?>, alwaysRun: Boolean, smooth: Boolean): String = buildString {
+        appendLine("// Written by BoomDroid at every start from this profile. Change buttons in the profile instead.")
+        for (name in PAD_NAMES.values) appendLine("unbind $name")
+        for ((action, button) in layout) {
+            val command = COMMANDS[action] ?: continue
+            val name = button?.let { PAD_NAMES[it] } ?: continue
+            appendLine("bind $name \"$command\"")
+        }
+        appendLine("cl_alwaysrun ${if (alwaysRun) 1 else 0}")
+        // vkQuake: 1 = classic (sharp pixels), 0 = smooth (filtered).
+        appendLine("vid_filter ${if (smooth) 0 else 1}")
+    }
+
+    /** What each action does in Quake's console language. */
+    private val COMMANDS = mapOf(
+        ButtonMap.PadAction.FIRE to "+attack",
+        ButtonMap.PadAction.JUMP to "+jump",
+        ButtonMap.PadAction.SWIM_DOWN to "+movedown",
+        ButtonMap.PadAction.RUN to "+speed",
+        ButtonMap.PadAction.SCORES to "+showscores",
+        ButtonMap.PadAction.PREV_WEAPON to "impulse 12",
+        ButtonMap.PadAction.NEXT_WEAPON to "impulse 10",
+    )
+
+    /** vkQuake's names for the pad buttons (from its keys.c). */
+    private val PAD_NAMES = mapOf(
+        ButtonMap.PadButton.A to "ABUTTON", ButtonMap.PadButton.B to "BBUTTON",
+        ButtonMap.PadButton.X to "XBUTTON", ButtonMap.PadButton.Y to "YBUTTON",
+        ButtonMap.PadButton.LB to "LSHOULDER", ButtonMap.PadButton.RB to "RSHOULDER",
+        ButtonMap.PadButton.LT to "LTRIGGER", ButtonMap.PadButton.RT to "RTRIGGER",
+        ButtonMap.PadButton.L_CLICK to "LTHUMB", ButtonMap.PadButton.R_CLICK to "RTHUMB",
+        ButtonMap.PadButton.DPAD_UP to "DPAD_UP", ButtonMap.PadButton.DPAD_DOWN to "DPAD_DOWN",
+        ButtonMap.PadButton.DPAD_LEFT to "DPAD_LEFT", ButtonMap.PadButton.DPAD_RIGHT to "DPAD_RIGHT",
+    )
 
     /** The same Linux-PC environment the other engines get, pointed at the profile's folder. */
     private fun environment(saveDir: File): Map<String, String> = mapOf(

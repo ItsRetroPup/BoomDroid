@@ -49,6 +49,7 @@ add_library(vkquake SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/generated/embedded_pak.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_mkdir.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_stdout.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_console.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_vulkan.c
 )
 target_include_directories(vkquake PRIVATE

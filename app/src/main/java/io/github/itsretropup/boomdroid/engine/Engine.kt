@@ -62,5 +62,5 @@ enum class Engine(
      * Console button opens it); Chocolate Doom and ECWolf don't, like the original games.
      * BoomDroid only asks the C code "is the console open?" when this is true.
      */
-    val hasConsole: Boolean get() = this == UZDOOM || this == RAZE
+    val hasConsole: Boolean get() = this == UZDOOM || this == RAZE || this == VKQUAKE
 }

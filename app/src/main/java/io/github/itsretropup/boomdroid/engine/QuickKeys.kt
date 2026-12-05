@@ -51,8 +51,8 @@ object QuickKeys {
         // Wolfenstein 3D has no console and its cheats are held-down key combinations, which
         // the typing keyboard can't do. Its quick keys come with the controls (milestone W3).
         Engine.ECWOLF -> emptyList()
-        // Quake's console and its quick keys come with milestone Q4.
-        Engine.VKQUAKE -> emptyList()
+        // Quake has no "give all": impulse 9 gives every weapon and ammo, impulse 255 quad damage.
+        Engine.VKQUAKE -> console(listOf("god", "noclip", "fly", "notarget", "impulse 9", "impulse 255"), listOf("map", "skill"))
     }
 
     /** The same pill for every console command: the label is the command. */

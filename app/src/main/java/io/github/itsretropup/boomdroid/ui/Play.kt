@@ -103,6 +103,10 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     // The shareware stops with an error on any mod, so never pass one.
                                     mod = profile.quakeMod.takeIf { it.isNotEmpty() && profile.game != KnownGame.QUAKE_SHAREWARE },
                                     startMap = profile.startMap.ifEmpty { null },
+                                    layout = profile.layout(),
+                                    alwaysRun = profile.alwaysRun,
+                                    smooth = profile.look == 1,
+                                    skill = profile.skill,
                                 )
                                 Engine.ECWOLF -> EcWolf.prepare(
                                     // The game's own folder (the one with VSWAP.WL6), and its ending: "wl6".

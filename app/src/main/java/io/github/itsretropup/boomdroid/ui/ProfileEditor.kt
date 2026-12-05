@@ -100,6 +100,7 @@ private fun previousStep(step: EditStep, game: KnownGame): EditStep =
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
 
 /** Wolfenstein 3D's (and Spear of Destiny's) four skill levels, the same way round. */
+private val QUAKE_SKILLS = listOf("As the game asks", "Easy", "Normal", "Hard", "Nightmare")
 private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", "Don't hurt me.", "Bring 'em on!", "I am Death incarnate!")
 
 /**
@@ -819,6 +820,24 @@ private fun OptionsStep(
             OptionRow(
                 "Screen", if (draft.look == 1) "Full screen" else "Classic status bar",
                 "A to change. Classic: the original face-and-ammo bar. Full screen: a bigger view with a small HUD.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(look = 1 - draft.look)) }
+            OptionRow(
+                "Always run", if (draft.alwaysRun) "On" else "Off",
+                "A to change. On: you always run, and holding Run walks.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
+        }
+        // Quake: skill, look and always run, written into boomdroid.cfg / the command line at each start.
+        if (draft.game.family == GameFamily.QUAKE) {
+            OptionRow(
+                "Skill", QUAKE_SKILLS[draft.skill.coerceIn(0, 4)],
+                "A to change. Sets the skill for new games, so the start map's skill halls don't have to.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(skill = (draft.skill.coerceIn(0, 4) + 1) % QUAKE_SKILLS.size)) }
+            OptionRow(
+                "Look", if (draft.look == 1) "Smooth" else "Classic",
+                "A to change. Classic: sharp pixels, as in 1996. Smooth: filtered textures.",
                 onFocused = { anyFocused = true; confirmDelete = false },
             ) { onChange(draft.copy(look = 1 - draft.look)) }
             OptionRow(
