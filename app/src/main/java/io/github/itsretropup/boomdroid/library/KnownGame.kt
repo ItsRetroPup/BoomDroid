@@ -83,6 +83,8 @@ enum class KnownGame(
     // (see QuakeGames); [fileName] says which folder. ---
     QUAKE("Quake", "1996 · All four episodes", "id1/PAK1.PAK", "quake", engines = listOf(Engine.VKQUAKE)),
     QUAKE_2021("Quake (2021 Enhanced)", "The 2021 re-release", "rerelease/id1/PAK0.PAK", "quake-2021", engines = listOf(Engine.VKQUAKE)),
+    // Bundled: copied into iwads/LibreQuake/ on first start (Library.installLibreQuake).
+    LIBREQUAKE("LibreQuake", "Free · bundled", "id1/PAK0.PAK", "librequake", bundled = true, engines = listOf(Engine.VKQUAKE)),
     QUAKE_SHAREWARE("Quake shareware", "Episode 1 · Free to try", "id1/PAK0.PAK", "quake-shareware", engines = listOf(Engine.VKQUAKE)),
     QUAKE_SCOURGE("Scourge of Armagon", "Quake mission pack 1", "hipnotic/PAK0.PAK", "quake-scourge", engines = listOf(Engine.VKQUAKE)),
     QUAKE_DISSOLUTION("Dissolution of Eternity", "Quake mission pack 2", "rogue/PAK0.PAK", "quake-dissolution", engines = listOf(Engine.VKQUAKE)),

@@ -5,13 +5,15 @@ GAME ENGINES
 - UZDoom: GPLv3.
 - Chocolate Doom: GPLv2 or later.
 - ECWolf 1.4.2 (Wolfenstein 3D engine games): built as its GPL edition, GPLv2 or later. Its newer ZDoom-derived parts are BSD-3-clause, and its OPL music emulator is DOSBox's (GPLv2 or later).
+- vkQuake 1.37.0 (Quake engine games): GPLv2 or later. Its music decoder here is stb_vorbis (public domain / MIT, from SDL_mixer).
 - SDL and SDL_mixer: zlib licence. SDL_net: GPLv2 or later.
 - OpenAL Soft and libsndfile: LGPL.
 - ZMusic and its music libraries: GPLv3 and compatible licences.
 
 GAME DATA
 - Freedoom: BSD licence (COPYING.txt travels with it).
-- Doom, Doom II, Final Doom, Heretic, Hexen, Duke Nukem 3D, Blood, Shadow Warrior, PowerSlave, Wolfenstein 3D, Spear of Destiny and the other commercial games belong to their publishers. BoomDroid never includes them. You add your own copies.
+- LibreQuake 0.09-beta (lite): models, textures, sounds and music under the BSD-3-clause licence; its game code (progs.dat) and gfx/pop.lmp under GPLv2. Its licence files and credits are copied with it to iwads/LibreQuake/id1/docs/. Source: github.com/lavenderdotpet/LibreQuake.
+- Doom, Doom II, Final Doom, Heretic, Hexen, Duke Nukem 3D, Blood, Shadow Warrior, PowerSlave, Wolfenstein 3D, Spear of Destiny, Quake and the other commercial games belong to their publishers. BoomDroid never includes them. You add your own copies.
 
 FONTS
 - Inter: SIL Open Font License (OFL-Inter.txt, included).

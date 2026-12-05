@@ -210,9 +210,9 @@ private fun SettingsList(
         )
         Heading("Games")
         SettingRow(
-            label = "Show Freedoom",
+            label = "Show free bundled games",
             value = if (showFreedoom) "On" else "Off",
-            detail = "Off hides Freedoom and its profiles. Nothing is deleted. A to switch",
+            detail = "Off hides Freedoom 1 and 2, LibreQuake and their profiles. Nothing is deleted. A to switch",
             requester = null,
             onFocus = onFocus,
             onSelect = onFreedoom,

@@ -17,7 +17,8 @@ object Library {
 
     fun scan(context: Context, folder: File): List<FoundGame> {
         val iwads = File(folder, "iwads").apply { mkdirs() }
-        for (game in KnownGame.entries.filter { it.bundled }) installBundled(context, iwads, game.fileName)
+        for (game in KnownGame.entries.filter { it.bundled && it.family == GameFamily.DOOM }) installBundled(context, iwads, game.fileName)
+        installLibreQuake(context, iwads)
 
         val found = iwads.listFiles().orEmpty()
             .filter { it.isFile && !it.name.endsWith(".partial") && !it.name.startsWith(".") }
@@ -156,6 +157,36 @@ object Library {
         target.delete()
         if (!partial.renameTo(target)) error("Could not save $fileName")
         stamp.writeText(FREEDOOM_VERSION)
+    }
+
+    /** The LibreQuake release inside the APK. Must match libreQuakeVersion in app/build.gradle.kts. */
+    private const val LIBREQUAKE_VERSION = "0.09-beta"
+
+    /**
+     * Copies the bundled LibreQuake (assets/librequake/id1/...) into iwads/LibreQuake/, the same
+     * way as Freedoom: only when missing or a different release, each file through a .partial
+     * name. The stamp file is also how [QuakeGames] tells LibreQuake from Quake, since both have
+     * id1/pak0.pak and pak1.pak.
+     */
+    private fun installLibreQuake(context: Context, iwads: File) {
+        val root = File(iwads, "LibreQuake")
+        val stamp = File(root, QuakeGames.LIBREQUAKE_STAMP)
+        if (stamp.exists() && stamp.readText().trim() == LIBREQUAKE_VERSION) return
+        if (context.assets.list("librequake").isNullOrEmpty()) return
+        fun copy(asset: String, target: File) {
+            val children = context.assets.list(asset).orEmpty()
+            if (children.isNotEmpty()) {
+                target.mkdirs()
+                for (child in children) copy("$asset/$child", File(target, child))
+                return
+            }
+            val partial = File(target.parentFile, target.name + ".partial")
+            context.assets.open(asset).use { input -> partial.outputStream().use { input.copyTo(it) } }
+            target.delete()
+            if (!partial.renameTo(target)) error("Could not save ${target.name}")
+        }
+        copy("librequake", root)
+        stamp.writeText(LIBREQUAKE_VERSION)
     }
 
     /** The size of a bundled WAD inside the APK, by reading it through (only done once). */

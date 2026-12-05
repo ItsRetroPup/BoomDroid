@@ -79,6 +79,7 @@ object LibraryCards {
         KnownGame.QUAKE -> Color(0xFF7A4E2A) to Color(0xFF22150B)
         KnownGame.QUAKE_2021 -> Color(0xFF8A5630) to Color(0xFF26170C)
         KnownGame.QUAKE_SHAREWARE -> Color(0xFF6A4426) to Color(0xFF1E1309)
+        KnownGame.LIBREQUAKE -> Color(0xFF3E5A6E) to Color(0xFF0F1820)
         KnownGame.QUAKE_SCOURGE -> Color(0xFF5D6B33) to Color(0xFF1A1E0E)
         KnownGame.QUAKE_DISSOLUTION -> Color(0xFF6B3F63) to Color(0xFF1E111B)
         KnownGame.QUAKE_DOPA -> Color(0xFF6E5A3A) to Color(0xFF1F1910)

@@ -51,6 +51,9 @@ object QuakeGames {
     private fun child(dir: File?, name: String): File? =
         dir?.listFiles()?.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
+    /** The file BoomDroid writes beside id1/ when it installs the bundled LibreQuake. */
+    const val LIBREQUAKE_STAMP = ".boomdroid-librequake"
+
     /** The 2021 edition keeps QuakeEX.kpf beside its id1/. */
     private fun is2021(quakeFolder: File?): Boolean = child(quakeFolder, "QuakeEX.kpf")?.isFile == true
 
@@ -62,6 +65,7 @@ object QuakeGames {
         val folder = gameDir.name.lowercase()
         if (folder == BASE) {
             return when {
+                child(quakeFolder, LIBREQUAKE_STAMP)?.isFile == true -> KnownGame.LIBREQUAKE
                 is2021(quakeFolder) -> KnownGame.QUAKE_2021
                 child(gameDir, "pak1.pak")?.isFile == true -> KnownGame.QUAKE
                 else -> KnownGame.QUAKE_SHAREWARE
@@ -70,7 +74,7 @@ object QuakeGames {
         val addon = ADDONS[folder] ?: return null
         // The add-on plays on top of a full Quake in the same place: not the shareware.
         val base = child(child(quakeFolder, BASE), "pak0.pak")?.let(::identify) ?: return null
-        if (base == KnownGame.QUAKE_SHAREWARE) return null
+        if (base == KnownGame.QUAKE_SHAREWARE || base == KnownGame.LIBREQUAKE) return null
         if (addon in ONLY_2021 && base != KnownGame.QUAKE_2021) return null
         return addon
     }
