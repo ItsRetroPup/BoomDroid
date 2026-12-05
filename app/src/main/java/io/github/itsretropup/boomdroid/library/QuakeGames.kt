@@ -104,7 +104,7 @@ object QuakeGames {
             .sortedBy { it.lowercase() }
 
     /**
-     * The maps you can start on in game folder [gameDir]: the loose maps/*.bsp files, by name
+     * The maps you can start on in game folder [gameDir]: the loose .bsp files in maps/, by name
      * without the ending ("start", "e1m1"). Maps packed inside a PAK aren't listed: you can still
      * type "+map name" in the extra arguments.
      */
