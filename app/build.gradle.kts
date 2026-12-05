@@ -208,7 +208,7 @@ android {
             assets.srcDir(freedoomAssetsDir)
             assets.srcDir(libreQuakeAssetsDir)
             // Five sounds missing from LibreQuake 0.09-beta (see src/main/librequake-fixes/README.md).
-            assets.srcDir("src/main/librequake-fixes")
+            assets.srcDir("src/main/librequake-fixes/assets")
         }
     }
 }
