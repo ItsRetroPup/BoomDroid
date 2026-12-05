@@ -160,7 +160,7 @@ object Library {
     }
 
     /** The LibreQuake release inside the APK. Must match libreQuakeVersion in app/build.gradle.kts. */
-    private const val LIBREQUAKE_VERSION = "0.09-beta"
+    private const val LIBREQUAKE_VERSION = "0.09-beta+sounds"  // +sounds: our five fixes, so older copies get them
 
     /**
      * Copies the bundled LibreQuake (assets/librequake/id1/...) into iwads/LibreQuake/, the same
