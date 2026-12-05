@@ -18,6 +18,7 @@ import io.github.itsretropup.boomdroid.engine.Game
 import io.github.itsretropup.boomdroid.engine.Raze
 import io.github.itsretropup.boomdroid.engine.UzDoom
 import io.github.itsretropup.boomdroid.library.GameFamily
+import io.github.itsretropup.boomdroid.library.KnownGame
 import io.github.itsretropup.boomdroid.library.WolfGames
 import io.github.itsretropup.boomdroid.engine.EcWolf
 import io.github.itsretropup.boomdroid.engine.VkQuake
@@ -99,7 +100,8 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     context, QuakeGames.quakeFolder(iwad) ?: latest.folder, game.saveDir, title, subtitle,
                                     addon = QuakeGames.gameFolderArg(iwad),
                                     extraArgs = CommandLine.split(profile.extraArgs), game = profile.game,
-                                    mod = profile.quakeMod.ifEmpty { null },
+                                    // The shareware stops with an error on any mod, so never pass one.
+                                    mod = profile.quakeMod.takeIf { it.isNotEmpty() && profile.game != KnownGame.QUAKE_SHAREWARE },
                                     startMap = profile.startMap.ifEmpty { null },
                                 )
                                 Engine.ECWOLF -> EcWolf.prepare(

@@ -647,6 +647,11 @@ private fun QuakeModsStep(
         else -> gameFile.parentFile
     }
     val maps = remember(mapsFolder) { mapsFolder?.let(QuakeGames::maps).orEmpty() }
+    // The shareware refuses every mod ("You must have the registered version"), so they're shown but can't be picked.
+    val shareware = draft.game == KnownGame.QUAKE_SHAREWARE
+    val rows = listOf("") + mods
+    // The cursor starts on the mod already chosen.
+    val startRow = rows.indexOfFirst { it.equals(draft.quakeMod, ignoreCase = true) }.coerceAtLeast(0)
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -658,18 +663,23 @@ private fun QuakeModsStep(
                 ColumnTitle("Mod", "Quake plays one at a time")
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
                     // "" is no mod: the game as it shipped.
-                    itemsIndexed(listOf("") + mods, key = { _, it -> "mod-$it" }) { index, mod ->
+                    itemsIndexed(rows, key = { _, it -> "mod-$it" }) { index, mod ->
                         val picked = draft.quakeMod.equals(mod, ignoreCase = true)
+                        val blocked = shareware && mod.isNotEmpty()
                         ModRow(
                             number = null,
                             title = (if (picked) "✓ " else "") + mod.ifEmpty { "None" },
-                            detail = if (mod.isEmpty()) "${draft.game.title} as it shipped" else "Folder $mod/ beside id1/",
-                            dim = false,
-                            lifted = picked,
-                            requester = if (index == 0) first else null,
-                            onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Choose"))) },
+                            detail = when {
+                                mod.isEmpty() -> "${draft.game.title} as it shipped"
+                                blocked -> "Needs the full Quake: the shareware can't play mods"
+                                else -> "Folder $mod/ beside id1/"
+                            },
+                            dim = blocked,
+                            lifted = false,
+                            requester = if (index == startRow) first else null,
+                            onFocused = { anyFocused = true; setHints(if (blocked) emptyList() else listOf(Hint("A", "Choose"))) },
                             // A new mod has other maps, so the start map goes back to none.
-                            onSelect = { if (!picked) onChange(draft.copy(quakeMod = mod, startMap = "")) },
+                            onSelect = { if (!picked && !blocked) onChange(draft.copy(quakeMod = mod, startMap = "")) },
                         )
                     }
                     if (mods.isEmpty()) {
@@ -693,7 +703,7 @@ private fun QuakeModsStep(
                             title = "Start on this map",
                             detail = when {
                                 draft.startMap.isNotEmpty() -> "${draft.startMap} · A to change"
-                                maps.isEmpty() -> "None: no loose maps here. Type +map name in Options instead."
+                                maps.isEmpty() -> "None: no loose maps here"
                                 else -> "None: start at the title screen · A to change"
                             },
                             dim = maps.isEmpty() && draft.startMap.isEmpty(),

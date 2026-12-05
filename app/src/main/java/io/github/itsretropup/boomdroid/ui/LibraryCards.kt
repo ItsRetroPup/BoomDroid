@@ -96,7 +96,8 @@ object LibraryCards {
             GameCard(
                 title = profile.name,
                 kicker = "${profile.game.title} · ${profile.engine.displayName}",
-                summary = (if (mods == 0) "No mods" else plural(mods, "mod")) + " · played " + whenPlayed(profile.lastPlayed),
+                // A Quake profile has at most one mod, a folder: show its name.
+                summary = (if (profile.quakeMod.isNotEmpty()) "Mod: ${profile.quakeMod}" else if (mods == 0) "No mods" else plural(mods, "mod")) + " · played " + whenPlayed(profile.lastPlayed),
                 artTop = top, artBottom = bottom,
                 profile = profile,
                 art = Art.forProfile(root, profile.id, art[profile.game]),
