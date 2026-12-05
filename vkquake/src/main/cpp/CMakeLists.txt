@@ -36,7 +36,7 @@ set(SOURCES
     in_sdl3.c keys.c main_sdl.c mathlib.c mdfour.c mem.c menu.c net_dgrm.c net_loop.c net_main.c
     palette.c pr_cmds.c pr_edict.c pr_exec.c pr_ext.c r_alias.c r_brush.c r_part.c r_part_fte.c
     r_sprite.c r_world.c sbar.c snd_codec.c snd_dma.c snd_mem.c snd_mix.c snd_sdl.c snd_sdl3.c
-    snd_umx.c snd_wave.c steam.c strlcat.c strlcpy.c sv_main.c sv_move.c sv_phys.c sv_user.c
+    snd_umx.c snd_vorbis.c snd_wave.c steam.c strlcat.c strlcpy.c sv_main.c sv_move.c sv_phys.c sv_user.c
     sys_sdl.c tasks.c view.c wad.c world.c hash_map.c
     net_bsd.c net_udp.c pl_linux.c sys_sdl_unix.c
 )
