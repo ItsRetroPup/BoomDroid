@@ -377,7 +377,8 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             for ((_, games) in groups) {
                 index++   // the heading
                 val at = games.indexOfFirst { it.game == draft.game }
-                if (at >= 0) { listState.scrollToItem(index + at); break }
+                // One row above the game, so the first game of a family keeps its heading on screen.
+                if (at >= 0) { listState.scrollToItem(index + at - 1); break }
                 index += games.size
             }
         }

@@ -114,6 +114,15 @@ object SteamGridDb {
     fun searchGames(key: String, term: String): List<GameHit> =
         parseGames(get(key, "$BASE/search/autocomplete/${URLEncoder.encode(term, "UTF-8").replace("+", "%20")}"))
 
+    /**
+     * When a hit's name is exactly the search words, keeps only those hits, so "Quake" gives
+     * Quake's covers and not Quake II's. Otherwise keeps every hit, so "plutonia" still finds all.
+     */
+    fun exactFirst(hits: List<GameHit>, term: String): List<GameHit> {
+        val exact = hits.filter { it.name.trim().equals(term.trim(), ignoreCase = true) }
+        return exact.ifEmpty { hits }
+    }
+
     /** The portrait covers of one game on the site (at most one page: about 50). */
     fun covers(key: String, gameId: Int): List<CoverChoice> =
         parseCovers(get(key, "$BASE/grids/game/$gameId?dimensions=600x900&types=static&nsfw=false&humor=false"))
