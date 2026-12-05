@@ -53,6 +53,7 @@ add_library(vkquake SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_events.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_pipelines.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_vulkan.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_vorbisfile.c
 )
 target_include_directories(vkquake PRIVATE
     # Our stand-ins first (see compat/execinfo.h), then vkQuake's own folders.
@@ -61,9 +62,12 @@ target_include_directories(vkquake PRIVATE
     ${VKQ}/mimalloc
     # Newer Vulkan headers than the NDK's: vkQuake 1.37 asks for 1.4.341.
     ${THIRD_PARTY}/Vulkan-Headers/include
+    # stb_vorbis (one-file Ogg decoder) from SDL_mixer, for music: see compat/vorbis/vorbisfile.h.
+    ${THIRD_PARTY}/SDL_mixer/src/codecs
 )
 target_compile_definitions(vkquake PRIVATE
     USE_CODEC_WAVE              # Quake's sound effects are WAV files
+    USE_CODEC_VORBIS            # music/track02.ogg ... (Steam, GOG and 2021 editions)
     _FILE_OFFSET_BITS=64
     _GNU_SOURCE
     # Android's C library has no pthread_setaffinity_np (pinning a thread to one CPU core);
