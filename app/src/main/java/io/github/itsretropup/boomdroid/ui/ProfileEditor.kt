@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -796,7 +798,8 @@ private fun OptionsStep(
     // So does "Reset display settings".
     var confirmReset by remember { mutableStateOf(false) }
 
-    Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Scrolls, so the rows below the screen (Duplicate, Delete) come into view when the cursor reaches them.
+    Column(Modifier.width(860.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }
