@@ -37,11 +37,21 @@ Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-wal
 
 ## Building
 
+You need:
+
+- **A full JDK, version 17 or newer** (the Android Gradle Plugin needs 17+; CI uses Temurin 17,
+  and 21 works too). It must be a JDK, not just a Java runtime (JRE), because Gradle needs the
+  `javac` compiler. Android Studio's bundled JDK is fine. Check with `javac -version`.
+- The Android SDK, with NDK 27.3.13750724 and CMake (Android Studio's SDK Manager installs them).
+
 Open the folder in Android Studio, or from a terminal:
 
-    git submodule update --init   # fetch the engines' source code (SDL, Chocolate Doom, UZDoom, Raze)
-    ./gradlew testDebugUnitTest   # unit tests, on the computer
-    ./gradlew installDebug        # build and install on a connected handheld
+    git submodule update --init --recursive   # fetch the engines' source code (see below)
+    ./gradlew testDebugUnitTest               # unit tests, on the computer
+    ./gradlew installDebug                    # build and install on a connected handheld
+
+`--recursive` matters: SDL_mixer has submodules of its own (the ogg, vorbis, flac, opus and
+mpg123 music codecs), and UZDoom and Raze compile those. Without them their native build fails.
 
 ## Licences
 

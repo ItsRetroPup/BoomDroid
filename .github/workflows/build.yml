@@ -14,6 +14,10 @@ jobs:
     steps:
       - name: Check out the code
         uses: actions/checkout@v4
+        with:
+          # The engines live in submodules, and SDL_mixer's codecs are submodules inside a
+          # submodule, so "recursive" fetches every level. Without it the native build fails.
+          submodules: recursive
 
       - name: Install Java 17
         uses: actions/setup-java@v4

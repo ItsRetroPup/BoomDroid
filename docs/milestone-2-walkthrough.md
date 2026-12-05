@@ -31,7 +31,7 @@ HomeScreen  A on a pin
 
 - **third_party/**: SDL, SDL_mixer, SDL_net and Chocolate Doom, as git submodules. A submodule
   is another project's repository pinned to one exact commit, so we use their code without
-  copying it into ours. Run `git submodule update --init` once after cloning.
+  copying it into ours. Run `git submodule update --init --recursive` once after cloning.
 - **CMakeLists.txt**: the recipe CMake follows to compile the C code into `.so` libraries.
   SDL is the layer between C and Android (window, input, sound). SDL_mixer mixes sound,
   SDL_net is the networking Chocolate Doom expects.
