@@ -27,6 +27,9 @@
 #include <vulkan/vulkan.h>   /* first, so SDL_vulkan.h uses these definitions */
 #include <SDL_vulkan.h>
 
+/* How many times vkQuake has asked for a screen image (read by boomdroid_events.c). */
+volatile unsigned boomdroid_acquire_count;
+
 static PFN_vkGetInstanceProcAddr real_lookup;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR real_caps;
 static PFN_vkGetPhysicalDeviceSurfaceCapabilities2KHR real_caps2;
@@ -89,7 +92,9 @@ static VkResult not_suboptimal(VkResult result)
 static VKAPI_ATTR VkResult VKAPI_CALL boomdroid_acquire(
     VkDevice device, VkSwapchainKHR swapchain, uint64_t timeout, VkSemaphore semaphore, VkFence fence, uint32_t *index)
 {
-    return not_suboptimal(real_acquire(device, swapchain, timeout, semaphore, fence, index));
+    VkResult result = not_suboptimal(real_acquire(device, swapchain, timeout, semaphore, fence, index));
+    boomdroid_acquire_count++;  /* boomdroid_events.c waits for this after the app comes back */
+    return result;
 }
 
 static VKAPI_ATTR VkResult VKAPI_CALL boomdroid_present(VkQueue queue, const VkPresentInfoKHR *info)
