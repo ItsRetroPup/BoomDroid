@@ -81,4 +81,16 @@ class QuakeGamesTest {
         assertEquals("Quake", plans.single().destName)
         assertEquals(4, plans.single().files.size)
     }
+
+    /** Mods are folders beside id1/ with paks, game code or maps; add-ons and empty folders aren't. */
+    @Test fun modFoldersAndMaps() {
+        val q = files(
+            temp.newFolder("QuakeMods"),
+            "id1/pak0.pak", "id1/pak1.pak", "hipnotic/pak0.pak", "ad/pak0.pak", "Quoth/progs.dat",
+            "copper/maps/start.bsp", "copper/maps/b_shell.bsp", "copper/maps/notes.txt", "screenshots/shot.png",
+        )
+        assertEquals(listOf("ad", "copper", "Quoth"), QuakeGames.modFolders(q))
+        assertEquals(listOf("b_shell", "start"), QuakeGames.maps(File(q, "copper")))
+        assertEquals(emptyList<String>(), QuakeGames.maps(File(q, "ad")))
+    }
 }

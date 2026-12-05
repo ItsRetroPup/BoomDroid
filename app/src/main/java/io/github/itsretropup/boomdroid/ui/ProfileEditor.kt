@@ -63,6 +63,7 @@ import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.ModRef
 import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.Profile
+import io.github.itsretropup.boomdroid.library.QuakeGames
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
 import io.github.itsretropup.boomdroid.ui.components.BoxArt
@@ -88,8 +89,6 @@ private enum class EditStep(val label: String) { Game("Game"), Engine("Engine"),
  */
 private fun stepsFor(game: KnownGame): List<EditStep> =
     EditStep.entries.filter { it != EditStep.Engine || game.family == GameFamily.DOOM }
-        // Quake's Mods step (pick one mod folder) comes in milestone Q3.
-        .filter { it != EditStep.Mods || game.family != GameFamily.QUAKE }
 
 private fun nextStep(step: EditStep, game: KnownGame): EditStep =
     stepsFor(game).let { steps -> steps.getOrElse(steps.indexOf(step) + 1) { step } }
@@ -250,7 +249,12 @@ fun ProfileEditor(
                             draft = draft.copy(engine = engine)
                             step = EditStep.Mods
                         }
-                        EditStep.Mods -> ModsStep(
+                        EditStep.Mods -> if (draft.game.family == GameFamily.QUAKE) QuakeModsStep(
+                            draft, data,
+                            onChange = { draft = it },
+                            setHints = { hints = it },
+                            onNext = { step = EditStep.Options },
+                        ) else ModsStep(
                             draft, data, moving, toast, { onImport(draft.game) }, onMoveMod,
                             onChange = { draft = it },
                             onPickUp = { moving = it },
@@ -609,6 +613,94 @@ private fun ModsStep(
                             requester = if (draft.mods.isEmpty() && available.isEmpty() && looseHere.isEmpty() && maps.isEmpty()) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Import"))) },
                             onSelect = onImport,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    FocusOnStart(first, key = Unit) { anyFocused }
+}
+
+/**
+ * Quake's Mods step. Quake plays one mod at a time (a folder beside id1/, like ad/ for Arcane
+ * Dimensions), so this is a pick-one list instead of a load order. Right: the map to start on.
+ */
+@Composable
+private fun QuakeModsStep(
+    draft: Profile,
+    data: AppData,
+    onChange: (Profile) -> Unit,
+    setHints: (List<Hint>) -> Unit,
+    onNext: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    var anyFocused by remember { mutableStateOf(false) }
+    val gameFile = data.games.firstOrNull { it.game == draft.game }?.file
+    val quakeFolder = gameFile?.let(QuakeGames::quakeFolder)
+    // Reading folders is quick, but only redo it when the game changes.
+    val mods = remember(quakeFolder) { quakeFolder?.let(QuakeGames::modFolders).orEmpty() }
+    // The maps of the chosen mod, or of the game itself (id1/, or the add-on's folder).
+    val mapsFolder = when {
+        quakeFolder == null -> null
+        draft.quakeMod.isNotEmpty() -> File(quakeFolder, draft.quakeMod)
+        else -> gameFile.parentFile
+    }
+    val maps = remember(mapsFolder) { mapsFolder?.let(QuakeGames::maps).orEmpty() }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BoomText("Pick a mod", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            NextButton(onNext) { setHints(listOf(Hint("A", "Next step"))) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColumnTitle("Mod", "Quake plays one at a time")
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                    // "" is no mod: the game as it shipped.
+                    itemsIndexed(listOf("") + mods, key = { _, it -> "mod-$it" }) { index, mod ->
+                        val picked = draft.quakeMod.equals(mod, ignoreCase = true)
+                        ModRow(
+                            number = null,
+                            title = (if (picked) "✓ " else "") + mod.ifEmpty { "None" },
+                            detail = if (mod.isEmpty()) "${draft.game.title} as it shipped" else "Folder $mod/ beside id1/",
+                            dim = false,
+                            lifted = picked,
+                            requester = if (index == 0) first else null,
+                            onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Choose"))) },
+                            // A new mod has other maps, so the start map goes back to none.
+                            onSelect = { if (!picked) onChange(draft.copy(quakeMod = mod, startMap = "")) },
+                        )
+                    }
+                    if (mods.isEmpty()) {
+                        item {
+                            BoomText(
+                                "No mods found. Copy a mod's folder (like ad for Arcane Dimensions) next to id1 in your Quake folder.",
+                                size = 16.sp, color = BoomColors.TextDim, maxLines = 3,
+                            )
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColumnTitle("Start on a map", "optional")
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                    item(key = "start-map") {
+                        // A cycles: none, then each map in turn.
+                        val order = listOf("") + maps
+                        ModRow(
+                            number = null,
+                            title = "Start on this map",
+                            detail = when {
+                                draft.startMap.isNotEmpty() -> "${draft.startMap} · A to change"
+                                maps.isEmpty() -> "None: no loose maps here. Type +map name in Options instead."
+                                else -> "None: start at the title screen · A to change"
+                            },
+                            dim = maps.isEmpty() && draft.startMap.isEmpty(),
+                            lifted = false,
+                            requester = null,
+                            onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Next map"))) },
+                            onSelect = { onChange(draft.copy(startMap = order[(order.indexOf(draft.startMap) + 1).mod(order.size)])) },
                         )
                     }
                 }

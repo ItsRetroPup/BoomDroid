@@ -32,7 +32,12 @@ data class Profile(
     val mods: List<ModRef> = emptyList(),
     val skill: Int = 0,
     val extraArgs: String = "",
-    /** Build games: the user map to start on, as a path inside mods/ ("" = start at the title screen). */
+    /** Quake: the mod folder beside id1/ to play ("ad"), or "" for none. Only one at a time. */
+    val quakeMod: String = "",
+    /**
+     * Build games: the user map to start on, as a path inside mods/ ("" = start at the title screen).
+     * Quake: the map's name ("e1m1").
+     */
     val startMap: String = "",
     /** Build games: 0 = Classic (chunky pixels, original palette), 1 = Smooth (filtered textures). */
     val look: Int = 0,

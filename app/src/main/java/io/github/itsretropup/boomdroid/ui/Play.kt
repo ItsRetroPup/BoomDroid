@@ -99,6 +99,8 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                     context, QuakeGames.quakeFolder(iwad) ?: latest.folder, game.saveDir, title, subtitle,
                                     addon = QuakeGames.gameFolderArg(iwad),
                                     extraArgs = CommandLine.split(profile.extraArgs), game = profile.game,
+                                    mod = profile.quakeMod.ifEmpty { null },
+                                    startMap = profile.startMap.ifEmpty { null },
                                 )
                                 Engine.ECWOLF -> EcWolf.prepare(
                                     // The game's own folder (the one with VSWAP.WL6), and its ending: "wl6".

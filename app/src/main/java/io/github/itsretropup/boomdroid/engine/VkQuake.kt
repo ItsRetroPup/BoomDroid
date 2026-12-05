@@ -29,6 +29,8 @@ object VkQuake {
         addon: String? = null,
         extraArgs: List<String> = emptyList(),
         game: KnownGame? = null,
+        mod: String? = null,
+        startMap: String? = null,
     ): Intent {
         saveDir.mkdirs()
         val (screenW, screenH) = fullScreenSize(context)
@@ -40,6 +42,8 @@ object VkQuake {
             height = minOf(screenW, screenH),
             addon = addon,
             extra = extraArgs,
+            mod = mod,
+            startMap = startMap,
         )
         return EngineActivity.intent(context, Engine.VKQUAKE, args, environment(saveDir), title, subtitle, game)
     }
@@ -69,7 +73,10 @@ object VkQuake {
      *  -userdir   this profile's own folder for saves, settings and screenshots. Quake would
      *             otherwise write them into the game folder, shared by every profile.
      *  -fullscreen -width W -height H   fill the screen at its real resolution
-     *  -game      an add-on's folder, played on top of id1/ (Scourge of Armagon is "hipnotic")
+     *  -game      an add-on's folder, played on top of id1/ (Scourge of Armagon is "hipnotic"),
+     *             or the profile's mod folder. Only one -game works, so a mod on top of a mission
+     *             pack uses the pack's own switch instead (-hipnotic or -rogue).
+     *  +map       the level to start on, skipping the title screen and demos
      */
     fun arguments(
         baseDir: String,
@@ -78,6 +85,8 @@ object VkQuake {
         height: Int,
         addon: String? = null,
         extra: List<String> = emptyList(),
+        mod: String? = null,
+        startMap: String? = null,
     ): List<String> = listOf(
         "vkquake",
         "-basedir", baseDir,
@@ -85,7 +94,16 @@ object VkQuake {
         "-fullscreen",
         "-width", width.toString(),
         "-height", height.toString(),
-    ) + (if (addon != null) listOf("-game", addon) else emptyList()) + extra
+    ) + gameSwitches(addon, mod) + (if (startMap != null) listOf("+map", startMap) else emptyList()) + extra
+
+    /** Which -game (and mission pack switch) to pass, as described above [arguments]. */
+    private fun gameSwitches(addon: String?, mod: String?): List<String> = when {
+        mod == null -> if (addon != null) listOf("-game", addon) else emptyList()
+        addon == null -> listOf("-game", mod)
+        addon.lowercase() in setOf("hipnotic", "rogue") -> listOf("-" + addon.lowercase(), "-game", mod)
+        // dopa and mg1 have no switch of their own: the mod wins.
+        else -> listOf("-game", mod)
+    }
 
     /** The same Linux-PC environment the other engines get, pointed at the profile's folder. */
     private fun environment(saveDir: File): Map<String, String> = mapOf(

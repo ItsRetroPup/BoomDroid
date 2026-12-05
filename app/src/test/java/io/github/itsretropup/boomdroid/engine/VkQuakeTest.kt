@@ -19,4 +19,16 @@ class VkQuakeTest {
         listOf("-game", "hipnotic"),
         VkQuake.arguments("/q", "/s", 1920, 1080, addon = "hipnotic").takeLast(2),
     )
+
+    /** A mod and a start map: -game for the mod, then +map. */
+    @Test fun modAndMap() = assertEquals(
+        listOf("-game", "ad", "+map", "ad_start"),
+        VkQuake.arguments("/q", "/s", 1920, 1080, mod = "ad", startMap = "ad_start").takeLast(4),
+    )
+
+    /** A mod on top of a mission pack keeps the pack with its own switch. */
+    @Test fun modOnMissionPack() = assertEquals(
+        listOf("-hipnotic", "-game", "mymod"),
+        VkQuake.arguments("/q", "/s", 1920, 1080, addon = "hipnotic", mod = "mymod").takeLast(3),
+    )
 }

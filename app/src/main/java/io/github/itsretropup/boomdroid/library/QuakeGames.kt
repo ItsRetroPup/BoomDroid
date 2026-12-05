@@ -81,4 +81,36 @@ object QuakeGames {
     /** For an add-on, the folder name vkQuake's -game wants ("hipnotic"); null for Quake itself. */
     fun gameFolderArg(file: File): String? =
         file.parentFile?.name?.takeUnless { it.equals(BASE, ignoreCase = true) }
+
+    /** Folders beside id1/ that are never mods: Quake itself, the add-ons, the 2021 edition's own. */
+    private val NOT_MODS = setOf(BASE, "rerelease") + ADDONS.keys
+
+    /** Whether [dir] looks like a Quake mod: it has PAK or PK3 archives, game code, or maps. */
+    private fun looksLikeMod(dir: File): Boolean = dir.listFiles().orEmpty().any {
+        val name = it.name.lowercase()
+        (it.isFile && (name.endsWith(".pak") || name.endsWith(".pk3") || name == "progs.dat" || name == "qwprogs.dat")) ||
+            (it.isDirectory && name == "maps")
+    }
+
+    /**
+     * The mod folders in [quakeFolder] (the one holding id1/), by name. A Quake mod is a folder
+     * beside id1/, like Arcane Dimensions in Quake/ad/. Only one can play at a time, which is
+     * why Quake's Mods step is a pick-one list.
+     */
+    fun modFolders(quakeFolder: File): List<String> =
+        quakeFolder.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.lowercase() !in NOT_MODS && looksLikeMod(it) }
+            .map { it.name }
+            .sortedBy { it.lowercase() }
+
+    /**
+     * The maps you can start on in game folder [gameDir]: the loose maps/*.bsp files, by name
+     * without the ending ("start", "e1m1"). Maps packed inside a PAK aren't listed: you can still
+     * type "+map name" in the extra arguments.
+     */
+    fun maps(gameDir: File): List<String> =
+        child(gameDir, "maps")?.listFiles().orEmpty()
+            .filter { it.isFile && it.name.lowercase().endsWith(".bsp") }
+            .map { it.name.dropLast(4) }
+            .sortedBy { it.lowercase() }
 }
