@@ -9,7 +9,7 @@ import java.io.File
  * Where a game's box art comes from. Alex's order of preference (28 November):
  *   1. your own image in BoomDroid/art/        (doom2.png, doom2.jpg or doom2.webp: the game's folder name)
  *   2. a cover fetched from SteamGridDB        (kept in art/steamgriddb/, only if you added a key)
- *   3. the art bundled in the app              (Freedoom only: BoomDroid's own originals)
+ *   3. the art bundled in the app              (Freedoom and LibreQuake: BoomDroid's own originals)
  *   4. none: the game shows a name card
  * Putting your own image first means you can always override a wrong or ugly download.
  */
@@ -25,6 +25,13 @@ sealed class ArtSource {
 }
 
 object Art {
+
+    /**
+     * The games that have box art inside the APK (assets/art/<folder>.webp). The games themselves
+     * aren't in the APK any more, but these covers are BoomDroid's own small pictures, so
+     * someone who adds Freedoom or LibreQuake still gets a nice card.
+     */
+    private val BUNDLED = setOf(KnownGame.FREEDOOM1, KnownGame.FREEDOOM2, KnownGame.LIBREQUAKE)
 
     private val EXTENSIONS = listOf("png", "jpg", "jpeg", "webp")
 
@@ -53,11 +60,11 @@ object Art {
         if (yours != null) return ArtSource.OnDisk(yours, yours.lastModified())
         val fetched = fetchedFile(root, game)
         if (fetched.isFile) return ArtSource.OnDisk(fetched, fetched.lastModified())
-        return if (game.bundled) ArtSource.Bundled(game.folder + ".webp") else null
+        return if (game in BUNDLED) ArtSource.Bundled(game.folder + ".webp") else null
     }
 
     /** Games that could use a download: they have no art of their own and nothing bundled. */
-    fun wantsDownload(root: File, game: KnownGame): Boolean = !game.bundled && find(root, game) == null
+    fun wantsDownload(root: File, game: KnownGame): Boolean = game !in BUNDLED && find(root, game) == null
 
     /**
      * Decodes [source] into a bitmap no wider than about [maxWidth] pixels. Cover cards are a

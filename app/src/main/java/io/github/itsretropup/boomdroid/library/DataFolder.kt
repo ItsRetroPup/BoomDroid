@@ -8,7 +8,7 @@ import java.io.File
  * The BoomDroid folder: one folder holding everything you add or make, so you can copy files
  * in from a computer and back them up in one go. The setup wizard asks where it lives.
  *
- *   iwads/    game files (doom2.wad...). Freedoom is copied here for you.
+ *   iwads/    game files (doom2.wad...). BoomDroid ships none: you add your own.
  *   mods/     WADs, PK3s and .deh patches (milestone 5)
  *   saves/    saved games, one folder per engine and game
  *   configs/  the engines' settings files

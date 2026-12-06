@@ -8,7 +8,7 @@ kotlin = "2.2.0"
 coreKtx = "1.16.0"
 activityCompose = "1.10.1"
 composeBom = "2025.06.00"      # "Bill of materials": picks matching versions for all Compose libraries
-coroutines = "1.10.2"          # Kotlin coroutines: easy background work (copying Freedoom)
+coroutines = "1.10.2"          # Kotlin coroutines: easy background work (scanning, copying files)
 serialization = "1.9.0"       # kotlinx.serialization: turns Kotlin classes into JSON and back (profiles.json)
 junit = "4.13.2"               # unit tests that run on your computer, no handheld needed
 

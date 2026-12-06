@@ -71,7 +71,7 @@ private enum class Step(val label: String) { Welcome("Welcome"), Access("File ac
  *   2. File access switch on "All files access" (the engines open files by path)
  *   3. Folder      where the BoomDroid folder lives: internal storage, SD card, or any folder
  *   4. Box art     an optional SteamGridDB key, so covers can be fetched (can be skipped)
- *   5. Scan        create the folders, copy Freedoom in, find your games
+ *   5. Scan        create the folders, find your games
  *
  * A goes forward, B goes back a step. [onDone] is called after the scan, and BoomDroidApp
  * then shows the tabs. Steps are kept in one `step` value; changing it swaps what's shown.
@@ -348,7 +348,8 @@ private fun ArtStep(onTyping: (Boolean) -> Unit, onNext: () -> Unit) {
 
 /**
  * Creates nothing new itself (the Folder step made the folders); it runs the library scan,
- * which copies Freedoom in and finds your games, then lists what it found.
+ * which finds your games, then lists what it found. BoomDroid ships no games, so on a fresh
+ * folder it finds none and says where to put them.
  */
 @Composable
 private fun ScanStep(onDone: () -> Unit) {
@@ -357,8 +358,8 @@ private fun ScanStep(onDone: () -> Unit) {
     var failed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         val folder = DataFolder.get(context) ?: return@LaunchedEffect
-        // Off the main thread: copying Freedoom (about 57 MB) takes a few seconds.
-        runCatching { withContext(Dispatchers.IO) { Library.scan(context, folder) } }
+        // Off the main thread: the scan reads files, and a big folder takes a moment.
+        runCatching { withContext(Dispatchers.IO) { Library.scan(folder) } }
             .onSuccess { found = it }
             .onFailure { failed = it.message ?: "Scan failed" }
     }
@@ -366,12 +367,11 @@ private fun ScanStep(onDone: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             failed != null -> Title("Something went wrong", failed!!)
-            games == null -> Title("Getting things ready…", "Copying Freedoom into your folder and looking for games.")
+            games == null -> Title("Getting things ready…", "Looking for games in your folder.")
             else -> {
-                val yours = games.count { !it.game.bundled }
                 Title(
-                    if (yours == 0) "Freedoom is ready to play" else "Found ${games.size} games",
-                    if (yours == 0) "Copy your game files (doom2.wad, heretic.wad, hexen.wad, strife1.wad, chex.wad and so on, or a Build game's whole folder such as Blood) into ${DataFolder.get(context)?.path}/iwads and they'll appear next time you open BoomDroid."
+                    when (games.size) { 0 -> "No games yet"; 1 -> "Found 1 game"; else -> "Found ${games.size} games" },
+                    if (games.isEmpty()) "Copy your game files (doom2.wad, heretic.wad and so on, free ones like freedoom2.wad, or a whole game folder such as Blood, Wolfenstein 3D or Quake) into ${DataFolder.get(context)?.path}/iwads and they'll appear next time you open BoomDroid."
                     else "More can go in ${DataFolder.get(context)?.path}/iwads at any time.",
                 )
                 Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -387,7 +387,7 @@ private fun ScanStep(onDone: () -> Unit) {
                         )
                     }
                 }
-                WizardButton("Start playing", Modifier.padding(top = 26.dp), onDone)
+                WizardButton(if (games.isEmpty()) "Continue" else "Start playing", Modifier.padding(top = 26.dp), onDone)
             }
         }
     }

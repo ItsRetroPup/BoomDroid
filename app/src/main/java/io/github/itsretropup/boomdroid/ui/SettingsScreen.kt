@@ -38,7 +38,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.DataFolder
-import io.github.itsretropup.boomdroid.library.FreedoomSetting
 import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.SteamGridDb
@@ -59,7 +58,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings, opened with Start. For now it has one setting, the BoomDroid folder; milestone 7
- * fills in the rest (Freedoom on/off, touch controls, sounds...).
+ * fills in the rest (touch controls, sounds...).
  *
  * Changing the folder has three stages, kept in one [Stage] value:
  *   List     the settings themselves
@@ -81,8 +80,6 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     var typing by remember { mutableStateOf(false) }
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
     var sounds by remember { mutableStateOf(UiSounds.enabled) }
-    var showFreedoom by remember { mutableStateOf(FreedoomSetting.shown(context)) }
-    var showLibreQuake by remember { mutableStateOf(FreedoomSetting.libreQuakeShown(context)) }
     // Read fresh each time Settings opens: a game may have changed it (see SecondScreenSetting).
     // null on devices without a second screen, where the row isn't shown.
     var secondScreen by remember {
@@ -112,10 +109,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
-                        folder, message, apiKey, sounds, showFreedoom,
-                        onFreedoom = { showFreedoom = !showFreedoom; FreedoomSetting.setShown(context, showFreedoom) },
-                        showLibreQuake = showLibreQuake,
-                        onLibreQuake = { showLibreQuake = !showLibreQuake; FreedoomSetting.setLibreQuakeShown(context, showLibreQuake) },
+                        folder, message, apiKey, sounds,
                         secondScreen = secondScreen,
                         onSecondScreen = {
                             val on = secondScreen != true
@@ -186,10 +180,6 @@ private fun SettingsList(
     message: String?,
     apiKey: String,
     sounds: Boolean,
-    showFreedoom: Boolean,
-    onFreedoom: () -> Unit,
-    showLibreQuake: Boolean,
-    onLibreQuake: () -> Unit,
     secondScreen: Boolean?,
     onSecondScreen: () -> Unit,
     onChangeFolder: () -> Unit,
@@ -212,23 +202,6 @@ private fun SettingsList(
             requester = first,
             onFocus = onFocus,
             onSelect = onChangeFolder,
-        )
-        Heading("Games")
-        SettingRow(
-            label = "Show Freedoom",
-            value = if (showFreedoom) "On" else "Off",
-            detail = "Off hides Freedoom and its profiles. Nothing is deleted. A to switch",
-            requester = null,
-            onFocus = onFocus,
-            onSelect = onFreedoom,
-        )
-        SettingRow(
-            label = "Show LibreQuake",
-            value = if (showLibreQuake) "On" else "Off",
-            detail = "Off hides LibreQuake and its profiles. Nothing is deleted. A to switch",
-            requester = null,
-            onFocus = onFocus,
-            onSelect = onLibreQuake,
         )
         if (secondScreen != null) {
             Heading("Second screen")
@@ -260,7 +233,7 @@ private fun SettingsList(
         SettingRow(
             label = "Licences",
             value = "",
-            detail = "Raze and the Build licence, the other engines, fonts and Freedoom",
+            detail = "Raze and the Build licence, the other engines and fonts",
             requester = null,
             onFocus = onFocus,
             onSelect = onLicences,

@@ -142,7 +142,7 @@ fun ProfileEditor(
 ) {
     var draft by remember {
         mutableStateOf(
-            original ?: (data.visibleGames.firstOrNull()?.game ?: KnownGame.FREEDOOM1).let { game ->
+            original ?: (data.games.firstOrNull()?.game ?: KnownGame.DOOM2).let { game ->
                 // UZDoom for the Doom family (the modern choice), Raze for a Build game, ECWolf for Wolfenstein.
                 Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
             },
@@ -369,11 +369,11 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     var anyFocused by remember { mutableStateOf(false) }
     // The games under their family's heading, in the order of the families. A family nobody has a game of is left out.
     val groups = GameFamily.entries
-        .map { family -> family to data.visibleGames.filter { it.game.family == family } }
+        .map { family -> family to data.games.filter { it.game.family == family } }
         .filter { it.second.isNotEmpty() }
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
-        if (data.visibleGames.isEmpty()) {
+        if (data.games.isEmpty()) {
             BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D, Quake...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
@@ -411,7 +411,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
                 ListRow(
                     title = "+ Import a game file",
                     detail = "Doom, Heretic and the like: one WAD file, copied into your BoomDroid folder",
-                    requester = if (data.visibleGames.isEmpty()) first else null,
+                    requester = if (data.games.isEmpty()) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
                     onSelect = onImport,

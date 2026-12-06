@@ -112,7 +112,7 @@ object UzDoom {
     /**
      * Copies the APK's assets/uzdoom/ folder (uzdoom.pk3, game_support.pk3 and friends, the
      * soundfont and FM synth banks, about 20 MB) into the app's private storage, where C can open
-     * them. Same reason, and same "only after an app update" rule, as the Freedoom copy.
+     * them. Only copied again after an app update.
      */
     private fun installEngineFiles(context: Context): File {
         val target = File(context.filesDir, "uzdoom")
