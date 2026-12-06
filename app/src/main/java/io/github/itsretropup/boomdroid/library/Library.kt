@@ -15,7 +15,15 @@ data class FoundGame(val game: KnownGame, val file: File)
  */
 object Library {
 
-    fun scan(context: Context, folder: File): List<FoundGame> {
+    /**
+     * One scan at a time. A scan that copies LibreQuake takes a while; if BoomDroid resumes
+     * meanwhile, a second scan used to start copying the same files at the same time, the two
+     * tripped over each other's .partial files, and Home stayed on "Getting your library
+     * ready" (Q5 test). Now the second one waits, then finds everything already in place.
+     */
+    fun scan(context: Context, folder: File): List<FoundGame> = synchronized(this) { scanNow(context, folder) }
+
+    private fun scanNow(context: Context, folder: File): List<FoundGame> {
         val iwads = File(folder, "iwads").apply { mkdirs() }
         for (game in KnownGame.entries.filter { it.bundled && it.family == GameFamily.DOOM }) installBundled(context, iwads, game.fileName)
         installLibreQuake(context, iwads)
