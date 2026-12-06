@@ -51,8 +51,22 @@ object QuakeGames {
     private fun child(dir: File?, name: String): File? =
         dir?.listFiles()?.firstOrNull { it.name.equals(name, ignoreCase = true) }
 
-    /** The file BoomDroid writes beside id1/ when it installs the bundled LibreQuake. */
+    /**
+     * How we tell LibreQuake from Quake: both have id1/pak0.pak and pak1.pak, but only
+     * LibreQuake's id1/docs/ has this file (it's in every LibreQuake release zip).
+     */
+    private const val LIBREQUAKE_DOC = "README-IMPORTANT-LICENCE-INFO"
+
+    /**
+     * The file older BoomDroid versions wrote beside id1/ when they copied in the LibreQuake that
+     * used to come with the app. Still checked, so a copy made back then keeps its name.
+     */
     const val LIBREQUAKE_STAMP = ".boomdroid-librequake"
+
+    /** Whether the game folder [id1] (and the folder above it) is LibreQuake's. */
+    private fun isLibreQuake(id1: File, quakeFolder: File?): Boolean =
+        child(quakeFolder, LIBREQUAKE_STAMP)?.isFile == true ||
+            child(child(id1, "docs"), LIBREQUAKE_DOC)?.isFile == true
 
     /** The 2021 edition keeps QuakeEX.kpf beside its id1/. */
     private fun is2021(quakeFolder: File?): Boolean = child(quakeFolder, "QuakeEX.kpf")?.isFile == true
@@ -65,7 +79,7 @@ object QuakeGames {
         val folder = gameDir.name.lowercase()
         if (folder == BASE) {
             return when {
-                child(quakeFolder, LIBREQUAKE_STAMP)?.isFile == true -> KnownGame.LIBREQUAKE
+                isLibreQuake(gameDir, quakeFolder) -> KnownGame.LIBREQUAKE
                 is2021(quakeFolder) -> KnownGame.QUAKE_2021
                 child(gameDir, "pak1.pak")?.isFile == true -> KnownGame.QUAKE
                 else -> KnownGame.QUAKE_SHAREWARE

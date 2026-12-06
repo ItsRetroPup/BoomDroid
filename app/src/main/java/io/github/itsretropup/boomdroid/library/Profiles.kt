@@ -94,8 +94,8 @@ data class ProfileBook(
         else copy(profiles = profiles + profile)
 
     /**
-     * Puts the profiles named in [ids] in that order. The ones not named (Freedoom's, while it's
-     * hidden) stay exactly where they were: the named ones just take the named slots among
+     * Puts the profiles named in [ids] in that order. The ones not named
+     * stay exactly where they were: the named ones just take the named slots among
      * themselves, in the new order.
      */
     fun reordered(ids: List<String>): ProfileBook {

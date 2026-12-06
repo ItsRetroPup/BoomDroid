@@ -19,7 +19,7 @@ enum class GameFamily(val heading: String) {
  *
  * Files are recognised by what's inside them (see [WadInspector] and [BuildGames]), not by
  * their names, so a renamed doom2.wad still works. [fileName] is only the usual name, used for
- * messages and for the copies of Freedoom we make.
+ * messages.
  *
  * An enum class is a fixed list: each value carries its own data, and the compiler knows them all.
  */
@@ -30,8 +30,6 @@ enum class KnownGame(
     val fileName: String,
     /** Its own folder inside mods/ ("doom2" = mods/doom2). */
     val folder: String,
-    /** Freedoom is free to share, so it ships inside the APK. */
-    val bundled: Boolean = false,
     /**
      * The engines that can run it, best first. Chocolate Doom only plays the Doom family (Doom,
      * Doom II, Final Doom); Heretic, Hexen, Strife and Chex Quest need UZDoom; the Build games
@@ -47,8 +45,9 @@ enum class KnownGame(
     HEXEN("Hexen", "Beyond Heretic", "hexen.wad", "hexen", engines = listOf(Engine.UZDOOM)),
     STRIFE("Strife", "Quest for the Sigil", "strife1.wad", "strife", engines = listOf(Engine.UZDOOM)),
     CHEX("Chex Quest", "Eat your greens", "chex.wad", "chex", engines = listOf(Engine.UZDOOM)),
-    FREEDOOM1("Freedoom 1", "Free · bundled", "freedoom1.wad", "freedoom1", bundled = true),
-    FREEDOOM2("Freedoom 2", "Free · bundled", "freedoom2.wad", "freedoom2", bundled = true),
+    // Free games: BoomDroid doesn't ship them, but knows them when you add their files.
+    FREEDOOM1("Freedoom 1", "Free game · Phase 1", "freedoom1.wad", "freedoom1"),
+    FREEDOOM2("Freedoom 2", "Free game · Phase 2", "freedoom2.wad", "freedoom2"),
 
     // --- The Build engine games, played in Raze. Each add-on follows its main game. ---
     DUKE3D("Duke Nukem 3D", "Come get some", "DUKE3D.GRP", "duke3d", engines = listOf(Engine.RAZE)),
@@ -83,8 +82,8 @@ enum class KnownGame(
     // (see QuakeGames); [fileName] says which folder. ---
     QUAKE("Quake", "1996 · All four episodes", "id1/PAK1.PAK", "quake", engines = listOf(Engine.VKQUAKE)),
     QUAKE_2021("Quake (2021 Enhanced)", "The 2021 re-release", "rerelease/id1/PAK0.PAK", "quake-2021", engines = listOf(Engine.VKQUAKE)),
-    // Bundled: copied into iwads/LibreQuake/ on first start (Library.installLibreQuake).
-    LIBREQUAKE("LibreQuake", "Free · bundled", "id1/PAK0.PAK", "librequake", bundled = true, engines = listOf(Engine.VKQUAKE)),
+    // A free game: not shipped with BoomDroid, known by its docs (see QuakeGames.identify).
+    LIBREQUAKE("LibreQuake", "Free game", "id1/PAK0.PAK", "librequake", engines = listOf(Engine.VKQUAKE)),
     QUAKE_SHAREWARE("Quake shareware", "Episode 1 · Free to try", "id1/PAK0.PAK", "quake-shareware", engines = listOf(Engine.VKQUAKE)),
     QUAKE_SCOURGE("Scourge of Armagon", "Quake mission pack 1", "hipnotic/PAK0.PAK", "quake-scourge", engines = listOf(Engine.VKQUAKE)),
     QUAKE_DISSOLUTION("Dissolution of Eternity", "Quake mission pack 2", "rogue/PAK0.PAK", "quake-dissolution", engines = listOf(Engine.VKQUAKE)),

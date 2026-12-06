@@ -77,8 +77,8 @@ object FolderMover {
             partial.delete()
             error("Couldn't save ${target.path}")
         }
-        // Keep the original's date. The library uses Freedoom's date to tell whether it needs
-        // copying out of the app again, so a "new" date would make it copy for nothing.
+        // Keep the original's date, so a moved file looks the same as before (tools that sort or
+        // compare by date, such as a file manager, aren't confused).
         target.setLastModified(source.lastModified())
         source.delete()
     }

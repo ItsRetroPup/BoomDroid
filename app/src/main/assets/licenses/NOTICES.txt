@@ -11,8 +11,8 @@ GAME ENGINES
 - ZMusic and its music libraries: GPLv3 and compatible licences.
 
 GAME DATA
-- Freedoom: BSD licence (COPYING.txt travels with it).
-- LibreQuake 0.09-beta (lite): models, textures, sounds and music under the BSD-3-clause licence; its game code (progs.dat) and gfx/pop.lmp under GPLv2. Its licence files and credits are copied with it to iwads/LibreQuake/id1/docs/. Source: github.com/lavenderdotpet/LibreQuake.
+- BoomDroid includes no game data. Free games such as Freedoom (BSD licence) and LibreQuake (BSD-3-clause, game code GPLv2) are recognised when you add them, and come with their own licence files.
+- The Freedoom and LibreQuake box art in BoomDroid is BoomDroid's own original artwork.
 - Doom, Doom II, Final Doom, Heretic, Hexen, Duke Nukem 3D, Blood, Shadow Warrior, PowerSlave, Wolfenstein 3D, Spear of Destiny, Quake and the other commercial games belong to their publishers. BoomDroid never includes them. You add your own copies.
 
 FONTS

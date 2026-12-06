@@ -4,8 +4,10 @@ An open-source Android launcher for Doom, Doom mods and Build engine games (Duke
 Shadow Warrior, PowerSlave and more), built for retro handhelds such as the AYN Thor, AYN Odin and
 Retroid Pocket Duo. Controller-first, console-style, with mod support.
 
-BoomDroid will ship with [Freedoom](https://freedoom.github.io/). Commercial games (Doom, Doom II,
-Final Doom, Duke Nukem 3D, Blood...) are never included: you add your own copies of the game files.
+BoomDroid ships with no games. You add your own copies of the game files: commercial games
+(Doom, Doom II, Final Doom, Duke Nukem 3D, Blood, Quake...) or free ones such as
+[Freedoom](https://freedoom.github.io/) and [LibreQuake](https://github.com/lavenderdotpet/LibreQuake),
+which BoomDroid recognises (and has box art for) but no longer bundles in the APK.
 
 ## Status: fresh start
 
@@ -23,7 +25,7 @@ git history before this restart.
 | 5 | Game hubs, profiles and mods | Done (PR #15) |
 | 6 | Box art, menu sounds, polish | Done (PR #16) |
 | 6b | Profile library: home page of profile cards, wizard, reordering with Y | Done (PRs #17, #20) |
-| 7 | Settings, Show Freedoom switch | Done (PR #18) |
+| 7 | Settings, Show Freedoom switch (switch removed in 0.13.1: Freedoom is no longer bundled) | Done (PR #18) |
 | 7b | Heretic, Hexen, Strife, Chex Quest (UZDoom); launching profiles from other apps ([how](docs/launching-from-other-apps.md)) | Done (PRs #19, #20) |
 | 8 | v0.9 beta release | Done |
 | R1-R5 | Build engine games with Raze: engine, game folder import, play and saves, one controller layout, mods and options ([R1](docs/raze-r1-walkthrough.md), [R2](docs/raze-r2-walkthrough.md), [R3](docs/raze-r3-walkthrough.md), [R4](docs/raze-r4-walkthrough.md), [R5](docs/raze-r5-walkthrough.md)) | Done (PR #22) |
@@ -57,5 +59,4 @@ mpg123 music codecs), and UZDoom and Raze compile those. Without them their nati
 
 BoomDroid is GPLv3 (see LICENSE). The interface font Inter is
 under the SIL Open Font License (copies in `app/src/main/assets/licenses`). Chocolate Doom and
-SDL_net are GPLv2+, Raze (the Build engine games) is GPLv2 with its Build engine code under the Build licence (free distribution only, so BoomDroid must stay free; `BUILDLIC.TXT` is in `app/src/main/assets/licenses` and in the app under Settings > Licences), UZDoom is GPLv3, OpenAL Soft and libsndfile are LGPL, SDL and SDL_mixer are zlib-licensed, and Freedoom is BSD-licensed (its
-COPYING.txt is packed into the APK next to the WADs).
+SDL_net are GPLv2+, Raze (the Build engine games) is GPLv2 with its Build engine code under the Build licence (free distribution only, so BoomDroid must stay free; `BUILDLIC.TXT` is in `app/src/main/assets/licenses` and in the app under Settings > Licences), UZDoom is GPLv3, OpenAL Soft and libsndfile are LGPL, SDL and SDL_mixer are zlib-licensed. No game data is packed into the APK.

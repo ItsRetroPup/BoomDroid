@@ -8,7 +8,7 @@ local.properties
 .idea/
 *.iml
 .DS_Store
-# Files the build downloads (Freedoom), kept between clean builds.
+# Older builds downloaded Freedoom and LibreQuake here. Still ignored in case an old copy is left.
 .downloads/
 # Native build output (C/C++ engines, from milestone 2 onward).
 .cxx/

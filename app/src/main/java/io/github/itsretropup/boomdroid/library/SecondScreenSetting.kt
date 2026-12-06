@@ -12,7 +12,7 @@ import java.io.File
  * (the AYN Thor's) while a game runs. On by default. You can flip it in two places: Settings in
  * the launcher, and the pause menu during a game.
  *
- * Why a one-line file and not SharedPreferences, like FreedoomSetting? The game runs in its own
+ * Why a one-line file and not SharedPreferences, like the other small settings? The game runs in its own
  * process (":engine"), separate from the launcher. SharedPreferences keeps a copy of the values
  * in each process's memory, and doesn't reliably tell one process when the other changes them,
  * so the launcher could keep showing the old value after you changed it in a game. A tiny file

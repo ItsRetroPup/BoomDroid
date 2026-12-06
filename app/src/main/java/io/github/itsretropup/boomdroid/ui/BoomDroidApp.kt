@@ -135,7 +135,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         // inside it. runCatching catches every exception, so it caught that one too and showed
         // "Couldn't read your BoomDroid folder: StandaloneCoroutine was cancelled". A cancelled
         // scan isn't an error: the newer scan is already on its way, so we pass it on and stop.
-        val result = runCatching { withContext(Dispatchers.IO) { AppData.load(context, here) } }
+        val result = runCatching { withContext(Dispatchers.IO) { AppData.load(here) } }
             .onSuccess { data = it }
             .onFailure {
                 if (it is CancellationException) throw it
@@ -149,7 +149,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     }
 
     // Box art from SteamGridDB, only if you added a key in Settings. It fetches covers for games
-    // that have none (your own images and the bundled Freedoom art count as "have one"), once per
+    // that have none (your own images and the bundled Freedoom and LibreQuake art count as "have one"), once per
     // game per run, so a game the site doesn't know isn't asked about again every time.
     var artTried by remember { mutableStateOf(setOf<KnownGame>()) }
     val artKey = SteamGridDb.savedKey(context)
@@ -413,7 +413,7 @@ private fun Launcher(
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 HomeScreen(
-                    remember(data) { LibraryCards.profiles(data.visibleProfiles, data.art, data.folder) },
+                    remember(data) { LibraryCards.profiles(data.book.profiles, data.art, data.folder) },
                     startAt = startAt,
                     onCursor = onCursor,
                     onGlow = { glow = it },
