@@ -1,154 +1,133 @@
 # BoomDroid
 
-BoomDroid is a free, open-source Android launcher for classic first-person shooters, made for
-retro handhelds such as the AYN Thor, AYN Odin and Retroid Pocket Duo. It plays Doom and its
-cousins, the Build engine games (Duke Nukem 3D, Blood, Shadow Warrior...), Wolfenstein 3D and
-Quake, all from one console-style library you drive with the controller.
+BoomDroid is a free, open-source Android launcher for classic 1990s shooters, made for retro
+handhelds with built-in controllers. It looks and works like a games console dashboard: every
+way you like to play a game is a **profile**, shown as a card with box art on the home screen,
+and you drive the whole thing with the controller.
 
-BoomDroid ships with no games. You bring your own game files (from the original discs, Steam or
-GOG, or free games such as Freedoom), and BoomDroid recognises them, gives each a card with box
-art, and starts it in the right engine with your mods.
+Under the hood it runs five well-known open-source engines, compiled into the app:
 
-**Latest release:** [0.13.1-beta.1](https://github.com/ItsRetroPup/BoomDroid/releases/tag/v0.13.1-beta.1)
-(pre-release). arm64 handhelds with Android 10 or newer. It has only been tested on the AYN Thor
-so far.
+| Engine | Plays |
+| --- | --- |
+| **Chocolate Doom** | Doom, Doom II and Final Doom exactly as they played in 1993 |
+| **UZDoom** | The whole Doom family with a modern renderer, plus Heretic, Hexen, Strife and Chex Quest, and big gameplay mods |
+| **Raze** | The Build engine games: Duke Nukem 3D, Blood, Shadow Warrior, Redneck Rampage, PowerSlave and more |
+| **ECWolf** | Wolfenstein 3D, Spear of Destiny and Super 3D Noah's Ark |
+| **vkQuake** | Quake and its mission packs, drawn with Vulkan |
+
+**BoomDroid includes no games.** You add your own copies of the game files (from Steam, GOG, old
+CDs...) or free games such as [Freedoom](https://freedoom.github.io/) and
+[LibreQuake](https://github.com/lavenderdotpet/LibreQuake). A future setup step will offer the
+free games and official shareware as optional downloads.
+
+Status: **beta**. It is tested on the **AYN Thor**. Other Android 10+ arm64 handhelds (Retroid
+Pocket, AYN Odin...) should work but haven't been tested yet.
 
 ## What it does
 
-- **One library for four engine families.** BoomDroid includes five engines and picks the
-  right one for each game:
-  [UZDoom](https://github.com/UZDoom/UZDoom) and [Chocolate Doom](https://www.chocolate-doom.org/)
-  for the Doom engine games, [Raze](https://github.com/ZDoom/Raze) for the Build engine games,
-  [ECWolf](https://maniacsvault.net/ecwolf/) for Wolfenstein 3D and
-  [vkQuake](https://github.com/Novum/vkQuake) for Quake.
-- **Games are recognised by what's inside them, not their file names.** A renamed `doom2.wad`
-  still works, and Steam and GOG folders can be added whole.
-- **Profiles.** A profile is a game, an engine and a set of mods, with its own button mapping
-  and saves. The home screen is a library of profile cards that you can reorder.
-- **Mods.** Each game has its own folder of mods. Pick and order them per profile. Quake
-  mods (such as Arcane Dimensions) are picked one at a time, with an optional start map.
-- **Built for handhelds.** Everything works with the controller. Press Select in a game to open
-  BoomDroid's pause menu, which has a console with an on-screen keyboard and quick keys for
-  common commands and cheats. On the AYN Thor, the bottom screen can show a dashboard and
-  keyboard while you play.
-- **Launch from other apps.** Front-ends can start a BoomDroid profile directly
+- **Profile library.** Each profile picks a game, an engine (where there's a choice), mods,
+  options, buttons, box art and a name. Two profiles of the same game, say "Doom II classic" and
+  "Doom II with Brutal Doom", are two cards. Press Y on a card to move it.
+- **Mods.** Each game has its own folder for mods (`mods/doom2/` and so on). BoomDroid checks
+  each mod and greys out the ones the chosen engine can't load, for example PK3 files in
+  Chocolate Doom. Quake mods are game folders (like Arcane Dimensions), picked one at a time,
+  with an optional start map.
+- **Controller first.** Sensible button layouts per game family, which you can change for each
+  profile. Select opens BoomDroid's own pause menu in any game: quick save, load a save, the
+  console, touch controls, and quit. An on-screen keyboard you drive with the controller
+  types console commands and cheats.
+- **AYN Thor second screen.** On the Thor, the bottom screen can show a dashboard and a
+  keyboard while you play (switch it in Settings or the pause menu).
+- **Box art.** Use your own image, or add a free [SteamGridDB](https://www.steamgriddb.com/)
+  API key and pick covers from inside the app. Without either, a card shows the game's name.
+- **One BoomDroid folder.** The setup wizard asks where it lives (internal storage, SD card or
+  any folder; you can move it later in Settings). Games, mods, saves, settings and art all live
+  there, and files you import from elsewhere are copied in.
+- **Launch from other apps.** Frontends such as ES-DE or Daijishō can start a profile directly
   ([how](docs/launching-from-other-apps.md)).
 
 ## Compatible games
 
-You need your own copy of each game. A first-run setup wizard asks where your BoomDroid folder
-goes. Put game files in its `iwads/` folder (or import them in the app), and mods in `mods/`.
+BoomDroid recognises games by what's inside the files, not by their names, so a renamed file
+still works. Everything below comes from the detection code in
+[`KnownGame.kt`](app/src/main/java/io/github/itsretropup/boomdroid/library/KnownGame.kt) and the
+files next to it.
 
-### Doom engine games (UZDoom, Chocolate Doom)
+### Doom family (single IWAD files)
 
-BoomDroid reads a WAD's contents to tell these games apart, so any release works: the
-original DOS versions, Steam, GOG and the 2024 re-release.
-
-| Game | Usual file (IWAD) | Engines |
+| Game | Usual file | Engines |
 | --- | --- | --- |
-| Doom (shareware, registered and The Ultimate Doom) | `doom.wad` (shareware: `doom1.wad`) | UZDoom, Chocolate Doom |
-| Doom II: Hell on Earth | `doom2.wad` | UZDoom, Chocolate Doom |
-| Final Doom: TNT: Evilution | `tnt.wad` | UZDoom, Chocolate Doom |
-| Final Doom: The Plutonia Experiment | `plutonia.wad` | UZDoom, Chocolate Doom |
+| Doom (shareware, registered, The Ultimate Doom, and the 2024 re-release) | `doom.wad` / `doom1.wad` | Chocolate Doom, UZDoom |
+| Doom II: Hell on Earth | `doom2.wad` | Chocolate Doom, UZDoom |
+| Final Doom: TNT: Evilution | `tnt.wad` | Chocolate Doom, UZDoom |
+| Final Doom: The Plutonia Experiment | `plutonia.wad` | Chocolate Doom, UZDoom |
+| Freedoom: Phase 1 (free) | `freedoom1.wad` | Chocolate Doom, UZDoom |
+| Freedoom: Phase 2 (free) | `freedoom2.wad` | Chocolate Doom, UZDoom |
 | Heretic | `heretic.wad` | UZDoom |
 | Hexen | `hexen.wad` | UZDoom |
-| Strife (original and Veteran Edition) | `strife1.wad` | UZDoom |
-| Chex Quest (1 and 3) | `chex.wad`, `chex3.wad` | UZDoom |
-| [Freedoom](https://freedoom.github.io/) Phase 1 and Phase 2 (free) | `freedoom1.wad`, `freedoom2.wad` | UZDoom, Chocolate Doom |
+| Strife (original and Veteran Edition; `voices.wad` is picked up when it's beside it) | `strife1.wad` | UZDoom |
+| Chex Quest (1 and 3) | `chex.wad` | UZDoom |
 
-Mods: `.wad`, `.pk3`, `.pk7`, `.zip`, and DeHackEd patches (`.deh`, `.bex`). PK3 and other
-UZDoom-only mods are flagged when a profile uses Chocolate Doom.
+Doom mods: `.wad`, `.pk3`, `.pk7`, `.zip`, and DeHackEd patches (`.deh`, `.bex`). Chocolate Doom
+loads only classic WADs and DeHackEd patches; UZDoom loads all of them.
 
-### Build engine games (Raze)
+### Build engine games (whole game folders, played in Raze)
 
-Add the whole game folder. BoomDroid checks the main file's size and CRC32 against Raze's own
-list of releases, so Steam, GOG, Atomic, World Tour and shareware versions are all recognised.
-Add-ons are listed when their main game is there too.
+Raze checks the exact release of each main file (its size and CRC32), and BoomDroid uses the same
+list. Add-ons appear only when their main game is there too, because they need its files.
 
-| Game | Main file |
+| Game | Main file | Add-ons BoomDroid lists |
+| --- | --- | --- |
+| Duke Nukem 3D (1.3D, Atomic, World Tour, Plutonium Pak, shareware) | `DUKE3D.GRP` | Duke It Out in D.C. (`DUKEDC.GRP`), Duke Caribbean: Life's a Beach (`VACATION.GRP`), Duke: Nuclear Winter (`NWINTER.GRP`) |
+| Blood (1.0, 1.1, One Unit Whole Blood) | `BLOOD.RFF` | Cryptic Passage (`CRYPTIC.INI` or `cryptic.zip` beside it) |
+| Shadow Warrior (incl. shareware and Classic Complete) | `SW.GRP` | Wanton Destruction (`WT.GRP`), Twin Dragon (`TD.GRP`) |
+| Redneck Rampage | `REDNECK.GRP` | Route 66 (`GAME66.CON`) |
+| Redneck Rampage Rides Again | `REDNECK.GRP` | |
+| PowerSlave / Exhumed | `STUFF.DAT` | |
+| NAM | `NAM.GRP` | |
+| Napalm | `NAPALM.GRP` | |
+| WWII GI | `WW2GI.GRP` | Platoon Leader (`PLATOONL.DAT`) |
+
+Build mods: `.grp`, `.zip`, `.pk3`, `.pk7`, `.con`, `.def`, and single user maps (`.map`, offered
+as "Start on this map"). Steam and GOG folders work as they are: BoomDroid finds the game files
+inside them and copies only those.
+
+### Wolfenstein 3D engine games (folders, played in ECWolf)
+
+Each of these is a set of files that share one ending. BoomDroid needs the `VSWAP` and `GAMEMAPS`
+files to be together, plus the rest of the set.
+
+| Game | Files end in |
 | --- | --- |
-| Duke Nukem 3D (1.3D, Atomic, World Tour, shareware) | `DUKE3D.GRP` |
-| ↳ Duke It Out in D.C. | `DUKEDC.GRP` |
-| ↳ Duke Caribbean: Life's a Beach | `VACATION.GRP` |
-| ↳ Duke: Nuclear Winter | `NWINTER.GRP` |
-| Blood (1.0, 1.1, One Unit Whole Blood) | `BLOOD.RFF` |
-| ↳ Blood: Cryptic Passage | `CRYPTIC.INI` or `cryptic.zip` beside Blood |
-| Shadow Warrior (including shareware) | `SW.GRP` |
-| ↳ Wanton Destruction | `WT.GRP` |
-| ↳ Twin Dragon | `TD.GRP` |
-| Redneck Rampage | `REDNECK.GRP` |
-| ↳ Redneck Rampage: Route 66 | `GAME66.CON` beside Redneck Rampage |
-| Redneck Rampage Rides Again | `REDNECK.GRP` (told apart by its contents) |
-| PowerSlave / Exhumed | `STUFF.DAT` |
-| NAM | `NAM.GRP` |
-| Napalm | `NAPALM.GRP` |
-| WWII GI | `WW2GI.GRP` |
-| ↳ Platoon Leader | `PLATOONL.DAT` |
+| Wolfenstein 3D | `.WL6` |
+| Wolfenstein 3D shareware (episode 1) | `.WL1` |
+| Spear of Destiny | `.SOD` |
+| Spear of Destiny mission 2: Return to Danger (needs Spear of Destiny) | `.SD2` |
+| Spear of Destiny mission 3: Ultimate Challenge (needs Spear of Destiny) | `.SD3` |
+| Spear of Destiny demo | `.SDM` |
+| Super 3D Noah's Ark | `.N3D` |
 
-Mods: `.grp`, `.zip`, `.pk3`, `.pk7`, `.con` and `.def` files. User maps (`.map`) are offered
-as "Start on this map".
+Wolfenstein mods: `.pk3`, `.zip`, `.pk7` and `.wad`.
 
-### Wolfenstein 3D engine games (ECWolf)
+### Quake (folders, played in vkQuake)
 
-Each game is a set of files that share one file extension. BoomDroid looks for `VSWAP` with
-`GAMEMAPS` beside it.
-
-| Game | Files |
-| --- | --- |
-| Wolfenstein 3D | `*.WL6` |
-| Wolfenstein 3D shareware | `*.WL1` |
-| Spear of Destiny | `*.SOD` |
-| ↳ Spear: Return to Danger (mission 2) | `*.SD2` |
-| ↳ Spear: Ultimate Challenge (mission 3) | `*.SD3` |
-| Spear of Destiny demo | `*.SDM` |
-| Super 3D Noah's Ark | `*.N3D` |
-
-Mods: `.wad`, `.pk3`, `.pk7` and `.zip`.
-
-### Quake (vkQuake)
-
-Add the Quake folder, the one that holds `id1/`. Each game is identified by which folder its
-`pak0.pak` is in.
+Add the whole Quake folder (the one with `id1/` in it). BoomDroid finds each game by its
+`pak0.pak`.
 
 | Game | Folder |
 | --- | --- |
-| Quake (all four episodes) | `id1/` with `pak0.pak` and `pak1.pak` |
+| Quake (original, all four episodes) | `id1/` with `pak0.pak` and `pak1.pak` |
 | Quake (2021 Enhanced edition) | `rerelease/id1/` (with `QuakeEX.kpf` beside it) |
-| Quake shareware | `id1/` with only `pak0.pak` |
-| ↳ Scourge of Armagon (mission pack 1) | `hipnotic/` |
-| ↳ Dissolution of Eternity (mission pack 2) | `rogue/` |
-| ↳ Dimension of the Past (2021 edition only) | `rerelease/dopa/` |
-| ↳ Dimension of the Machine (2021 edition only) | `rerelease/mg1/` |
-| [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) (free) | `id1/` from a LibreQuake release |
+| Quake shareware (episode 1) | `id1/` with only `pak0.pak` |
+| LibreQuake (free) | `id1/` from a LibreQuake release |
+| Scourge of Armagon (mission pack 1) | `hipnotic/` |
+| Dissolution of Eternity (mission pack 2) | `rogue/` |
+| Dimension of the Past (2021 edition only) | `dopa/` |
+| Dimension of the Machine (2021 edition only) | `mg1/` |
 
-The mission packs need the full Quake, not the shareware. Mods are folders beside `id1/` (for
-example `ad/` for Arcane Dimensions) that hold PAK or PK3 files, game code or maps.
-
-Freedoom and LibreQuake are free, and BoomDroid has box art for them, but since 0.13.1 they are
-no longer bundled in the APK. Download them from their own sites and add them like any other
-game.
-
-## Status and history
-
-BoomDroid was restarted from scratch in November 2026 with a smaller scope and a new
-"Big Screen" look. The first version's code is still in the git history before the restart.
-
-| Milestone | What it added | Version |
-| --- | --- | --- |
-| 0-3 | Plan and design mock-up; app skeleton; Chocolate Doom and UZDoom; controls, in-game menu, touch overlay | |
-| 4-6b | Setup wizard and library scan; game hubs, profiles and mods; box art and menu sounds; profile library ([walkthrough](docs/profile-library-walkthrough.md)) | |
-| 7-7b | Settings; Heretic, Hexen, Strife and Chex Quest; launching from other apps | |
-| 8 | First beta | 0.9.0-beta.1 |
-| R1-R6 | Build engine games with Raze, bigger logo and text, Licences screen ([R1](docs/raze-r1-walkthrough.md), [R2](docs/raze-r2-walkthrough.md), [R3](docs/raze-r3-walkthrough.md), [R4](docs/raze-r4-walkthrough.md), [R5](docs/raze-r5-walkthrough.md)) | 0.10.0-beta.1 |
-| T0-T4, F1 | Console with controller keyboard and quick keys; AYN Thor bottom screen; Select opens the pause menu; per-profile button mapping ([T0](docs/terminal-t0-walkthrough.md), [T1](docs/terminal-t1-walkthrough.md), [T2](docs/terminal-t2-walkthrough.md), [T3](docs/terminal-t3-walkthrough.md), [T4](docs/terminal-t4-walkthrough.md), [F1](docs/terminal-f1-walkthrough.md)) | 0.11.0-beta.1 |
-| W1-W3 | Wolfenstein 3D engine games with ECWolf ([W1](docs/ecwolf-w1-walkthrough.md), [W2](docs/ecwolf-w2-walkthrough.md), [W3](docs/ecwolf-w3-walkthrough.md)) | 0.12.0-beta.1 |
-| Q1-Q5 | Quake with vkQuake ([Q1](docs/vkquake-q1-walkthrough.md), [Q2-Q5](docs/vkquake-q2-q5-walkthrough.md)) | 0.13.0-beta.1 |
-| | No games bundled in the APK ([walkthrough](docs/no-bundled-games-walkthrough.md)) | 0.13.1-beta.1 |
-
-Walkthroughs of what every file does and why: [milestone 1](docs/milestone-1-walkthrough.md),
-[milestone 2](docs/milestone-2-walkthrough.md), [milestone 3](docs/milestone-3-walkthrough.md),
-[milestone 4](docs/milestone-4-walkthrough.md),
-[milestone 5](docs/milestone-5-walkthrough.md), [milestone 6](docs/milestone-6-walkthrough.md).
+Mission packs need the full Quake beside them (not the shareware or LibreQuake). Quake mods are
+any other game folder beside `id1/` that holds `.pak`/`.pk3` files, `progs.dat` or a `maps/`
+folder. The shareware can't load mods; that is a rule of the shareware itself.
 
 ## Building
 
@@ -168,19 +147,39 @@ Open the folder in Android Studio, or from a terminal:
 `--recursive` matters: SDL_mixer has submodules of its own (the ogg, vorbis, flac, opus and
 mpg123 music codecs), and UZDoom and Raze compile those. Without them their native build fails.
 
+A debug build can't be installed over a signed release from the Releases page (Android refuses
+an app signed with a different key). Uninstall the release first; your BoomDroid folder with
+games, mods and saves is kept.
+
+## How it's built, step by step
+
+BoomDroid was restarted from scratch in November 2026. Each phase has a walkthrough that
+explains what every file does and why:
+
+- App and Doom: [milestone 1](docs/milestone-1-walkthrough.md),
+  [2](docs/milestone-2-walkthrough.md), [3](docs/milestone-3-walkthrough.md),
+  [4](docs/milestone-4-walkthrough.md), [5](docs/milestone-5-walkthrough.md),
+  [6](docs/milestone-6-walkthrough.md), [profile library](docs/profile-library-walkthrough.md)
+- Build games with Raze: [R1](docs/raze-r1-walkthrough.md), [R2](docs/raze-r2-walkthrough.md),
+  [R3](docs/raze-r3-walkthrough.md), [R4](docs/raze-r4-walkthrough.md),
+  [R5](docs/raze-r5-walkthrough.md)
+- Console, keyboard and Thor second screen: [T0](docs/terminal-t0-walkthrough.md),
+  [T1](docs/terminal-t1-walkthrough.md), [T2](docs/terminal-t2-walkthrough.md),
+  [T3](docs/terminal-t3-walkthrough.md), [T4](docs/terminal-t4-walkthrough.md),
+  [button mapping](docs/terminal-f1-walkthrough.md)
+- Wolfenstein 3D with ECWolf: [W1](docs/ecwolf-w1-walkthrough.md),
+  [W2](docs/ecwolf-w2-walkthrough.md), [W3](docs/ecwolf-w3-walkthrough.md)
+- Quake with vkQuake: [Q1](docs/vkquake-q1-walkthrough.md),
+  [Q2 to Q5](docs/vkquake-q2-q5-walkthrough.md)
+- [No bundled games](docs/no-bundled-games-walkthrough.md)
+
 ## Licences
 
-BoomDroid is GPLv3 (see LICENSE). The interface font Inter is under the SIL Open Font License
-(copies in `app/src/main/assets/licenses`).
-
-- UZDoom: GPLv3. Chocolate Doom: GPLv2 or later.
-- Raze: GPLv2, with its Build engine code under the Build licence (free distribution only, so
-  BoomDroid must stay free). `BUILDLIC.TXT` is in `app/src/main/assets/licenses` and in the app
-  under Settings > Licences.
-- ECWolf: GPLv2 or later (its newer ZDoom-derived parts are BSD-3-clause).
-- vkQuake: GPLv2 or later.
-- SDL and SDL_mixer: zlib. SDL_net: GPLv2 or later. OpenAL Soft and libsndfile: LGPL.
-
-The full list is in `app/src/main/assets/licenses/NOTICES.txt`. No game data is packed into the
-APK. Doom, Duke Nukem 3D, Blood, Wolfenstein 3D, Quake and the other commercial games belong to
-their publishers.
+BoomDroid is GPLv3 (see LICENSE) and is never sold. The engines keep their own licences:
+Chocolate Doom and SDL_net are GPLv2+, UZDoom is GPLv3, ECWolf is built as its GPL edition
+(GPLv2+), vkQuake is GPLv2+, and Raze is GPLv2 with its Build engine code under the Build licence
+(free distribution only, which is why BoomDroid must stay free; `BUILDLIC.TXT` is in
+`app/src/main/assets/licenses` and in the app under Settings > Licences). OpenAL Soft and
+libsndfile are LGPL, SDL and SDL_mixer are zlib-licensed, and the Inter font is under the SIL Open
+Font License. Full notices are in `app/src/main/assets/licenses/NOTICES.txt`. No game data is
+packed into the APK.
