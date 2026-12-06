@@ -82,6 +82,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     var apiKey by remember { mutableStateOf(SteamGridDb.savedKey(context)) }
     var sounds by remember { mutableStateOf(UiSounds.enabled) }
     var showFreedoom by remember { mutableStateOf(FreedoomSetting.shown(context)) }
+    var showLibreQuake by remember { mutableStateOf(FreedoomSetting.libreQuakeShown(context)) }
     // Read fresh each time Settings opens: a game may have changed it (see SecondScreenSetting).
     // null on devices without a second screen, where the row isn't shown.
     var secondScreen by remember {
@@ -113,6 +114,8 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                     Stage.List -> SettingsList(
                         folder, message, apiKey, sounds, showFreedoom,
                         onFreedoom = { showFreedoom = !showFreedoom; FreedoomSetting.setShown(context, showFreedoom) },
+                        showLibreQuake = showLibreQuake,
+                        onLibreQuake = { showLibreQuake = !showLibreQuake; FreedoomSetting.setLibreQuakeShown(context, showLibreQuake) },
                         secondScreen = secondScreen,
                         onSecondScreen = {
                             val on = secondScreen != true
@@ -185,6 +188,8 @@ private fun SettingsList(
     sounds: Boolean,
     showFreedoom: Boolean,
     onFreedoom: () -> Unit,
+    showLibreQuake: Boolean,
+    onLibreQuake: () -> Unit,
     secondScreen: Boolean?,
     onSecondScreen: () -> Unit,
     onChangeFolder: () -> Unit,
@@ -216,6 +221,14 @@ private fun SettingsList(
             requester = null,
             onFocus = onFocus,
             onSelect = onFreedoom,
+        )
+        SettingRow(
+            label = "Show LibreQuake",
+            value = if (showLibreQuake) "On" else "Off",
+            detail = "Off hides LibreQuake and its profiles. Nothing is deleted. A to switch",
+            requester = null,
+            onFocus = onFocus,
+            onSelect = onLibreQuake,
         )
         if (secondScreen != null) {
             Heading("Second screen")

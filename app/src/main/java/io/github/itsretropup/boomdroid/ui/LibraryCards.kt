@@ -75,6 +75,15 @@ object LibraryCards {
         KnownGame.SPEAR_ULTIMATE -> Color(0xFF7A1E3A) to Color(0xFF220810)
         KnownGame.SPEAR_DEMO -> Color(0xFF8A2A2A) to Color(0xFF260A0A)
         KnownGame.NOAH -> Color(0xFF4F8A3A) to Color(0xFF14260E)
+        // Quake (Alex, Wolf/Quake plan Q2): rust brown, olive for Scourge, plum for Dissolution.
+        KnownGame.QUAKE -> Color(0xFF7A4E2A) to Color(0xFF22150B)
+        KnownGame.QUAKE_2021 -> Color(0xFF8A5630) to Color(0xFF26170C)
+        KnownGame.QUAKE_SHAREWARE -> Color(0xFF6A4426) to Color(0xFF1E1309)
+        KnownGame.LIBREQUAKE -> Color(0xFF3E5A6E) to Color(0xFF0F1820)
+        KnownGame.QUAKE_SCOURGE -> Color(0xFF5D6B33) to Color(0xFF1A1E0E)
+        KnownGame.QUAKE_DISSOLUTION -> Color(0xFF6B3F63) to Color(0xFF1E111B)
+        KnownGame.QUAKE_DOPA -> Color(0xFF6E5A3A) to Color(0xFF1F1910)
+        KnownGame.QUAKE_MG1 -> Color(0xFF4E5A66) to Color(0xFF15191D)
     }
 
     /**
@@ -88,7 +97,8 @@ object LibraryCards {
             GameCard(
                 title = profile.name,
                 kicker = "${profile.game.title} · ${profile.engine.displayName}",
-                summary = (if (mods == 0) "No mods" else plural(mods, "mod")) + " · played " + whenPlayed(profile.lastPlayed),
+                // A Quake profile has at most one mod, a folder: show its name.
+                summary = (if (profile.quakeMod.isNotEmpty()) "Mod: ${profile.quakeMod}" else if (mods == 0) "No mods" else plural(mods, "mod")) + " · played " + whenPlayed(profile.lastPlayed),
                 artTop = top, artBottom = bottom,
                 profile = profile,
                 art = Art.forProfile(root, profile.id, art[profile.game]),

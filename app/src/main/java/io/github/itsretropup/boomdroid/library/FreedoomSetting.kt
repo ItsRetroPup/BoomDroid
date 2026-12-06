@@ -18,4 +18,24 @@ object FreedoomSetting {
     fun setShown(context: Context, shown: Boolean) {
         context.getSharedPreferences("boomdroid", Context.MODE_PRIVATE).edit().putBoolean(KEY, shown).apply()
     }
+
+    /**
+     * LibreQuake has its own switch, so someone who hid Freedoom before LibreQuake arrived
+     * still sees it once (Q5: the Thor's switch was already Off and LibreQuake never showed).
+     */
+    private const val LIBREQUAKE_KEY = "show_librequake"
+
+    fun libreQuakeShown(context: Context): Boolean =
+        context.getSharedPreferences("boomdroid", Context.MODE_PRIVATE).getBoolean(LIBREQUAKE_KEY, true)
+
+    fun setLibreQuakeShown(context: Context, shown: Boolean) {
+        context.getSharedPreferences("boomdroid", Context.MODE_PRIVATE).edit().putBoolean(LIBREQUAKE_KEY, shown).apply()
+    }
+
+    /** Whether [game] should show, given the two switches. Non-bundled games always show. */
+    fun visible(game: KnownGame, freedoom: Boolean, libreQuake: Boolean): Boolean = when {
+        !game.bundled -> true
+        game == KnownGame.LIBREQUAKE -> libreQuake
+        else -> freedoom
+    }
 }

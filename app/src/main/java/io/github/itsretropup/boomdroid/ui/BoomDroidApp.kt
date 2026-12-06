@@ -135,12 +135,17 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         // inside it. runCatching catches every exception, so it caught that one too and showed
         // "Couldn't read your BoomDroid folder: StandaloneCoroutine was cancelled". A cancelled
         // scan isn't an error: the newer scan is already on its way, so we pass it on and stop.
-        runCatching { withContext(Dispatchers.IO) { AppData.load(context, here) } }
+        val result = runCatching { withContext(Dispatchers.IO) { AppData.load(context, here) } }
             .onSuccess { data = it }
             .onFailure {
                 if (it is CancellationException) throw it
                 toast.show("Couldn't read your BoomDroid folder: ${it.message}")
             }
+        // With nothing on screen yet, try again shortly instead of waiting forever.
+        if (result.isFailure && data == null) {
+            kotlinx.coroutines.delay(3_000)
+            scans++
+        }
     }
 
     // Box art from SteamGridDB, only if you added a key in Settings. It fetches covers for games

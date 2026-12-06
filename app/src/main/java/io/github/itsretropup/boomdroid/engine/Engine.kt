@@ -47,6 +47,14 @@ enum class Engine(
         loads = "Loads: PK3, ZIP and WAD mods",
         bestFor = "Best for: Wolfenstein 3D, Spear of Destiny, Super 3D Noah's Ark",
     ),
+
+    /** Quake (1996) and its mission packs: QuakeSpasm's gameplay with a Vulkan renderer. */
+    VKQUAKE(
+        "vkQuake", "vkquake",
+        pitch = "Plays Quake exactly like QuakeSpasm, drawn with Vulkan for a smooth frame rate.",
+        loads = "Loads: Quake mod folders, one at a time",
+        bestFor = "Best for: Quake, its mission packs, Arcane Dimensions and other map packs",
+    ),
     ;
 
     /**
@@ -54,5 +62,5 @@ enum class Engine(
      * Console button opens it); Chocolate Doom and ECWolf don't, like the original games.
      * BoomDroid only asks the C code "is the console open?" when this is true.
      */
-    val hasConsole: Boolean get() = this == UZDOOM || this == RAZE
+    val hasConsole: Boolean get() = this == UZDOOM || this == RAZE || this == VKQUAKE
 }

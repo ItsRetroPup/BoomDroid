@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,6 +65,7 @@ import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.ModRef
 import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.Profile
+import io.github.itsretropup.boomdroid.library.QuakeGames
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
 import io.github.itsretropup.boomdroid.ui.components.BoxArt
@@ -99,6 +102,7 @@ private fun previousStep(step: EditStep, game: KnownGame): EditStep =
 private val SKILLS = listOf("Title screen as usual", "I'm too young to die", "Hey, not too rough", "Hurt me plenty", "Ultra-Violence", "Nightmare!")
 
 /** Wolfenstein 3D's (and Spear of Destiny's) four skill levels, the same way round. */
+private val QUAKE_SKILLS = listOf("As the game asks", "Easy", "Normal", "Hard", "Nightmare")
 private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", "Don't hurt me.", "Bring 'em on!", "I am Death incarnate!")
 
 /**
@@ -248,7 +252,12 @@ fun ProfileEditor(
                             draft = draft.copy(engine = engine)
                             step = EditStep.Mods
                         }
-                        EditStep.Mods -> ModsStep(
+                        EditStep.Mods -> if (draft.game.family == GameFamily.QUAKE) QuakeModsStep(
+                            draft, data,
+                            onChange = { draft = it },
+                            setHints = { hints = it },
+                            onNext = { step = EditStep.Options },
+                        ) else ModsStep(
                             draft, data, moving, toast, { onImport(draft.game) }, onMoveMod,
                             onChange = { draft = it },
                             onPickUp = { moving = it },
@@ -365,7 +374,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.visibleGames.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D, Quake...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
@@ -375,7 +384,8 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             for ((_, games) in groups) {
                 index++   // the heading
                 val at = games.indexOfFirst { it.game == draft.game }
-                if (at >= 0) { listState.scrollToItem(index + at); break }
+                // One row above the game, so the first game of a family keeps its heading on screen.
+                if (at >= 0) { listState.scrollToItem(index + at - 1); break }
                 index += games.size
             }
         }
@@ -410,7 +420,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             item(key = "import-folder") {
                 ListRow(
                     title = "+ Add a game folder",
-                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D and the other non-Doom games: the whole folder from GOG or Steam",
+                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D, Quake and the other non-Doom games: the whole folder from GOG or Steam",
                     requester = null,
                     dashed = true,
                     onFocused = { anyFocused = true },
@@ -615,6 +625,104 @@ private fun ModsStep(
     FocusOnStart(first, key = Unit) { anyFocused }
 }
 
+/**
+ * Quake's Mods step. Quake plays one mod at a time (a folder beside id1/, like ad/ for Arcane
+ * Dimensions), so this is a pick-one list instead of a load order. Right: the map to start on.
+ */
+@Composable
+private fun QuakeModsStep(
+    draft: Profile,
+    data: AppData,
+    onChange: (Profile) -> Unit,
+    setHints: (List<Hint>) -> Unit,
+    onNext: () -> Unit,
+) {
+    val first = remember { FocusRequester() }
+    var anyFocused by remember { mutableStateOf(false) }
+    val gameFile = data.games.firstOrNull { it.game == draft.game }?.file
+    val quakeFolder = gameFile?.let(QuakeGames::quakeFolder)
+    // Reading folders is quick, but only redo it when the game changes.
+    val mods = remember(quakeFolder) { quakeFolder?.let(QuakeGames::modFolders).orEmpty() }
+    // The maps of the chosen mod, or of the game itself (id1/, or the add-on's folder).
+    val mapsFolder = when {
+        quakeFolder == null -> null
+        draft.quakeMod.isNotEmpty() -> File(quakeFolder, draft.quakeMod)
+        else -> gameFile.parentFile
+    }
+    val maps = remember(mapsFolder) { mapsFolder?.let(QuakeGames::maps).orEmpty() }
+    // The shareware refuses every mod ("You must have the registered version"), so they're shown but can't be picked.
+    val shareware = draft.game == KnownGame.QUAKE_SHAREWARE
+    val rows = listOf("") + mods
+    // The cursor starts on the mod already chosen.
+    val startRow = rows.indexOfFirst { it.equals(draft.quakeMod, ignoreCase = true) }.coerceAtLeast(0)
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            BoomText("Pick a mod", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            NextButton(onNext) { setHints(listOf(Hint("A", "Next step"))) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColumnTitle("Mod", "Quake plays one at a time")
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                    // "" is no mod: the game as it shipped.
+                    itemsIndexed(rows, key = { _, it -> "mod-$it" }) { index, mod ->
+                        val picked = draft.quakeMod.equals(mod, ignoreCase = true)
+                        val blocked = shareware && mod.isNotEmpty()
+                        ModRow(
+                            number = null,
+                            title = (if (picked) "✓ " else "") + mod.ifEmpty { "None" },
+                            detail = when {
+                                mod.isEmpty() -> "${draft.game.title} as it shipped"
+                                blocked -> "Needs the full Quake: the shareware can't play mods"
+                                else -> "Folder $mod/ beside id1/"
+                            },
+                            dim = blocked,
+                            lifted = false,
+                            requester = if (index == startRow) first else null,
+                            onFocused = { anyFocused = true; setHints(if (blocked) emptyList() else listOf(Hint("A", "Choose"))) },
+                            // A new mod has other maps, so the start map goes back to none.
+                            onSelect = { if (!picked && !blocked) onChange(draft.copy(quakeMod = mod, startMap = "")) },
+                        )
+                    }
+                    if (mods.isEmpty()) {
+                        item {
+                            BoomText(
+                                "No mods found. Copy a mod's folder (like ad for Arcane Dimensions) next to id1 in your Quake folder.",
+                                size = 16.sp, color = BoomColors.TextDim, maxLines = 3,
+                            )
+                        }
+                    }
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ColumnTitle("Start on a map", "optional")
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                    item(key = "start-map") {
+                        // A cycles: none, then each map in turn.
+                        val order = listOf("") + maps
+                        ModRow(
+                            number = null,
+                            title = "Start on this map",
+                            detail = when {
+                                draft.startMap.isNotEmpty() -> "${draft.startMap} · A to change"
+                                maps.isEmpty() -> "None: no loose maps here"
+                                else -> "None: start at the title screen · A to change"
+                            },
+                            dim = maps.isEmpty() && draft.startMap.isEmpty(),
+                            lifted = false,
+                            requester = null,
+                            onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Next map"))) },
+                            onSelect = { onChange(draft.copy(startMap = order[(order.indexOf(draft.startMap) + 1).mod(order.size)])) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+    FocusOnStart(first, key = Unit) { anyFocused }
+}
+
 @Composable
 private fun ColumnTitle(title: String, note: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -690,7 +798,8 @@ private fun OptionsStep(
     // So does "Reset display settings".
     var confirmReset by remember { mutableStateOf(false) }
 
-    Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    // Scrolls, so the rows below the screen (Duplicate, Delete) come into view when the cursor reaches them.
+    Column(Modifier.width(860.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }
@@ -722,6 +831,24 @@ private fun OptionsStep(
                 onFocused = { anyFocused = true; confirmDelete = false },
             ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
         }
+        // Quake: skill, look and always run, written into boomdroid.cfg / the command line at each start.
+        if (draft.game.family == GameFamily.QUAKE) {
+            OptionRow(
+                "Skill", QUAKE_SKILLS[draft.skill.coerceIn(0, 4)],
+                "A to change. Sets the skill for new games, so the start map's skill halls don't have to.",
+                requester = first, onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(skill = (draft.skill.coerceIn(0, 4) + 1) % QUAKE_SKILLS.size)) }
+            OptionRow(
+                "Look", if (draft.look == 1) "Smooth" else "Classic",
+                "A to change. Classic: sharp pixels, as in 1996. Smooth: filtered textures.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(look = 1 - draft.look)) }
+            OptionRow(
+                "Always run", if (draft.alwaysRun) "On" else "Off",
+                "A to change. On: you always run, and holding Run walks.",
+                onFocused = { anyFocused = true; confirmDelete = false },
+            ) { onChange(draft.copy(alwaysRun = !draft.alwaysRun)) }
+        }
         // Raze can't take a skill from outside (it only asks in its own New Game menu), so Build games have none here.
         if (draft.game.family == GameFamily.BUILD) {
             OptionRow(
@@ -739,6 +866,7 @@ private fun OptionsStep(
             "Extra arguments", draft.extraArgs, placeholder = when (draft.game.family) {
                 GameFamily.DOOM -> "None (for experts: e.g. -warp 7)"
                 GameFamily.WOLF -> "None (for experts: e.g. --hard)"
+                GameFamily.QUAKE -> "None (for experts: e.g. +skill 2)"
                 else -> "None (for experts: e.g. -nomonsters)"
             },
             onChange = { onChange(draft.copy(extraArgs = it)) }, onTyping = onTyping,

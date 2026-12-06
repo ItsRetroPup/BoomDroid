@@ -10,11 +10,12 @@ enum class GameFamily(val heading: String) {
     DOOM("Doom"),
     BUILD("Build"),
     WOLF("Wolfenstein"),
+    QUAKE("Quake"),
 }
 
 /**
  * Every base game BoomDroid plays, in the order the game list shows them: the Doom family
- * first, then the Build family, then the Wolfenstein family.
+ * first, then the Build family, then Wolfenstein, then Quake (the order Alex picked).
  *
  * Files are recognised by what's inside them (see [WadInspector] and [BuildGames]), not by
  * their names, so a renamed doom2.wad still works. [fileName] is only the usual name, used for
@@ -77,6 +78,18 @@ enum class KnownGame(
     SPEAR_ULTIMATE("Spear: Ultimate Challenge", "Spear of Destiny mission 3", "VSWAP.SD3", "spear-ultimate", engines = listOf(Engine.ECWOLF)),
     SPEAR_DEMO("Spear of Destiny demo", "Free to try", "VSWAP.SDM", "spear-demo", engines = listOf(Engine.ECWOLF)),
     NOAH("Super 3D Noah's Ark", "Feed the animals", "VSWAP.N3D", "noah3d", engines = listOf(Engine.ECWOLF)),
+
+    // --- Quake and its add-ons, played in vkQuake. Each is a game folder with a pak0.pak in it
+    // (see QuakeGames); [fileName] says which folder. ---
+    QUAKE("Quake", "1996 · All four episodes", "id1/PAK1.PAK", "quake", engines = listOf(Engine.VKQUAKE)),
+    QUAKE_2021("Quake (2021 Enhanced)", "The 2021 re-release", "rerelease/id1/PAK0.PAK", "quake-2021", engines = listOf(Engine.VKQUAKE)),
+    // Bundled: copied into iwads/LibreQuake/ on first start (Library.installLibreQuake).
+    LIBREQUAKE("LibreQuake", "Free · bundled", "id1/PAK0.PAK", "librequake", bundled = true, engines = listOf(Engine.VKQUAKE)),
+    QUAKE_SHAREWARE("Quake shareware", "Episode 1 · Free to try", "id1/PAK0.PAK", "quake-shareware", engines = listOf(Engine.VKQUAKE)),
+    QUAKE_SCOURGE("Scourge of Armagon", "Quake mission pack 1", "hipnotic/PAK0.PAK", "quake-scourge", engines = listOf(Engine.VKQUAKE)),
+    QUAKE_DISSOLUTION("Dissolution of Eternity", "Quake mission pack 2", "rogue/PAK0.PAK", "quake-dissolution", engines = listOf(Engine.VKQUAKE)),
+    QUAKE_DOPA("Dimension of the Past", "Quake add-on (2021 edition)", "dopa/PAK0.PAK", "quake-dopa", engines = listOf(Engine.VKQUAKE)),
+    QUAKE_MG1("Dimension of the Machine", "Quake add-on (2021 edition)", "mg1/PAK0.PAK", "quake-mg1", engines = listOf(Engine.VKQUAKE)),
     ;
 
     /** Which heading the game is listed under. */
@@ -84,6 +97,7 @@ enum class KnownGame(
         get() = when {
             Engine.RAZE in engines -> GameFamily.BUILD
             Engine.ECWOLF in engines -> GameFamily.WOLF
+            Engine.VKQUAKE in engines -> GameFamily.QUAKE
             else -> GameFamily.DOOM
         }
 

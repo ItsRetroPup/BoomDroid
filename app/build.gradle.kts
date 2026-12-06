@@ -57,8 +57,55 @@ val prepareFreedoom by tasks.registering {
     }
 }
 
+// --- LibreQuake -----------------------------------------------------------------------
+// A free Quake made from scratch (art and sounds BSD-3, game code GPL-2). Alex chose to bundle
+// the "lite" release (2026-12-05). Same idea as Freedoom: download once, check the fingerprint,
+// unpack only what the game needs (the two PAKs, the music) plus the licence files.
+val libreQuakeVersion = "0.09-beta"
+val libreQuakeUrl =
+    "https://github.com/lavenderdotpet/LibreQuake/releases/download/v$libreQuakeVersion/lite.zip"
+val libreQuakeSha256 = "428e736b2f01d953e09a08c60bee975bdc4a0ac2219e97fa095c8af41754da83"
+val libreQuakeZip = rootProject.layout.projectDirectory.file(".downloads/librequake-$libreQuakeVersion-lite.zip").asFile
+val libreQuakeAssetsDir = layout.buildDirectory.dir("generated/librequake-assets").get().asFile
+
+val prepareLibreQuake by tasks.registering {
+    description = "Downloads LibreQuake $libreQuakeVersion (lite) and unpacks it into the APK assets."
+    inputs.property("sha256", libreQuakeSha256)
+    outputs.dir(libreQuakeAssetsDir)
+    doLast {
+        fun sha256(file: File): String = MessageDigest.getInstance("SHA-256")
+            .digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+        if (!libreQuakeZip.exists() || sha256(libreQuakeZip) != libreQuakeSha256) {
+            logger.lifecycle("Downloading $libreQuakeUrl")
+            libreQuakeZip.parentFile.mkdirs()
+            URI(libreQuakeUrl).toURL().openStream().use { input ->
+                libreQuakeZip.outputStream().use { output -> input.copyTo(output) }
+            }
+            val actual = sha256(libreQuakeZip)
+            if (actual != libreQuakeSha256) {
+                libreQuakeZip.delete()
+                throw GradleException("LibreQuake download is corrupt or changed (SHA-256 $actual)")
+            }
+        }
+        // assets/librequake/id1/... (the zip's top folder "lite/" dropped).
+        delete(libreQuakeAssetsDir)
+        copy {
+            from(zipTree(libreQuakeZip)) {
+                include(
+                    "lite/id1/pak0.pak", "lite/id1/pak1.pak", "lite/id1/music/*.ogg",
+                    "lite/id1/docs/COPYING", "lite/id1/docs/CREDITS", "lite/id1/docs/README-IMPORTANT-LICENCE-INFO",
+                    "lite/id1/docs/misc-docs/COPYING", "lite/id1/docs/misc-docs/pop.lmp.md",
+                )
+                eachFile { path = "librequake/" + path.removePrefix("lite/") }
+                includeEmptyDirs = false
+            }
+            into(libreQuakeAssetsDir)
+        }
+    }
+}
+
 // "preBuild" runs before every build, so the assets are in place before Android packs them.
-tasks.named("preBuild") { dependsOn(prepareFreedoom) }
+tasks.named("preBuild") { dependsOn(prepareFreedoom, prepareLibreQuake) }
 
 android {
     namespace = "io.github.itsretropup.boomdroid"  // package used for the generated R class
@@ -72,8 +119,8 @@ android {
         applicationId = "io.github.itsretropup.boomdroid" // unique ID of the installed app
         minSdk = 29        // Android 10: the AYN Thor, Odin and Retroid Pocket Duo all run newer
         targetSdk = 35     // we test against Android 15 behaviour
-        versionCode = 120  // whole number Android uses to tell which build is newer (old app was < 100)
-        versionName = "0.12.0-beta.1"  // human-readable version shown to players
+        versionCode = 130  // whole number Android uses to tell which build is newer (old app was < 100)
+        versionName = "0.13.0-beta.1"  // human-readable version shown to players
 
         ndk {
             // Which CPU types to build the C engines for. The AYN Thor, Odin and Retroid Pocket
@@ -159,6 +206,9 @@ android {
             // The Freedoom files that prepareFreedoom unpacks become APK assets
             // (files packed inside the APK that the app can read at run time).
             assets.srcDir(freedoomAssetsDir)
+            assets.srcDir(libreQuakeAssetsDir)
+            // Five sounds missing from LibreQuake 0.09-beta (see src/main/librequake-fixes/README.md).
+            assets.srcDir("src/main/librequake-fixes/assets")
         }
     }
 }
@@ -174,6 +224,7 @@ dependencies {
     implementation(project(":uzdoom"))                // the UZDoom engine (libuzdoom.so) and its data files
     implementation(project(":raze"))                  // the Raze engine (libraze.so) for the Build games, and its data files
     implementation(project(":ecwolf"))                // the ECWolf engine (libecwolf.so) for the Wolfenstein games, and ecwolf.pk3
+    implementation(project(":vkquake"))               // the vkQuake engine (libvkquake.so) for Quake
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)    // lets an Activity show Compose UI (setContent)
     implementation(libs.kotlinx.coroutines.android)   // run slow work (copying Freedoom) off the UI thread

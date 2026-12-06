@@ -67,4 +67,11 @@ class ArtTest {
         )
         assertTrue(SteamGridDb.parseCovers("").isEmpty())
     }
+
+    @Test
+    fun exactNameKeepsOnlyThatGame() {
+        val hits = listOf(SteamGridDb.GameHit(1, "Quake"), SteamGridDb.GameHit(2, "Quake II"), SteamGridDb.GameHit(3, "Quake 4"))
+        assertEquals(listOf(SteamGridDb.GameHit(1, "Quake")), SteamGridDb.exactFirst(hits, "quake"))
+        assertEquals(hits, SteamGridDb.exactFirst(hits, "qua"))
+    }
 }

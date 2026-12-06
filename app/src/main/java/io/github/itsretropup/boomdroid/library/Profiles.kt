@@ -32,7 +32,12 @@ data class Profile(
     val mods: List<ModRef> = emptyList(),
     val skill: Int = 0,
     val extraArgs: String = "",
-    /** Build games: the user map to start on, as a path inside mods/ ("" = start at the title screen). */
+    /** Quake: the mod folder beside id1/ to play ("ad"), or "" for none. Only one at a time. */
+    val quakeMod: String = "",
+    /**
+     * Build games: the user map to start on, as a path inside mods/ ("" = start at the title screen).
+     * Quake: the map's name ("e1m1").
+     */
     val startMap: String = "",
     /** Build games: 0 = Classic (chunky pixels, original palette), 1 = Smooth (filtered textures). */
     val look: Int = 0,
@@ -61,10 +66,10 @@ data class Profile(
      *
      * The folder is named after the game file (DOOM2-1ad9abb4). Wolfenstein games are the
      * exception: every one of them is recognised by a file called VSWAP, so they use the game's
-     * own short name instead (wolf3d-shareware-1ad9abb4).
+     * own short name instead (wolf3d-shareware-1ad9abb4). So does Quake, where every game is a pak0.pak.
      */
     fun saveFolder(root: File, iwad: File): File {
-        val base = if (engine == Engine.ECWOLF) game.folder else iwad.nameWithoutExtension
+        val base = if (engine == Engine.ECWOLF || engine == Engine.VKQUAKE) game.folder else iwad.nameWithoutExtension
         val name = if (starter) base else "$base-${id.take(8)}"
         return File(root, "saves/${engine.folder}/$name")
     }

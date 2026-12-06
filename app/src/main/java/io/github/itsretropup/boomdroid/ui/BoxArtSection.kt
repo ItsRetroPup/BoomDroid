@@ -131,7 +131,7 @@ fun BoxArtSection(
         look = Look.Searching
         look = try {
             val (games, covers) = withContext(Dispatchers.IO) {
-                val games = SteamGridDb.searchGames(apiKey, term).take(MAX_GAMES)
+                val games = SteamGridDb.exactFirst(SteamGridDb.searchGames(apiKey, term), term).take(MAX_GAMES)
                 games to games.flatMap { SteamGridDb.covers(apiKey, it.id) }.distinctBy { it.url }
             }
             if (games.isEmpty()) Look.Problem("SteamGridDB found nothing for \"$term\". Try other words.")

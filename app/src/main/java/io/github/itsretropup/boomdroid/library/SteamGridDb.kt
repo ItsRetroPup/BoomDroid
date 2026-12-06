@@ -41,6 +41,9 @@ object SteamGridDb {
         KnownGame.SW_TWIN_DRAGON -> "Shadow Warrior Classic: Twin Dragon"
         KnownGame.SW_WANTON -> "Shadow Warrior Classic: Wanton Destruction"
         KnownGame.WOLF3D, KnownGame.WOLF3D_SHAREWARE -> "Wolfenstein 3D"
+        KnownGame.QUAKE, KnownGame.QUAKE_SHAREWARE, KnownGame.QUAKE_2021 -> "Quake"
+        KnownGame.QUAKE_SCOURGE -> "Quake Mission Pack 1: Scourge of Armagon"
+        KnownGame.QUAKE_DISSOLUTION -> "Quake Mission Pack 2: Dissolution of Eternity"
         KnownGame.SPEAR_DEMO -> "Spear of Destiny"
         else -> game.title
     }
@@ -110,6 +113,15 @@ object SteamGridDb {
     /** Games on the site matching [term]. For the cover picker's search box. */
     fun searchGames(key: String, term: String): List<GameHit> =
         parseGames(get(key, "$BASE/search/autocomplete/${URLEncoder.encode(term, "UTF-8").replace("+", "%20")}"))
+
+    /**
+     * When a hit's name is exactly the search words, keeps only those hits, so "Quake" gives
+     * Quake's covers and not Quake II's. Otherwise keeps every hit, so "plutonia" still finds all.
+     */
+    fun exactFirst(hits: List<GameHit>, term: String): List<GameHit> {
+        val exact = hits.filter { it.name.trim().equals(term.trim(), ignoreCase = true) }
+        return exact.ifEmpty { hits }
+    }
 
     /** The portrait covers of one game on the site (at most one page: about 50). */
     fun covers(key: String, gameId: Int): List<CoverChoice> =

@@ -25,10 +25,25 @@ class ButtonMapTest {
         for (engine in Engine.entries) {
             val d = ButtonMap.defaults(engine)
             assertEquals(PadButton.RT, d[PadAction.FIRE])
-            // Wolfenstein 3D is the one exception: Alex approved B for doors there (Wolf plan, Q6).
-            val use = if (engine == Engine.ECWOLF) PadButton.B else PadButton.A
+            // Wolfenstein 3D: Alex approved B for doors there (Wolf plan, Q6). Quake has no use
+            // key at all: doors open when you walk into them.
+            val use = when (engine) {
+                Engine.ECWOLF -> PadButton.B
+                Engine.VKQUAKE -> null
+                else -> PadButton.A
+            }
             assertEquals(use, d[PadAction.USE])
         }
+    }
+
+    /** The Quake layout from the plan: X jumps, right stick click swims down, Y shows the scores. */
+    @Test
+    fun quakeLayout() {
+        val q = ButtonMap.defaults(Engine.VKQUAKE)
+        assertEquals(PadButton.X, q[PadAction.JUMP])
+        assertEquals(PadButton.R_CLICK, q[PadAction.SWIM_DOWN])
+        assertEquals(PadButton.Y, q[PadAction.SCORES])
+        assertEquals(PadButton.LT, q[PadAction.RUN])
     }
 
     @Test

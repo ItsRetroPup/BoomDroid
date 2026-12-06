@@ -28,12 +28,14 @@ data class AppData(
     val art: Map<KnownGame, ArtSource>,
     /** The "Show Freedoom" switch in Settings. Off hides Freedoom's games and profiles. */
     val showFreedoom: Boolean = true,
+    /** The "Show LibreQuake" switch in Settings. */
+    val showLibreQuake: Boolean = true,
 ) {
     /** The games to offer: all of them, or all but Freedoom when it's switched off. */
-    val visibleGames: List<FoundGame> get() = games.filter { showFreedoom || !it.game.bundled }
+    val visibleGames: List<FoundGame> get() = games.filter { FreedoomSetting.visible(it.game, showFreedoom, showLibreQuake) }
 
     /** The profiles to show as cards, in the same way. */
-    val visibleProfiles: List<Profile> get() = book.profiles.filter { showFreedoom || !it.game.bundled }
+    val visibleProfiles: List<Profile> get() = book.profiles.filter { FreedoomSetting.visible(it.game, showFreedoom, showLibreQuake) }
 
     /** The mods by their path inside mods/, the key profiles use. */
     val modsByPath: Map<String, ModFile> = mods.associateBy { it.path }
@@ -64,7 +66,7 @@ data class AppData(
             // start after an update, not only after the next profile change.
             runCatching { io.github.itsretropup.boomdroid.library.Shortcuts.sync(folder, book.profiles) }
             val art = games.mapNotNull { found -> Art.find(folder, found.game)?.let { found.game to it } }.toMap()
-            return AppData(folder, games, mods, book, art, FreedoomSetting.shown(context))
+            return AppData(folder, games, mods, book, art, FreedoomSetting.shown(context), FreedoomSetting.libreQuakeShown(context))
         }
     }
 }
