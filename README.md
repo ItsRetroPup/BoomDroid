@@ -151,28 +151,6 @@ A debug build can't be installed over a signed release from the Releases page (A
 an app signed with a different key). Uninstall the release first; your BoomDroid folder with
 games, mods and saves is kept.
 
-## How it's built, step by step
-
-BoomDroid was restarted from scratch in November 2026. Each phase has a walkthrough that
-explains what every file does and why:
-
-- App and Doom: [milestone 1](docs/milestone-1-walkthrough.md),
-  [2](docs/milestone-2-walkthrough.md), [3](docs/milestone-3-walkthrough.md),
-  [4](docs/milestone-4-walkthrough.md), [5](docs/milestone-5-walkthrough.md),
-  [6](docs/milestone-6-walkthrough.md), [profile library](docs/profile-library-walkthrough.md)
-- Build games with Raze: [R1](docs/raze-r1-walkthrough.md), [R2](docs/raze-r2-walkthrough.md),
-  [R3](docs/raze-r3-walkthrough.md), [R4](docs/raze-r4-walkthrough.md),
-  [R5](docs/raze-r5-walkthrough.md)
-- Console, keyboard and Thor second screen: [T0](docs/terminal-t0-walkthrough.md),
-  [T1](docs/terminal-t1-walkthrough.md), [T2](docs/terminal-t2-walkthrough.md),
-  [T3](docs/terminal-t3-walkthrough.md), [T4](docs/terminal-t4-walkthrough.md),
-  [button mapping](docs/terminal-f1-walkthrough.md)
-- Wolfenstein 3D with ECWolf: [W1](docs/ecwolf-w1-walkthrough.md),
-  [W2](docs/ecwolf-w2-walkthrough.md), [W3](docs/ecwolf-w3-walkthrough.md)
-- Quake with vkQuake: [Q1](docs/vkquake-q1-walkthrough.md),
-  [Q2 to Q5](docs/vkquake-q2-q5-walkthrough.md)
-- [No bundled games](docs/no-bundled-games-walkthrough.md)
-
 ## Licences
 
 BoomDroid is GPLv3 (see LICENSE) and is never sold. The engines keep their own licences:
