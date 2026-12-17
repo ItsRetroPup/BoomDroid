@@ -73,4 +73,44 @@ class ModsTest {
         assertNull(patch.problemWith(Engine.CHOCOLATE_DOOM))
         assertEquals(true, patch.isPatch)
     }
+
+    private fun zip(file: File, vararg entries: String) = file.apply {
+        ZipOutputStream(outputStream()).use { zip -> entries.forEach { zip.putNextEntry(ZipEntry(it)); zip.write(it.toByteArray()); zip.closeEntry() } }
+    }
+
+    @Test
+    fun aZipThatOnlyWrapsAPk3IsFlaggedForEveryEngine() {
+        // Brutal Doom's download: brutal22test6.zip with brutal22test6.pk3 (and maybe a readme) inside.
+        val dir = tempDir()
+        val wrapper = zip(File(dir, "brutal22test6.zip"), "brutal22test6.pk3", "readme.txt")
+        val mod = Mods.inspect(wrapper, "doom2/brutal22test6.zip", KnownGame.DOOM2)
+        assertEquals(listOf("brutal22test6.pk3"), mod.wrapped)
+        assertNotNull(mod.problemWith(Engine.UZDOOM))
+        assertNotNull(mod.problemWith(Engine.CHOCOLATE_DOOM))
+    }
+
+    @Test
+    fun aRealZipModIsLeftAlone() {
+        val dir = tempDir()
+        // Its own content (UZDoom reads this), even with a .pk3 beside it: not a wrapper.
+        val real = zip(File(dir, "weapons.zip"), "zscript.zs", "sprites/gun.png", "extra.pk3")
+        assertEquals(emptyList<String>(), Mods.wrappedMods(real))
+        assertNull(Mods.inspect(real, "doom2/weapons.zip", KnownGame.DOOM2).problemWith(Engine.UZDOOM))
+        // A .wad inside a ZIP: UZDoom opens that itself.
+        assertEquals(emptyList<String>(), Mods.wrappedMods(zip(File(dir, "maps.zip"), "maps.wad", "extra.pk3")))
+        // Not a ZIP at all.
+        assertEquals(emptyList<String>(), Mods.wrappedMods(File(dir, "broken.zip").apply { writeText("x") }))
+    }
+
+    @Test
+    fun unwrappingPutsTheInnerModsInTheFolderWithoutOverwriting() {
+        val dir = tempDir()
+        val wrapper = zip(File(dir, "pack.zip"), "Brutal/brutal22test6.pk3", "extras/hud.pk7", "readme.txt")
+        val out = File(dir, "mods/doom2").apply { mkdirs() }
+        File(out, "hud.pk7").writeText("already here")
+        val made = Mods.unwrap(wrapper, out)
+        assertEquals(listOf("brutal22test6.pk3", "hud (2).pk7"), made.map { it.name })
+        assertEquals("Brutal/brutal22test6.pk3", made[0].readText())
+        assertEquals("already here", File(out, "hud.pk7").readText())
+    }
 }

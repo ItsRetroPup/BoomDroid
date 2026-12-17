@@ -584,7 +584,8 @@ private fun ModsStep(
                             requester = if (draft.mods.isEmpty() && index == 0) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Add"))) },
                             onSelect = {
-                                if (problem != null) toast.show("$problem. Choose UZDoom in the Engine step to use it.")
+                                if (problem != null && mod.wrapped.isNotEmpty()) toast.show("$problem.")
+                                else if (problem != null) toast.show("$problem. Choose UZDoom in the Engine step to use it.")
                                 else onChange(draft.copy(mods = draft.mods + ModRef(mod.path)))
                             },
                         )
