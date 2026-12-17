@@ -36,7 +36,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        goFullScreen()
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        hideSystemBars()
         UiSounds.init(this)
         // Only on a fresh start: if Android rebuilds this screen later, the same Intent comes
         // back with it, and the game must not start a second time.
@@ -68,6 +69,22 @@ class MainActivity : ComponentActivity() {
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
         PadCapture.dispatchMotion(event) || super.dispatchGenericMotionEvent(event)
+
+    /**
+     * Android brings the system bars back on its own: after the file picker closes, after a game
+     * ends, after a pop-up or the notification shade, after the screen sleeps. Asking once in
+     * onCreate wasn't enough, so the navigation bar stayed on screen (found on the Thor).
+     * Ask again every time BoomDroid comes back to the front or gets focus back.
+     */
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
 
     private fun launchHandled() {
         launchRequest = null
@@ -102,16 +119,16 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Gives BoomDroid the whole screen, like a console: no status bar at the top and no
-     * navigation bar at the bottom. A swipe from the edge shows them for a moment.
+     * navigation bar at the bottom ("immersive mode"). A swipe from the edge shows them for a
+     * moment, and they hide again by themselves.
      *
-     * setDecorFitsSystemWindows(false): draw under where the bars were, instead of leaving
-     * black strips there.
+     * onCreate also calls setDecorFitsSystemWindows(false): draw under where the bars were,
+     * instead of leaving black strips there.
      */
-    private fun goFullScreen() {
-        WindowCompat.setDecorFitsSystemWindows(window, false)
+    private fun hideSystemBars() {
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 }
