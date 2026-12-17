@@ -2,6 +2,7 @@ package io.github.itsretropup.boomdroid.library
 
 import io.github.itsretropup.boomdroid.engine.Engine
 import java.io.File
+import java.util.zip.ZipFile
 
 /**
  * One mod found in the BoomDroid folder.
@@ -11,6 +12,8 @@ import java.io.File
  * @param game the game whose folder it's in (mods/doom2/ is Doom II's), or null for a "loose"
  *   mod sitting straight in mods/, which no hub shows until you move it into a game's folder.
  * @param uzdoomOnly why Chocolate Doom can't load it ("PK3 files need UZDoom"), or null if it can.
+ * @param wrapped for a ZIP that only holds other mod files (Brutal Doom's download is a ZIP with
+ *   the real brutal22test6.pk3 inside), their names. No engine can load such a ZIP: see [Mods.wrappedMods].
  */
 data class ModFile(
     val path: String,
@@ -18,6 +21,7 @@ data class ModFile(
     val sizeBytes: Long,
     val uzdoomOnly: String?,
     val game: KnownGame?,
+    val wrapped: List<String> = emptyList(),
 ) {
     val name: String get() = file.name
     val type: String get() = if (file.isDirectory) "Folder" else file.extension.uppercase()
@@ -29,7 +33,11 @@ data class ModFile(
     val isPatch: Boolean get() = file.isFile && file.extension.lowercase() in Mods.PATCHES
 
     /** Why [engine] can't load this mod, or null if it can. */
-    fun problemWith(engine: Engine): String? = if (engine == Engine.CHOCOLATE_DOOM) uzdoomOnly else null
+    fun problemWith(engine: Engine): String? = when {
+        wrapped.isNotEmpty() -> "The real mod (${wrapped.joinToString(", ") { it.substringAfterLast('/') }}) is packed inside this ZIP. Import the ZIP again to unpack it"
+        engine == Engine.CHOCOLATE_DOOM -> uzdoomOnly
+        else -> null
+    }
 }
 
 /**
@@ -125,7 +133,49 @@ object Mods {
             }
             else -> null  // .deh patches: Chocolate Doom loads them fine
         }
-        return ModFile(path, file, file.length(), uzdoomOnly, game)
+        val wrapped = if (ext == "zip") wrappedMods(file) else emptyList()
+        return ModFile(path, file, file.length(), uzdoomOnly, game, wrapped)
+    }
+
+    /** Files that only explain or show off a mod: a ZIP can hold these beside the mod itself. */
+    private val EXTRAS = setOf("txt", "md", "nfo", "pdf", "rtf", "htm", "html", "doc", "docx", "url", "png", "jpg", "jpeg", "gif", "bmp")
+
+    /**
+     * The mod files packed inside [zip], if that's all it holds; otherwise an empty list.
+     *
+     * Why this matters: many mods are downloaded as a ZIP with the real mod inside it (Brutal
+     * Doom's brutal22test6.zip holds brutal22test6.pk3). UZDoom reads a ZIP as a mod itself, so
+     * it only sees what's directly in it. A .pk3 inside a ZIP is just a file it doesn't
+     * understand, and the game starts as if there were no mod at all (Alex hit this on the Thor).
+     *
+     * So a ZIP counts as a "wrapper" when it holds at least one .pk3 or .pk7, and everything
+     * else in it is a readme or a picture. A ZIP with anything else (maps/, a ZSCRIPT, a .wad,
+     * which UZDoom does open inside a ZIP) is a real mod and is left alone.
+     */
+    fun wrappedMods(zip: File): List<String> = runCatching {
+        ZipFile(zip).use { archive ->
+            val files = archive.entries().asSequence().filter { !it.isDirectory }.map { it.name }.toList()
+            val mods = files.filter { it.substringAfterLast('.', "").lowercase() in setOf("pk3", "pk7") }
+            val rest = files - mods.toSet()
+            if (mods.isNotEmpty() && rest.all { it.substringAfterLast('.', "").lowercase() in EXTRAS }) mods else emptyList()
+        }
+    }.getOrDefault(emptyList())
+
+    /**
+     * Takes the mod files out of a wrapper [zip] (see [wrappedMods]) and puts them in [dir],
+     * each under its own name (never overwriting). Returns the files it made.
+     */
+    fun unwrap(zip: File, dir: File): List<File> {
+        val inside = wrappedMods(zip)
+        if (inside.isEmpty()) return emptyList()
+        dir.mkdirs()
+        return ZipFile(zip).use { archive ->
+            inside.map { name ->
+                val target = Importer.freeName(dir, name.substringAfterLast('/'))
+                archive.getInputStream(archive.getEntry(name)).use { input -> target.outputStream().use { input.copyTo(it) } }
+                target
+            }
+        }
     }
 
     /**
