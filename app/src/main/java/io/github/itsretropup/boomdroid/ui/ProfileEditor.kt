@@ -155,6 +155,18 @@ fun ProfileEditor(
     var moving by remember { mutableStateOf<Int?>(null) }
     // Names are unique across the home page, so two cards are never both called "Brutal".
     val taken = data.book.profiles.filter { it.id != draft.id }.map { it.name }
+    // The name BoomDroid filled in for you on the Name step, or null if it hasn't (or you typed
+    // your own). While the name is still that suggestion, it follows the game and mods: open the
+    // Name step with Doom II picked, go back and pick Doom, and the name becomes "Doom" too.
+    // Before, it stayed "Doom II" (found on the Thor).
+    var autoName by remember { mutableStateOf<String?>(null) }
+    val suggestion = suggestedName(draft, data, taken)
+    LaunchedEffect(suggestion) {
+        if (autoName != null && draft.name == autoName) {
+            draft = draft.copy(name = suggestion)
+            autoName = suggestion
+        }
+    }
 
     /** Leaves without saving. A NEW profile's cover picture is deleted, so nothing is left behind. */
     fun leave() {
@@ -290,8 +302,9 @@ fun ProfileEditor(
                             onNext = { step = EditStep.Name },
                         )
                         EditStep.Name -> NameStep(
-                            draft, suggestion = suggestedName(draft, data, taken),
+                            draft, suggestion = suggestion,
                             onChange = { draft = it },
+                            onSuggestionUsed = { autoName = it },
                             onTyping = { typing = it },
                             onSave = ::save,
                         )
@@ -1068,13 +1081,19 @@ private fun NameStep(
     draft: Profile,
     suggestion: String,
     onChange: (Profile) -> Unit,
+    onSuggestionUsed: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
     onSave: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     // A blank name starts as the suggestion, so most of the time you just press A on Save.
-    LaunchedEffect(Unit) { if (draft.name.isBlank()) onChange(draft.copy(name = suggestion)) }
+    LaunchedEffect(Unit) {
+        if (draft.name.isBlank()) {
+            onChange(draft.copy(name = suggestion))
+            onSuggestionUsed(suggestion)
+        }
+    }
 
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Name your profile", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
