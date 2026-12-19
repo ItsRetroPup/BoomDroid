@@ -8,7 +8,8 @@ class LevelStatsTest {
     @Test fun doomShowsAllFourNumbers() {
         val stats = LevelStats.from(intArrayOf(12, 40, 3, 9, 1, 4, 187), "Entryway")!!
         assertEquals(listOf("12/40", "3/9", "1/4", "3:07"), stats.cells().map { it.value })
-        assertEquals("Kills 12/40 · Items 3/9 · Secrets 1/4 · Time 3:07", stats.line())
+        assertEquals("Kills 12/40 · Items 3/9 · Secrets 1/4 · Time 3:07", stats.line().replace('\u00A0', ' '))
+        assert(" 3:07" !in stats.line())  // "Time" and "3:07" never split across lines
         assertEquals("Entryway", stats.level)
     }
 

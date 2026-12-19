@@ -15,13 +15,14 @@
 #include "doomdef.h"          // TICRATE (35)
 #include "gamestate.h"        // gamestate, GS_LEVEL
 #include "g_levellocals.h"    // primaryLevel: the level on screen
+#include "doomstat.h"         // demoplayback: the title screen's demo
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeStats(JNIEnv *env, jclass, jintArray out)
 {
     // Only while a level is being played (not the title screen or the end-of-level tally).
     FLevelLocals *level = primaryLevel;
-    if (gamestate != GS_LEVEL || level == nullptr)
+    if (gamestate != GS_LEVEL || demoplayback || level == nullptr)
         return JNI_FALSE;
     jint v[7] = {
         level->killed_monsters, level->total_monsters,
@@ -39,7 +40,7 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeLevelName(JNIEnv *env, jclass)
 {
     FLevelLocals *level = primaryLevel;
-    if (gamestate != GS_LEVEL || level == nullptr)
+    if (gamestate != GS_LEVEL || demoplayback || level == nullptr)
         return nullptr;
     const char *name = level->LevelName.Len() > 0 ? level->LevelName.GetChars() : level->MapName.GetChars();
     return env->NewStringUTF(name);

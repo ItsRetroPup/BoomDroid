@@ -28,7 +28,7 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeStats(JNIEnv *e
     (void)cls;
     /* Only while a level is being played: not on the title screen, the end-of-level tally or
      * the story text between episodes. */
-    if (gamestate != GS_LEVEL)
+    if (gamestate != GS_LEVEL || demoplayback)   /* not the title screen's demo either */
         return JNI_FALSE;
     player_t *me = &players[consoleplayer];
     jint v[7] = {
@@ -47,7 +47,7 @@ JNIEXPORT jstring JNICALL
 Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeLevelName(JNIEnv *env, jclass cls)
 {
     (void)cls;
-    if (gamestate != GS_LEVEL)
+    if (gamestate != GS_LEVEL || demoplayback)
         return NULL;
     char name[16];
     if (gamemode == commercial)

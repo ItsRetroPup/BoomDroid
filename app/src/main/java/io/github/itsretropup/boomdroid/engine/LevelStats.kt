@@ -39,8 +39,12 @@ data class LevelStats(
         Cell(time(seconds), "Time"),
     )
 
-    /** The pause menu's single line: "Kills 12/40 · Items 3/9 · Secrets 1/4 · 3:07". */
-    fun line(itemsLabel: String = "Items"): String = cells(itemsLabel).joinToString(" · ") { "${it.label} ${it.value}" }
+    /**
+     * The pause menu's line: "Kills 12/40 · Items 3/9 · Secrets 1/4 · Time 3:07". Each label
+     * is joined to its number by a non-breaking space (\u00A0), so if the line has to wrap it
+     * breaks between stats, never between "Time" and "3:07".
+     */
+    fun line(itemsLabel: String = "Items"): String = cells(itemsLabel).joinToString(" · ") { "${it.label}\u00A0${it.value}" }
 
     companion object {
         /** The array from the engine (7 numbers, see the top of the file) plus the level's name. */
