@@ -44,6 +44,11 @@ class MapView(context: Context, game: KnownGame?) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2.5f * resources.displayMetrics.density; strokeCap = Paint.Cap.ROUND }
     private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.player; style = Paint.Style.FILL }
     private val arrow = Path()
+    private val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(150, 255, 255, 255)
+        textAlign = Paint.Align.CENTER
+        textSize = 18f * resources.displayMetrics.density
+    }
 
     /** New walls from the engine (null: no level, so the map is cleared). */
     fun setLines(walls: FloatArray?) {
@@ -65,7 +70,11 @@ class MapView(context: Context, game: KnownGame?) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         canvas.drawColor(colors.background)
-        if (!hasPlayer) return
+        if (!hasPlayer) {
+            // No level yet (title screen, intermission): say why the box is empty.
+            canvas.drawText("The map appears once a level starts", width / 2f, height / 2f, hintPaint)
+            return
+        }
         val cx = width / 2f
         val cy = height / 2f
         // Map to screen: you in the middle; map y grows north but screen y grows down, hence the minus.
