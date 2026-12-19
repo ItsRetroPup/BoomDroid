@@ -68,6 +68,7 @@ import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.QuakeGames
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
+import io.github.itsretropup.boomdroid.ui.components.FocusRoom
 import io.github.itsretropup.boomdroid.ui.components.BoxArt
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.CrumbBar
@@ -402,7 +403,7 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
                 index += games.size
             }
         }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp)) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = FocusRoom, vertical = 16.dp)) {
             for ((family, games) in groups) {
                 item(key = "heading-${family.name}") {
                     BoomText(
@@ -536,7 +537,7 @@ private fun ModsStep(
             // Left column: this profile's load order.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("In this profile", "loads top to bottom, lower wins")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     if (draft.mods.isEmpty()) {
                         item { BoomText("No mods: the game as it shipped. Add some from the right.", size = 16.sp, color = BoomColors.TextDim, maxLines = 2) }
                     }
@@ -572,7 +573,7 @@ private fun ModsStep(
             // Right column: everything else for this game.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("Available for ${draft.game.title}", "A to add")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     itemsIndexed(available, key = { _, it -> it.path }) { index, mod ->
                         val problem = mod.problemWith(draft.engine)
                         ModRow(
@@ -678,7 +679,7 @@ private fun QuakeModsStep(
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("Mod", "Quake plays one at a time")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     // "" is no mod: the game as it shipped.
                     itemsIndexed(rows, key = { _, it -> "mod-$it" }) { index, mod ->
                         val picked = draft.quakeMod.equals(mod, ignoreCase = true)
@@ -711,7 +712,7 @@ private fun QuakeModsStep(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("Start on a map", "optional")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     item(key = "start-map") {
                         // A cycles: none, then each map in turn.
                         val order = listOf("") + maps
@@ -813,7 +814,7 @@ private fun OptionsStep(
     var confirmReset by remember { mutableStateOf(false) }
 
     // Scrolls, so the rows below the screen (Duplicate, Delete) come into view when the cursor reaches them.
-    Column(Modifier.width(860.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.width(860.dp).verticalScroll(rememberScrollState()).padding(vertical = FocusRoom), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }

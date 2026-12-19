@@ -80,4 +80,29 @@ class ProfilesTest {
         assertEquals(ProfileBook(), ProfileStore.load(folder))
         assertTrue(File(folder, "configs").listFiles().orEmpty().any { it.name.startsWith("profiles.broken-") })
     }
+
+    @Test
+    fun oneUnknownGameIsSetAsideAndTheRestStillLoad() {
+        val dir = Files.createTempDirectory("profiles").toFile()
+        val text = """
+            {"version": 2, "profiles": [
+              {"id": "a", "game": "DOOM2", "name": "Doom II", "engine": "UZDOOM"},
+              {"id": "b", "game": "SOME_FUTURE_GAME", "name": "From a newer BoomDroid", "engine": "UZDOOM"}
+            ]}
+        """.trimIndent()
+        ProfileStore.file(dir).apply { parentFile?.mkdirs(); writeText(text) }
+
+        val book = ProfileStore.load(dir)
+        assertEquals(listOf("a"), book.profiles.map { it.id })
+        assertEquals(1, book.unreadable.size)
+        // Nothing was renamed to profiles.broken-...
+        assertTrue(ProfileStore.file(dir).exists())
+
+        // Saving after a change keeps the unknown profile in the file, after the known ones.
+        ProfileStore.save(dir, book.put(book.profiles[0].copy(name = "Renamed")))
+        val again = ProfileStore.load(dir)
+        assertEquals(listOf("Renamed"), again.profiles.map { it.name })
+        assertTrue(ProfileStore.file(dir).readText().contains("SOME_FUTURE_GAME"))
+        dir.deleteRecursively()
+    }
 }

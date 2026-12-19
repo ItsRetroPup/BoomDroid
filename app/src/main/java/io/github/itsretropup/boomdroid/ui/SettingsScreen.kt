@@ -44,6 +44,7 @@ import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.SteamGridDb
+import io.github.itsretropup.boomdroid.ui.components.FocusRoom
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
 import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.components.BoomText
@@ -246,7 +247,7 @@ private fun SettingsList(
     var focused by remember { mutableStateOf(false) }
     val onFocus = { it: Boolean -> if (it) focused = true }
     // Scrolls, because the list is taller than the screen now. The cursor scrolls it into view.
-    Column(Modifier.width(820.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.width(820.dp).verticalScroll(rememberScrollState()).padding(vertical = FocusRoom), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoomText("Settings", size = 38.sp, weight = FontWeight.ExtraBold)
         Heading("Storage")
         SettingRow(

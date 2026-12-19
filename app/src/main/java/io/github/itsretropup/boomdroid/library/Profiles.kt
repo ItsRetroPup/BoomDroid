@@ -5,7 +5,15 @@ import io.github.itsretropup.boomdroid.engine.Engine
 import java.io.File
 import java.util.UUID
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * A profile: one way to play one game. "Brutal Doom" = Doom II + UZDoom + brutalv21.pk3.
@@ -88,6 +96,13 @@ data class ModRef(val path: String, val enabled: Boolean = true)
 data class ProfileBook(
     val version: Int = CURRENT_VERSION,
     val profiles: List<Profile> = emptyList(),
+    /**
+     * Profiles this BoomDroid couldn't read, exactly as they were in the file. Usually a game
+     * added by a newer version (or a typo made by hand). @Transient keeps them out of the
+     * normal JSON conversion: [ProfileStore] puts them back into the file on every save, so
+     * going back to the newer BoomDroid finds them again. They never show as cards.
+     */
+    @Transient val unreadable: List<JsonElement> = emptyList(),
 ) {
     /** Replaces the profile with the same id, or adds it at the end if it's new. */
     fun put(profile: Profile): ProfileBook =
@@ -153,12 +168,41 @@ object ProfileStore {
     fun load(folder: File): ProfileBook {
         val file = file(folder)
         if (!file.exists()) return ProfileBook()
-        return runCatching { json.decodeFromString<ProfileBook>(file.readText()) }.getOrElse {
+        return runCatching { parse(file.readText()) }.getOrElse {
             // A broken file (cut short, edited by hand) is kept aside rather than overwritten,
-            // so nothing is lost; BoomDroid then starts with fresh starter profiles.
+            // so nothing is lost; BoomDroid then starts with no profiles.
             file.renameTo(File(file.parentFile, "profiles.broken-${System.currentTimeMillis()}.json"))
             ProfileBook()
         }
+    }
+
+    /**
+     * Turns the file's text into a book, one profile at a time.
+     *
+     * Why not decode the whole book in one go? Then a single profile BoomDroid can't read
+     * (say a game added in a newer version) made the whole file fail, and every profile
+     * vanished. Reading each profile on its own means a bad one is simply set aside in
+     * [ProfileBook.unreadable] and the rest load as normal. Only a file that isn't JSON at
+     * all still throws, which [load] handles.
+     */
+    fun parse(text: String): ProfileBook {
+        val root = json.parseToJsonElement(text).jsonObject
+        val version = root["version"]?.jsonPrimitive?.int ?: ProfileBook.CURRENT_VERSION
+        val good = mutableListOf<Profile>()
+        val bad = mutableListOf<JsonElement>()
+        root["profiles"]?.jsonArray?.forEach { entry ->
+            runCatching { json.decodeFromJsonElement(Profile.serializer(), entry) }
+                .onSuccess { good += it }
+                .onFailure { bad += entry }
+        }
+        return ProfileBook(version = version, profiles = good, unreadable = bad)
+    }
+
+    /** The text written to profiles.json: the readable profiles, then the unreadable ones as they were. */
+    fun encode(book: ProfileBook): String {
+        val known = json.encodeToJsonElement(ProfileBook.serializer(), book).jsonObject
+        val all = JsonArray(known["profiles"]!!.jsonArray + book.unreadable)
+        return json.encodeToString(JsonElement.serializer(), JsonObject(known + ("profiles" to all)))
     }
 
     /** Writes [book]. Written to a temporary file first and then renamed, so a crash can't leave half a file. */
@@ -166,7 +210,7 @@ object ProfileStore {
         val file = file(folder)
         file.parentFile?.mkdirs()
         val partial = File(file.parentFile, "profiles.json.partial")
-        partial.writeText(json.encodeToString(ProfileBook.serializer(), book))
+        partial.writeText(encode(book))
         if (!partial.renameTo(file)) {
             file.delete()
             partial.renameTo(file)
