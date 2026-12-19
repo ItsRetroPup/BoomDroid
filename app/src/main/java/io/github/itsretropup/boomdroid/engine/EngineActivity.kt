@@ -574,7 +574,9 @@ class EngineActivity : BoomSDLActivity() {
                     Thread {
                         val wads = io.github.itsretropup.boomdroid.library.WadPictures(io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args))
                         val pictures = names.withIndex().mapNotNull { (slot, name) ->
-                            val pic = wads.weaponPicture(name) ?: return@mapNotNull null
+                            // Hacx's pistol has no picture of its own either: it gets the drawn pistol too.
+                            val wanted = if (slot == 2 && game == io.github.itsretropup.boomdroid.library.KnownGame.HACX && (name.isEmpty() || name.startsWith("^"))) "^PISG" else name
+                            val pic = wads.weaponPicture(wanted) ?: return@mapNotNull null
                             slot to android.graphics.Bitmap.createBitmap(pic.pixels, pic.width, pic.height, android.graphics.Bitmap.Config.ARGB_8888)
                         }.toMap()
                         handler.post {

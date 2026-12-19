@@ -67,6 +67,15 @@ class WadPicturesTest {
         assertEquals(listOf(a, b), WadPictures.filesFromArgs(args))
     }
 
+    @Test fun thePistolIsDrawnAndOtherStartWeaponsShowTheirNumber() {
+        val pics = WadPictures(listOf(wad("IWAD", listOf("PLAYPAL" to playpal))))
+        val pistol = pics.weaponPicture("^PISGA0")!!
+        assertEquals(20, pistol.width); assertEquals(11, pistol.height)
+        assertEquals(0, pistol.pixels[0])                       // '.' is see-through
+        assertEquals(0xFF242424.toInt(), pistol.pixels[4])      // 'X': grey 36, found in the palette
+        assertNull(pics.weaponPicture("^PUNGA0"))
+    }
+
     @Test fun aFirstPersonPictureIsCutDownToTheWeapon() {
         // 4x4: the "gun" is one pixel at (2, 0); the "hand" fills the bottom row.
         val p = IntArray(16); p[2] = 7; for (x in 0 until 4) p[12 + x] = 9

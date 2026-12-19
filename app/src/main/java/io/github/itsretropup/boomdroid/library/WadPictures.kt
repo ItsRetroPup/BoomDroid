@@ -105,19 +105,54 @@ class WadPictures(files: List<File>) {
 
     /**
      * A weapon button's picture. Most names are the weapon lying on the floor ("SHOTA0"). A name
-     * starting with "^" is the first-person picture instead (the pistol: you start with it, so
-     * there's no floor picture). That one shows your hand too, so the top part, where the gun
-     * is, is cut out and its empty edges trimmed away.
+     * starting with "^" means the weapon has no floor picture, because you start with it.
+     * Cutting its first-person picture didn't work (it's seen end-on, from behind your hand), so:
+     * the pistol ("^PISG...") gets a small side-view pistol drawn here ([PISTOL]), shaded with
+     * the game's own greys; anything else shows its number.
      */
-    fun weaponPicture(name: String): Picture? {
-        if (!name.startsWith("^")) return picture(name)
-        val whole = picture(name.drop(1)) ?: return null
-        return trim(cropTop(whole, FIRST_PERSON_SHARE))
+    fun weaponPicture(name: String): Picture? = when {
+        name.startsWith("^PISG") -> drawnPistol(palette)
+        name.startsWith("^") -> null
+        else -> picture(name)
     }
 
     companion object {
-        /** How much of a first-person weapon picture, from the top, is the weapon. */
-        const val FIRST_PERSON_SHARE = 0.55f
+        /**
+         * A small pistol seen from the side, barrel to the right, like the other weapons' floor
+         * pictures. BoomDroid's own drawing (Doom's pistol has no such picture): X outline,
+         * H light, M mid grey, '.' see-through.
+         */
+        val PISTOL = listOf(
+            "....XXXXXXXXXXXXXXXX",
+            "...XHHHHHHHHHHHHHHHX",
+            "...XMMMMMMMMMMMMMMMX",
+            "...XXXXXXXXXXXXXXXXX",
+            "...XMMMMX.X.........",
+            "...XMMMX..X.........",
+            "...XMMMXXX..........",
+            "..XMMMMX............",
+            "..XMMMMX............",
+            ".XMMMMX.............",
+            ".XXXXXX.............",
+        )
+
+        /**
+         * [PISTOL] as a picture. With the game's palette, its greys are the closest the game has,
+         * so it matches the game's own pictures; without one, plain greys.
+         */
+        fun drawnPistol(palette: IntArray?): Picture {
+            fun grey(level: Int): Int {
+                val wanted = (0xFF shl 24) or (level shl 16) or (level shl 8) or level
+                palette ?: return wanted
+                return palette.minBy { c ->
+                    val r = (c shr 16 and 0xFF) - level; val g = (c shr 8 and 0xFF) - level; val b = (c and 0xFF) - level
+                    r * r + g * g + b * b
+                }
+            }
+            val colours = mapOf('X' to grey(36), 'H' to grey(200), 'M' to grey(128))
+            val w = PISTOL[0].length
+            return Picture(w, PISTOL.size, IntArray(w * PISTOL.size) { i -> colours[PISTOL[i / w][i % w]] ?: 0 })
+        }
 
         /** The top [share] of a picture's rows. */
         fun cropTop(pic: Picture, share: Float): Picture {
