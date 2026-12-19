@@ -85,4 +85,6 @@ target_link_options(chocolate-doom PRIVATE
     "-Wl,--wrap=SDL_GameControllerGetAxis"
     "-Wl,--wrap=M_Responder"
     # Pictures wider than the screen go through boomdroid_video.c (GitHub issue 34).
-    "-Wl,--wrap=V_DrawPatch")
+    "-Wl,--wrap=V_DrawPatch"
+    # Quitting ends the process with _exit instead of exit (see boomdroid_stats.c, at the end).
+    "-Wl,--wrap=exit")

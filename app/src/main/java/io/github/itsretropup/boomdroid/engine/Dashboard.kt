@@ -320,7 +320,11 @@ class Dashboard(
         carried = owned
         for ((slot, view) in weaponViews) {
             val has = isCarried(slot)
-            view.root.alpha = if (has) 1f else 0.28f
+            // Only the picture and number fade: the dark panel behind them stays solid, so the
+            // busy game background doesn't show through (Hacx test).
+            val fade = if (has) 1f else 0.28f
+            view.picture.alpha = fade
+            view.number.alpha = fade
             val inHands = owned != null && slot == current
             view.root.foreground = if (inHands) GradientDrawable().apply { cornerRadius = 14 * u; setStroke(px(3), Color.WHITE) } else null
         }

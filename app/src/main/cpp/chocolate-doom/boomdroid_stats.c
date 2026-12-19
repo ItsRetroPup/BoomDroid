@@ -184,3 +184,24 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeaponSprites(J
         (*env)->SetObjectArrayElement(env, result, i, (*env)->NewStringUTF(env, names[i]));
     return result;
 }
+
+/* --- Quitting without the clean-up race (0.3.0-test12) -------------------------------------
+ *
+ * Chocolate Doom quits by running its own clean-up (it saves your settings, shuts sound and
+ * SDL down: I_Quit in i_system.c) and then calling exit(). exit() also runs every C library's
+ * clean-up code, including code Android's drawing thread may still be using while the bottom
+ * screen redraws. Once in a few quits that aborted with "pthread_mutex_lock called on a
+ * destroyed mutex". Nothing was lost, but it's a crash.
+ *
+ * The linker option --wrap=exit (CMakeLists.txt) sends Chocolate Doom's calls to exit() here
+ * instead. By now its own clean-up is done, so we write out anything still waiting to be
+ * printed and end the process at once with _exit(), which skips the library clean-up.
+ */
+
+#include <unistd.h>
+
+void __wrap_exit(int status)
+{
+    fflush(NULL);
+    _exit(status);
+}
