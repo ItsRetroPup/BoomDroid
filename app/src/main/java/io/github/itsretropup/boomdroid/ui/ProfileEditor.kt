@@ -125,6 +125,8 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
  * @param onImport copy a mod file in from this device, into the given game's mods folder.
  * @param onOpenGames open the Games screen to add or download a game ("Add or download games").
  *   B there comes back to this wizard.
+ * @param gamesBefore when back from the Games screen: the games you had before going there, so
+ *   the cursor can land on one you just added (or on the "Add or download games" row again).
  * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
  * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
  * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
@@ -140,6 +142,7 @@ fun ProfileEditor(
     onDelete: (Profile) -> Unit,
     onImport: (KnownGame) -> Unit,
     onOpenGames: () -> Unit,
+    gamesBefore: Set<KnownGame>? = null,
     refocus: Int,
     onMoveMod: (ModFile, KnownGame) -> Unit,
     onArtChanged: () -> Unit,
@@ -255,7 +258,7 @@ fun ProfileEditor(
                 // key(step): each step is built fresh, so its cursor starts on its first item.
                 key(step, refocus) {
                     when (step) {
-                        EditStep.Game -> GameStep(draft, data, onOpenGames = onOpenGames) { chosen ->
+                        EditStep.Game -> GameStep(draft, data, onOpenGames = onOpenGames, gamesBefore = gamesBefore) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
                             // And if the new game can't run on the chosen engine, the first engine that can.
                             draft = if (chosen == draft.game) draft else draft.copy(
@@ -381,7 +384,7 @@ private fun StepPills(current: EditStep, draft: Profile) {
  * happens on the Games screen now (milestone G3), so the last row just opens it.
  */
 @Composable
-private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, onChoose: (KnownGame) -> Unit) {
+private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, gamesBefore: Set<KnownGame>?, onChoose: (KnownGame) -> Unit) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     // The games under their family's heading, in the order of the families. A family nobody has a game of is left out.
@@ -395,7 +398,13 @@ private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, onC
         }
         // If the profile's game isn't here any more (its file was removed), the cursor starts on
         // the first row instead, so it never ends up on nothing (a post-beta bug).
-        val hasDraftGame = data.games.any { it.game == draft.game }
+        // Back from the Games screen: a game you just added if there is one, else the Add row
+        // (target null). Otherwise the profile's game, or the first game if that one has gone.
+        val target: KnownGame? = when {
+            gamesBefore != null -> data.games.firstOrNull { it.game !in gamesBefore }?.game
+            data.games.any { it.game == draft.game } -> draft.game
+            else -> groups.firstOrNull()?.second?.first()?.game
+        }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
         val listState = rememberLazyListState()
@@ -403,11 +412,13 @@ private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, onC
             var index = 0
             for ((_, games) in groups) {
                 index++   // the heading
-                val at = games.indexOfFirst { it.game == draft.game }
+                val at = games.indexOfFirst { it.game == target }
                 // One row above the game, so the first game of a family keeps its heading on screen.
-                if (at >= 0) { listState.scrollToItem(index + at - 1); break }
+                if (at >= 0) { listState.scrollToItem(index + at - 1); return@LaunchedEffect }
                 index += games.size
             }
+            // No game to land on: the Add row, the last item.
+            if (target == null) listState.scrollToItem(index)
         }
         LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = FocusRoom, vertical = 16.dp)) {
             for ((family, games) in groups) {
@@ -418,11 +429,10 @@ private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, onC
                     )
                 }
                 itemsIndexed(games, key = { _, it -> it.game.name }) { _, found ->
-                    val startHere = if (hasDraftGame) found.game == draft.game else found == data.games.firstOrNull { g -> g.game.family == groups.first().first }
                     ListRow(
                         title = found.game.title,
                         detail = "${found.game.kicker} · ${found.file.name}",
-                        requester = if (startHere) first else null,
+                        requester = if (found.game == target) first else null,
                         onFocused = { anyFocused = true },
                         onSelect = { onChoose(found.game) },
                     )
@@ -431,8 +441,8 @@ private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, onC
             item(key = "games") {
                 ListRow(
                     title = "+ Add or download games",
-                    detail = "Opens the Games screen: import games you own, or download free ones. B brings you back here",
-                    requester = if (data.games.isEmpty()) first else null,
+                    detail = "Import games you own, or download free ones",
+                    requester = if (target == null) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
                     onSelect = onOpenGames,

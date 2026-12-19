@@ -91,7 +91,12 @@ private sealed class Screen {
      * [profileId] null = a new profile. [startGame]: a new profile made from the Games screen
      * starts with that game already chosen.
      */
-    data class Editor(val profileId: String?, val startGame: KnownGame? = null) : Screen()
+    data class Editor(
+        val profileId: String?,
+        val startGame: KnownGame? = null,
+        /** Set when coming back from the Games screen: the games you had before going there. */
+        val gamesBefore: Set<KnownGame>? = null,
+    ) : Screen()
 }
 
 /**
@@ -412,7 +417,10 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onDuplicate = { profile -> duplicateProfile(profile); back() },
                     onDelete = { profile -> deleteProfile(profile); back() },
                     onImport = { game -> importFiles(game) },
-                    onOpenGames = { screen = Screen.Games(returnTo = now.copy(startGame = null)) },
+                    onOpenGames = {
+                        screen = Screen.Games(returnTo = now.copy(startGame = null, gamesBefore = current.games.map { it.game }.toSet()))
+                    },
+                    gamesBefore = now.gamesBefore,
                     refocus = refocus,
                     onMoveMod = { mod, game ->
                         scope.launch {
