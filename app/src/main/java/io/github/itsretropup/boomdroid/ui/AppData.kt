@@ -1,6 +1,7 @@
 package io.github.itsretropup.boomdroid.ui
 
 import io.github.itsretropup.boomdroid.library.Art
+import io.github.itsretropup.boomdroid.library.CustomFolders
 import io.github.itsretropup.boomdroid.library.ArtSource
 import io.github.itsretropup.boomdroid.library.FoundGame
 import io.github.itsretropup.boomdroid.library.KnownGame
@@ -9,6 +10,7 @@ import io.github.itsretropup.boomdroid.library.ModFile
 import io.github.itsretropup.boomdroid.library.Mods
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
+import io.github.itsretropup.boomdroid.library.Shortcuts
 import java.io.File
 
 /**
@@ -51,7 +53,7 @@ data class AppData(
             if (book != saved) ProfileStore.save(folder, book)
             // Launch shortcuts for other apps (see Shortcuts): make sure they exist from the first
             // start after an update, not only after the next profile change.
-            runCatching { io.github.itsretropup.boomdroid.library.Shortcuts.sync(folder, book.profiles) }
+            runCatching { Shortcuts.sync(CustomFolders.shortcuts(folder), book.profiles) }
             val art = games.mapNotNull { found -> Art.find(folder, found.game)?.let { found.game to it } }.toMap()
             return AppData(folder, games, mods, book, art)
         }

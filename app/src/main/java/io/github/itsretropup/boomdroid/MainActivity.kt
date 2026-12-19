@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import io.github.itsretropup.boomdroid.library.CustomFolders
 import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.ui.BoomDroidApp
 import io.github.itsretropup.boomdroid.ui.PadCapture
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
         UiSounds.init(this)
+        CustomFolders.init(this)   // where saves and shortcuts go (your own folders from Settings)
         // Only on a fresh start: if Android rebuilds this screen later, the same Intent comes
         // back with it, and the game must not start a second time.
         if (savedInstanceState == null) launchRequest = requestFrom(intent)

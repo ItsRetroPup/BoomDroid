@@ -60,7 +60,8 @@ data class Profile(
     fun layout(): Map<ButtonMap.PadAction, ButtonMap.PadButton?> = ButtonMap.effective(engine, alwaysRun, buttons)
 
     /**
-     * This profile's saves folder, inside the BoomDroid folder. Each profile has its own:
+     * This profile's saves folder, inside [saves] (the saves folder: saves/ in the BoomDroid
+     * folder, or your own one from Settings, see [CustomFolders]). Each profile has its own:
      * a save made with Brutal Doom won't load without it, so mixing them would fill the load
      * menu with saves that crash. Starter profiles keep the folder they always had.
      *
@@ -68,10 +69,10 @@ data class Profile(
      * exception: every one of them is recognised by a file called VSWAP, so they use the game's
      * own short name instead (wolf3d-shareware-1ad9abb4). So does Quake, where every game is a pak0.pak.
      */
-    fun saveFolder(root: File, iwad: File): File {
+    fun saveFolder(saves: File, iwad: File): File {
         val base = if (engine == Engine.ECWOLF || engine == Engine.VKQUAKE) game.folder else iwad.nameWithoutExtension
         val name = if (starter) base else "$base-${id.take(8)}"
-        return File(root, "saves/${engine.folder}/$name")
+        return File(saves, "${engine.folder}/$name")
     }
 
     /** A copy with a new id, for "Duplicate". Copies are never starters. */
@@ -172,6 +173,6 @@ object ProfileStore {
         }
         // Keep the launch shortcuts for other apps in step (see Shortcuts). A failure here
         // must never stop profiles from saving, so it's only attempted, not required.
-        runCatching { Shortcuts.sync(folder, book.profiles) }
+        runCatching { Shortcuts.sync(CustomFolders.shortcuts(folder), book.profiles) }
     }
 }

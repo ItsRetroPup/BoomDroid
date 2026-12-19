@@ -37,7 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.itsretropup.boomdroid.library.CustomFolders
 import io.github.itsretropup.boomdroid.library.DataFolder
+import io.github.itsretropup.boomdroid.library.ProfileStore
+import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.SteamGridDb
@@ -66,6 +69,11 @@ import kotlinx.coroutines.withContext
  *   Confirm  "Move your files there?" Move my files / Just switch / Cancel
  *   Moving   a progress line while the files move (then back to List)
  *
+ * The saves and shortcuts folders (see [CustomFolders]) use the same browser, with
+ * [Stage.Browse.kind] saying which one you're picking. Saves then ask "Move your saves there?"
+ * ([Stage.ConfirmSaves]); shortcuts don't need asking, BoomDroid just writes them again in the
+ * new folder. Either way [Stage.Switching] does the work.
+ *
  * @param onFolderChanged told about the new folder, so the launcher scans it.
  * @param onClose called when you leave Settings. The launcher scans again then, so new box art shows.
  */
@@ -75,6 +83,10 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var stage by remember { mutableStateOf<Stage>(Stage.List) }
     var folder by remember { mutableStateOf(DataFolder.get(context)) }
+    // Your own saves and shortcuts folders, or null for "the default inside the BoomDroid folder".
+    // Kept as Compose state so the rows redraw the moment one changes.
+    var customSaves by remember { mutableStateOf(CustomFolders.custom(CustomFolders.Kind.SAVES)) }
+    var customShortcuts by remember { mutableStateOf(CustomFolders.custom(CustomFolders.Kind.SHORTCUTS)) }
     var message by remember { mutableStateOf<String?>(null) }
     // True while the keyboard is typing into the key box: then B belongs to the box (see TextOption).
     var typing by remember { mutableStateOf(false) }
@@ -98,7 +110,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                 if (event.type == KeyEventType.KeyUp) when (stage) {
                     Stage.List -> onClose()
                     Stage.Licences -> stage = Stage.List
-                    is Stage.Confirm -> stage = Stage.List
+                    is Stage.Confirm, is Stage.ConfirmSaves -> stage = Stage.List
                     else -> Unit
                 }
                 true
@@ -109,21 +121,39 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(top = 28.dp), contentAlignment = Alignment.TopCenter) {
                 when (val now = stage) {
                     Stage.List -> SettingsList(
-                        folder, message, apiKey, sounds,
+                        folder, customSaves, customShortcuts, message, apiKey, sounds,
                         secondScreen = secondScreen,
                         onSecondScreen = {
                             val on = secondScreen != true
                             secondScreen = on
                             SecondScreenSetting.setOn(context, on)
                         },
-                        onChangeFolder = { message = null; stage = Stage.Browse },
+                        onChangeFolder = { message = null; stage = Stage.Browse() },
+                        onChangeCustom = { kind -> message = null; stage = Stage.Browse(kind) },
                         onKey = { apiKey = it.trim(); SteamGridDb.saveKey(context, apiKey) },
                         onTyping = { typing = it },
                         onSounds = { sounds = !sounds; UiSounds.setEnabled(sounds) },
                         onLicences = { stage = Stage.Licences },
                     )
                     Stage.Licences -> LicencesPage()
-                    Stage.Browse -> FolderBrowser(
+                    is Stage.Browse -> if (now.kind != null && folder != null) {
+                        val kind = now.kind
+                        val root = folder!!
+                        FolderBrowser(
+                            if (kind == CustomFolders.Kind.SAVES) "Choose a saves folder" else "Choose a shortcuts folder",
+                            newFolderName = if (kind == CustomFolders.Kind.SAVES) "BoomDroid Saves" else "BoomDroid",
+                            defaultFolder = CustomFolders.defaultFor(kind, root),
+                            onPick = { picked ->
+                                val problem = CustomFolders.problem(kind, CustomFolders.resolve(kind, root), picked, root)
+                                if (problem == null) {
+                                    stage = if (kind == CustomFolders.Kind.SAVES) Stage.ConfirmSaves(picked)
+                                    else Stage.Switching(kind, picked, move = false)
+                                }
+                                problem
+                            },
+                            onCancel = { stage = Stage.List },
+                        )
+                    } else FolderBrowser(
                         "Choose a new BoomDroid folder",
                         onPick = { picked ->
                             val old = folder
@@ -139,6 +169,24 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                         onSwitch = { stage = Stage.Moving(now.target, move = false) },
                         onCancel = { stage = Stage.List },
                     )
+                    is Stage.ConfirmSaves -> ConfirmMove(
+                        now.target,
+                        onMove = { stage = Stage.Switching(CustomFolders.Kind.SAVES, now.target, move = true) },
+                        onSwitch = { stage = Stage.Switching(CustomFolders.Kind.SAVES, now.target, move = false) },
+                        onCancel = { stage = Stage.List },
+                        title = "Move your saves there?",
+                        body = "Moving takes the saved games and engine settings in your saves folder with you. Anything already in the new folder is kept, never overwritten.",
+                        moveLabel = "Move my saves",
+                        switchDetail = "Leave the old saves where they are and start fresh",
+                    )
+                    is Stage.Switching -> SwitchingFolder(now, root = folder) { done, result ->
+                        if (done) when (now.kind) {
+                            CustomFolders.Kind.SAVES -> customSaves = CustomFolders.custom(now.kind)
+                            CustomFolders.Kind.SHORTCUTS -> customShortcuts = CustomFolders.custom(now.kind)
+                        }
+                        message = result
+                        stage = Stage.List
+                    }
                     is Stage.Moving -> MovingFiles(now, from = folder) { newFolder, result ->
                         if (newFolder != null) {
                             folder = newFolder
@@ -153,9 +201,9 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                 when (stage) {
                     Stage.List -> if (typing) listOf(Hint("Done", "Finish typing")) else listOf(Hint("A", "Change"), Hint("B", "Close"))
                     Stage.Licences -> listOf(Hint("▲ ▼", "Scroll"), Hint("B", "Back"))
-                    Stage.Browse -> listOf(Hint("A", "Select"), Hint("B", "Up a level"))
-                    is Stage.Confirm -> listOf(Hint("A", "Select"), Hint("B", "Cancel"))
-                    is Stage.Moving -> emptyList()
+                    is Stage.Browse -> listOf(Hint("A", "Select"), Hint("B", "Up a level"))
+                    is Stage.Confirm, is Stage.ConfirmSaves -> listOf(Hint("A", "Select"), Hint("B", "Cancel"))
+                    is Stage.Moving, is Stage.Switching -> emptyList()
                 },
             )
         }
@@ -168,21 +216,27 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
  */
 private sealed class Stage {
     data object List : Stage()
-    data object Browse : Stage()
+    /** [kind] null = the BoomDroid folder itself; otherwise the saves or shortcuts folder. */
+    data class Browse(val kind: CustomFolders.Kind? = null) : Stage()
     data object Licences : Stage()
     data class Confirm(val target: File) : Stage()
     data class Moving(val target: File, val move: Boolean) : Stage()
+    data class ConfirmSaves(val target: File) : Stage()
+    data class Switching(val kind: CustomFolders.Kind, val target: File, val move: Boolean) : Stage()
 }
 
 @Composable
 private fun SettingsList(
     folder: File?,
+    customSaves: File?,
+    customShortcuts: File?,
     message: String?,
     apiKey: String,
     sounds: Boolean,
     secondScreen: Boolean?,
     onSecondScreen: () -> Unit,
     onChangeFolder: () -> Unit,
+    onChangeCustom: (CustomFolders.Kind) -> Unit,
     onKey: (String) -> Unit,
     onTyping: (Boolean) -> Unit,
     onSounds: () -> Unit,
@@ -203,6 +257,26 @@ private fun SettingsList(
             onFocus = onFocus,
             onSelect = onChangeFolder,
         )
+        if (folder != null) {
+            // "(default)" when it's still the folder inside the BoomDroid folder, so it's clear
+            // nothing has been changed.
+            SettingRow(
+                label = "Saves folder",
+                value = customSaves?.path ?: "${CustomFolders.defaultFor(CustomFolders.Kind.SAVES, folder).path} (default)",
+                detail = "Saved games and engine settings. Pick your own folder to sync them with other devices",
+                requester = null,
+                onFocus = onFocus,
+                onSelect = { onChangeCustom(CustomFolders.Kind.SAVES) },
+            )
+            SettingRow(
+                label = "Shortcuts folder",
+                value = customShortcuts?.path ?: "${CustomFolders.defaultFor(CustomFolders.Kind.SHORTCUTS, folder).path} (default)",
+                detail = "One .boomdroid file per profile, for frontends like ES-DE. Point it at your frontend's game folder",
+                requester = null,
+                onFocus = onFocus,
+                onSelect = { onChangeCustom(CustomFolders.Kind.SHORTCUTS) },
+            )
+        }
         if (secondScreen != null) {
             Heading("Second screen")
             SettingRow(
@@ -314,24 +388,36 @@ private fun SettingRow(
     }
 }
 
-/** "Move your files there?" with three buttons, Move first because it's what most people want. */
+/**
+ * "Move your files there?" with three buttons, Move first because it's what most people want.
+ * The words have defaults for the BoomDroid folder; the saves folder passes its own.
+ */
 @Composable
-private fun ConfirmMove(target: File, onMove: () -> Unit, onSwitch: () -> Unit, onCancel: () -> Unit) {
+private fun ConfirmMove(
+    target: File,
+    onMove: () -> Unit,
+    onSwitch: () -> Unit,
+    onCancel: () -> Unit,
+    title: String = "Move your files there?",
+    body: String = "Moving takes your games, mods, saves, settings and box art with you. Anything already in the new folder is kept, never overwritten.",
+    moveLabel: String = "Move my files",
+    switchDetail: String = "Leave the old folder as it is and start the new one fresh",
+) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     Column(Modifier.width(820.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        BoomText("Move your files there?", size = 34.sp, weight = FontWeight.ExtraBold)
+        BoomText(title, size = 34.sp, weight = FontWeight.ExtraBold)
         BoomText(
             "New folder: ${target.path}",
             size = 17.sp, color = BoomColors.TextDim, maxLines = 2,
         )
         BoomText(
-            "Moving takes your games, mods, saves, settings and box art with you. Anything already in the new folder is kept, never overwritten.",
+            body,
             Modifier.padding(bottom = 10.dp),
             size = 17.sp, color = BoomColors.TextDim, maxLines = 3,
         )
-        ChoiceButton("Move my files", "Recommended", first, { anyFocused = true }, onMove)
-        ChoiceButton("Just switch", "Leave the old folder as it is and start the new one fresh", null, { anyFocused = true }, onSwitch)
+        ChoiceButton(moveLabel, "Recommended", first, { anyFocused = true }, onMove)
+        ChoiceButton("Just switch", switchDetail, null, { anyFocused = true }, onSwitch)
         ChoiceButton("Cancel", "Keep the folder you have", null, { anyFocused = true }, onCancel)
     }
     FocusOnStart(first, key = Unit) { anyFocused }
@@ -394,6 +480,62 @@ private fun MovingFiles(stage: Stage.Moving, from: File?, onDone: (File?, String
     }
     Column(Modifier.width(820.dp)) {
         BoomText(if (stage.move) "Moving your files" else "Switching folder", size = 34.sp, weight = FontWeight.ExtraBold)
+        BoomText(progress, Modifier.padding(top = 12.dp), size = 18.sp, color = BoomColors.TextDim)
+        BoomText("Please keep BoomDroid open until this finishes.", Modifier.padding(top = 8.dp), size = 15.sp, color = BoomColors.TextQuiet)
+    }
+}
+
+/**
+ * Changes the saves or shortcuts folder: makes the new folder, moves the saves if asked (or
+ * writes the shortcuts there), and only then remembers it. [onDone] gets whether it worked and
+ * a message for the list.
+ */
+@Composable
+private fun SwitchingFolder(stage: Stage.Switching, root: File?, onDone: (Boolean, String) -> Unit) {
+    var progress by remember { mutableStateOf("Getting ready…") }
+    LaunchedEffect(stage) {
+        val outcome = runCatching {
+            withContext(Dispatchers.IO) {
+                val home = root ?: error("Choose a BoomDroid folder first.")
+                val old = CustomFolders.resolve(stage.kind, home)
+                val target = stage.target
+                if (!target.isDirectory && !target.mkdirs()) error("Couldn't create ${target.path}.")
+                if (!target.canWrite()) error("BoomDroid can't write to ${target.path}.")
+                val result = when (stage.kind) {
+                    CustomFolders.Kind.SAVES ->
+                        if (stage.move) FolderMover.moveSaves(old, target) { done, total -> progress = "Moving saves… $done of $total" } else null
+                    CustomFolders.Kind.SHORTCUTS -> {
+                        // New ones first, then remove the old ones: if writing fails, the old
+                        // shortcuts are still where your frontend expects them.
+                        Shortcuts.sync(target, ProfileStore.load(home).profiles)
+                        Shortcuts.clear(old)
+                        null
+                    }
+                }
+                // Picking the default folder (by "Use the default folder" or by browsing to it)
+                // is remembered as "no custom folder", so it keeps following the BoomDroid folder.
+                val isDefault = target.canonicalFile == CustomFolders.defaultFor(stage.kind, home).canonicalFile
+                CustomFolders.set(stage.kind, if (isDefault) null else target)
+                result
+            }
+        }
+        val what = if (stage.kind == CustomFolders.Kind.SAVES) "Saves" else "Shortcuts"
+        outcome
+            .onSuccess { result ->
+                onDone(true, when {
+                    stage.kind == CustomFolders.Kind.SHORTCUTS -> "Shortcuts now go in ${stage.target.path}. The old ones were removed."
+                    result == null -> "$what now go in ${stage.target.path}. Your old saves were left where they were."
+                    result.skipped == 0 -> "Moved ${result.moved} files. Saves now go in ${stage.target.path}."
+                    else -> "Moved ${result.moved} files. ${result.skipped} were already in the new folder, so their old copies were left behind."
+                })
+            }
+            .onFailure {
+                val partly = if (stage.move) " Some saves may already be in the new folder; nothing was deleted without a finished copy." else ""
+                onDone(false, "Couldn't change the ${stage.kind.label}: ${it.message} BoomDroid is still using the old one.$partly")
+            }
+    }
+    Column(Modifier.width(820.dp)) {
+        BoomText(if (stage.move) "Moving your saves" else "Switching folder", size = 34.sp, weight = FontWeight.ExtraBold)
         BoomText(progress, Modifier.padding(top = 12.dp), size = 18.sp, color = BoomColors.TextDim)
         BoomText("Please keep BoomDroid open until this finishes.", Modifier.padding(top = 8.dp), size = 15.sp, color = BoomColors.TextQuiet)
     }

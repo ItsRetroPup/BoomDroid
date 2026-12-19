@@ -37,8 +37,8 @@ class ProfilesTest {
         val iwad = File("/b/iwads/doom2.wad")
         val starter = Profile(id = "aaaaaaaa-1", game = KnownGame.DOOM2, name = "Modern", engine = Engine.UZDOOM, starter = true)
         val mine = starter.copy(id = "bbbbbbbb-2", starter = false)
-        assertEquals(File("/b/saves/uzdoom/doom2"), starter.saveFolder(root, iwad))
-        assertEquals(File("/b/saves/uzdoom/doom2-bbbbbbbb"), mine.saveFolder(root, iwad))
+        assertEquals(File("/b/saves/uzdoom/doom2"), starter.saveFolder(File(root, "saves"), iwad))
+        assertEquals(File("/sync/saves/uzdoom/doom2-bbbbbbbb"), mine.saveFolder(File("/sync/saves"), iwad))
     }
 
     /** Every Wolfenstein game is found by a file called VSWAP, so its saves use the game's name. */
@@ -47,7 +47,7 @@ class ProfilesTest {
         val wolf = Profile(id = "1ad9abb4-1", game = KnownGame.WOLF3D_SHAREWARE, name = "Wolf", engine = Engine.ECWOLF)
         assertEquals(
             File("/b/saves/ecwolf/wolf3d-shareware-1ad9abb4"),
-            wolf.saveFolder(File("/b"), File("/b/iwads/Wolfenstein 3D shareware/VSWAP.WL1")),
+            wolf.saveFolder(File("/b/saves"), File("/b/iwads/Wolfenstein 3D shareware/VSWAP.WL1")),
         )
     }
 

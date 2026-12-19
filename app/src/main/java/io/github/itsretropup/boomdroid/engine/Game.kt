@@ -40,8 +40,9 @@ data class Game(
         /**
          * Builds the [Game] for [profile]. [available] is the mod scan, by path.
          * Mods that are off, missing, or that this engine can't load are left out.
+         * [saves] is the saves folder (saves/ in [root] unless you picked your own in Settings).
          */
-        fun of(profile: Profile, iwad: File, root: File, available: Map<String, ModFile>): Game {
+        fun of(profile: Profile, iwad: File, root: File, available: Map<String, ModFile>, saves: File = File(root, "saves")): Game {
             val mods = profile.modsToLoad(available)
             val content = CommandLine.content(
                 files = companionFiles(iwad, root) + mods.filterNot { it.isPatch }.map { it.file.absolutePath },
@@ -49,7 +50,7 @@ data class Game(
                 skill = profile.skill,
                 extra = profile.extraArgs,
             )
-            return Game(iwad, profile.saveFolder(root, iwad), content, profile.id, profile.layout())
+            return Game(iwad, profile.saveFolder(saves, iwad), content, profile.id, profile.layout())
         }
     }
 }

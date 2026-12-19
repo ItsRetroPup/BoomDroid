@@ -15,6 +15,7 @@ import io.github.itsretropup.boomdroid.engine.CommandLine
 import io.github.itsretropup.boomdroid.engine.Engine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.Game
+import io.github.itsretropup.boomdroid.library.CustomFolders
 import io.github.itsretropup.boomdroid.engine.Raze
 import io.github.itsretropup.boomdroid.engine.UzDoom
 import io.github.itsretropup.boomdroid.library.GameFamily
@@ -69,7 +70,7 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                         val title = profile.name
                         val subtitle = "${profile.game.title} · ${profile.engine.displayName}"
                         val intent = withContext(Dispatchers.IO) {
-                            val game = Game.of(profile, iwad, latest.folder, latest.modsByPath)
+                            val game = Game.of(profile, iwad, latest.folder, latest.modsByPath, CustomFolders.saves(latest.folder))
                             when (profile.engine) {
                                 Engine.CHOCOLATE_DOOM ->
                                     EngineActivity.intent(

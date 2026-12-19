@@ -49,16 +49,27 @@ import java.io.File
  *
  * It starts with the storages (internal, SD card). Choosing one opens it; inside a folder the
  * list is:
- *   Use this folder                    this folder becomes the BoomDroid folder
+ *   Use this folder                    this folder is the one you pick
  *   Make a BoomDroid folder here       a new "BoomDroid" folder inside this one
  *   ...then every folder inside, to open.
  * B goes up a level, and from the storages list, [onCancel] closes the browser.
  *
  * @param onPick called with the chosen folder. It returns null if all went well, or a message
  *   to show if that folder can't be used (it can't be created, say).
+ * @param newFolderName the name of the folder the "Make a ... folder here" row creates.
+ * @param defaultFolder when set, the storages list starts with "Use the default folder", which
+ *   picks this one (the saves and shortcuts folders use it to go back to their place inside the
+ *   BoomDroid folder).
  */
 @Composable
-fun FolderBrowser(title: String, onPick: (File) -> String?, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+fun FolderBrowser(
+    title: String,
+    onPick: (File) -> String?,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    newFolderName: String = "BoomDroid",
+    defaultFolder: File? = null,
+) {
     val context = LocalContext.current
     val places = remember { DataFolder.places(context) }
     // null = the storages list; otherwise the folder being shown.
@@ -98,7 +109,7 @@ fun FolderBrowser(title: String, onPick: (File) -> String?, onCancel: () -> Unit
         // key(current): when you open a folder, the list is built fresh, so the cursor starts at
         // the top of the new list instead of staying at the position of the old one.
         key(current) {
-            val entries = remember { entriesFor(current, places) }
+            val entries = remember { entriesFor(current, places, newFolderName, defaultFolder) }
             val first = remember { FocusRequester() }
             var anyFocused by remember { mutableStateOf(false) }
             LazyColumn(
@@ -130,9 +141,10 @@ private sealed class Entry(val label: String, val detail: String?) {
 }
 
 /** The rows for [folder], or for the storages list when it's null. */
-private fun entriesFor(folder: File?, places: List<DataFolder.Place>): List<Entry> {
+private fun entriesFor(folder: File?, places: List<DataFolder.Place>, newFolderName: String, defaultFolder: File?): List<Entry> {
     if (folder == null) {
-        return places.map { Entry.Open(it.root, it.name, "${it.root.path} · ${formatSize(it.freeBytes)} free") }
+        val storages = places.map { Entry.Open(it.root, it.name, "${it.root.path} · ${formatSize(it.freeBytes)} free") }
+        return listOfNotNull(defaultFolder?.let { Entry.Use(it, "Use the default folder", it.path) }) + storages
     }
     val atTop = places.any { it.root == folder }
     val children = folder.listFiles().orEmpty()
@@ -143,8 +155,8 @@ private fun entriesFor(folder: File?, places: List<DataFolder.Place>): List<Entr
         .sortedBy { it.name.lowercase() }
     return buildList {
         add(Entry.Use(folder, "Use this folder", folder.path))
-        if (children.none { it.name == "BoomDroid" }) {
-            add(Entry.Use(File(folder, "BoomDroid"), "Make a BoomDroid folder here", File(folder, "BoomDroid").path))
+        if (children.none { it.name == newFolderName }) {
+            add(Entry.Use(File(folder, newFolderName), "Make a $newFolderName folder here", File(folder, newFolderName).path))
         }
         children.forEach { add(Entry.Open(it, "${it.name}/")) }
     }
