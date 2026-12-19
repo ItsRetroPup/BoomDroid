@@ -537,7 +537,9 @@ class EngineActivity : BoomSDLActivity() {
         screen.showWeaponPictures(weaponPictures)
         skin?.let { screen.applySkin(it); return }
         // Doom, Build and Wolfenstein games have skins; Quake doesn't yet.
-        if (skinRequested || game == null || game.family == io.github.itsretropup.boomdroid.library.GameFamily.QUAKE || !SecondScreenSetting.gameStyle(this)) return
+        // (A local copy: `game` has a getter, so Kotlin can't be sure it stays the same between reads.)
+        val game = game ?: return
+        if (skinRequested || game.family == io.github.itsretropup.boomdroid.library.GameFamily.QUAKE || !SecondScreenSetting.gameStyle(this)) return
         skinRequested = true
         val args = arguments
         Thread {
