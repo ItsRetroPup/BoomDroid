@@ -50,6 +50,7 @@ add_library(vkquake SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_mkdir.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_stdout.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_console.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_stats.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_events.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_pipelines.c
     ${CMAKE_CURRENT_SOURCE_DIR}/compat/boomdroid_vulkan.c

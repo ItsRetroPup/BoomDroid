@@ -258,6 +258,8 @@ class EngineActivity : BoomSDLActivity() {
         menuPausedGame = true
         menu.visibility = View.VISIBLE
         menu.opened()
+        // The game is paused now, so one reading of the level stats stays right while the menu is open.
+        menu.showStats(readStats(), itemsLabel)
     }
 
     private fun closeMenu() {
@@ -459,7 +461,53 @@ class EngineActivity : BoomSDLActivity() {
     override fun onResume() {
         super.onResume()
         secondScreen?.show()
+        handler.removeCallbacks(statsPoll)
+        handler.post(statsPoll)
         if (typing && typingKeyboard?.isOpen != true) showTypingKeyboard()
+    }
+
+    // --- Level stats (milestone S1) -----------------------------------------------------------
+
+    /** The numbers the engine fills in (see LevelStats), reused for every reading. */
+    private val statsNumbers = IntArray(7)
+    /** The level's name, asked for only when a new level starts (see [readStats]). */
+    private var levelName: String? = null
+    private var lastSeconds = -1
+
+    /** Wolfenstein 3D counts treasure where the Doom games count items. */
+    private val itemsLabel get() = if (engine == Engine.ECWOLF) "Treasure" else "Items"
+
+    /**
+     * Asks the engine how the level is going. Null when no level is being played (title screen,
+     * end-of-level tally) or the engine library didn't load.
+     */
+    private fun readStats(): LevelStats? {
+        if (mBrokenLibraries) return null
+        val inLevel = try {
+            nativeStats(statsNumbers)
+        } catch (e: UnsatisfiedLinkError) {
+            false  // an engine library without the function: just no stats
+        }
+        if (!inLevel) { lastSeconds = -1; return null }
+        // The name only changes with the level, and the level clock starts again from 0 then.
+        // So the name is asked for once per level, not twice a second.
+        val seconds = statsNumbers[6]
+        if (lastSeconds < 0 || seconds < lastSeconds) {
+            levelName = try { nativeLevelName() } catch (e: UnsatisfiedLinkError) { null }
+        }
+        lastSeconds = seconds
+        return LevelStats.from(statsNumbers, levelName)
+    }
+
+    /**
+     * Twice a second, while the game is on screen: fresh stats for the bottom screen. Reading a
+     * few numbers is very cheap, and the dashboard only redraws text that changed.
+     */
+    private val statsPoll = object : Runnable {
+        override fun run() {
+            secondScreen?.takeIf { it.isShowing }?.showStats(readStats(), itemsLabel)
+            handler.postDelayed(this, STATS_POLL_MS)
+        }
     }
 
     /** A button on the dashboard: a key press in the game, or the console. */
@@ -496,6 +544,7 @@ class EngineActivity : BoomSDLActivity() {
 
     /** Home, the recent-apps button or quitting: clear the bottom screen. */
     override fun onPause() {
+        handler.removeCallbacks(statsPoll)
         secondScreen?.hide()
         super.onPause()
     }
@@ -518,6 +567,8 @@ class EngineActivity : BoomSDLActivity() {
         private const val TAG = "BoomDroidConsole"
         /** How often we ask whether the console is still open. */
         private const val CONSOLE_POLL_MS = 250L
+        /** How often the bottom screen's level stats are read. */
+        private const val STATS_POLL_MS = 500L
         /** If the console hasn't opened this long after pressing its key, stop waiting. */
         private const val CONSOLE_GIVE_UP_MS = 3_000L
         // vkQuake can take about 5 s to start drawing again after the menu closes (Q4 test), and
@@ -537,6 +588,18 @@ class EngineActivity : BoomSDLActivity() {
          */
         @JvmStatic
         private external fun nativeSetAudioPaused(paused: Boolean)
+
+        /**
+         * Fills [out] with the level's 7 stats numbers (see LevelStats) and returns true, or
+         * returns false when no level is being played. Every engine library has it
+         * (boomdroid_stats.c / .cpp).
+         */
+        @JvmStatic
+        private external fun nativeStats(out: IntArray): Boolean
+
+        /** The level's name ("Entryway"), or null. Every engine library has it too. */
+        @JvmStatic
+        private external fun nativeLevelName(): String?
 
         /** How long input is ignored after the game screen opens. */
         private const val START_GUARD_MS = 600L

@@ -89,6 +89,11 @@ class SecondScreen(
         return panel.keyboard
     }
 
+    /** New level stats for the dashboard (null: no level being played). */
+    fun showStats(stats: LevelStats?, itemsLabel: String) {
+        window?.dashboard?.showStats(stats, itemsLabel)
+    }
+
     /** Back to the dashboard after typing. */
     fun showDashboard() {
         val panel = window ?: return

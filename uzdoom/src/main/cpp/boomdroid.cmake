@@ -155,6 +155,10 @@ function(boomdroid_finish_uzdoom)
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     # Pauses OpenAL's sound stream while the game is in the background, so Android can let the
     # device sleep with the lid closed (explained in the file). Shared with Raze.
+    # Kills, items, secrets and time for the bottom screen and pause menu (milestone S1).
+    target_sources(zdoom PRIVATE ${BOOMDROID_CPP}/boomdroid_stats.cpp)
+    set_source_files_properties(${BOOMDROID_CPP}/boomdroid_stats.cpp TARGET_DIRECTORY zdoom
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
     target_sources(zdoom PRIVATE ${BOOMDROID_CPP}/boomdroid_audio.cpp)
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_audio.cpp TARGET_DIRECTORY zdoom
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON

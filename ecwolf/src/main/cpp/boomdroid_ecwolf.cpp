@@ -75,3 +75,48 @@ int I_PickIWad_Android(WadStuff *, int, bool, int defaultiwad)
 {
 	return defaultiwad;
 }
+
+// --- Level stats (BoomDroid milestone S1) ----------------------------------------------------
+//
+// Kills, treasure, secrets and time for the Thor's bottom screen and the pause menu. ECWolf
+// counts them in `gamestate` (wl_game.h) for its automap and end-of-level screen. Treasure goes
+// where the Doom games put items. The Chocolate Doom twin
+// (app/src/main/cpp/chocolate-doom/boomdroid_stats.c) explains the array.
+
+#include <jni.h>
+#include "wl_def.h"
+#include "id_ca.h"      // map, levelInfo
+#include "id_us.h"      // ingame
+#include "wl_game.h"    // gamestate
+#include "g_mapinfo.h"  // LevelInfo::GetName
+
+// True while a level is being played: a game is on and a map is loaded.
+static bool boomdroid_in_level()
+{
+	return ingame && map != NULL && levelInfo != NULL;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeStats(JNIEnv *env, jclass, jintArray out)
+{
+	if (!boomdroid_in_level())
+		return JNI_FALSE;
+	jint v[7] = {
+		gamestate.killcount, gamestate.killtotal,
+		gamestate.treasurecount, gamestate.treasuretotal,
+		gamestate.secretcount, gamestate.secrettotal,
+		gamestate.TimeCount / 70,   // Wolfenstein's clock ticks 70 times a second
+	};
+	env->SetIntArrayRegion(out, 0, 7, v);
+	return JNI_TRUE;
+}
+
+// The level's name, like "Wolf1 Map1" or the episode's floor name from the game's MAPINFO.
+extern "C" JNIEXPORT jstring JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeLevelName(JNIEnv *env, jclass)
+{
+	if (!boomdroid_in_level())
+		return NULL;
+	FString name = levelInfo->GetName(map);
+	return env->NewStringUTF(name.GetChars());
+}

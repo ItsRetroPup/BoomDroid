@@ -31,7 +31,8 @@ import java.util.Date
  *
  * What the Thor's bottom screen shows while you play: a small dashboard in BoomDroid's Big
  * Screen style (dark, rounded panels, white text). At the top, what you're playing (its box art
- * and name) with the clock and the battery. Below, two tabs:
+ * and name) with the clock and the battery. Under that, the level's stats as big numbers in a
+ * row: kills, items, secrets and time (milestone S1, see LevelStats). Below, two tabs:
  *   Buttons   big touch buttons: weapon slots, Quick save, Load, Map, Console, Game menu
  *             (the list is in DashboardButtons.kt)
  *   Controls  the same controller list as the pause menu (Controls.help)
@@ -66,6 +67,11 @@ class Dashboard(
     private val buttonsPage = LinearLayout(context)
     private val controlsPage = LinearLayout(context)
     private val tabs = mutableListOf<TextView>()
+    /** The level's name above the stats, and the row of big numbers. */
+    private val levelLine = text("", 15f, R.font.inter_semibold, DIM_TEXT).apply { maxLines = 1 }
+    private val statsRow = LinearLayout(context)
+    /** The big-number views in the row now, one per stat; rebuilt only when the set of stats changes. */
+    private var statCells: List<Pair<String, TextView>> = emptyList()
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -75,6 +81,9 @@ class Dashboard(
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         content.addView(header(title, subtitle, art))
+        content.addView(levelLine, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = px(18) })
+        content.addView(statsRow, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, px(92)).apply { topMargin = px(8) })
+        showStats(null, "Items")
         content.addView(tabRow(), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(46)).apply { topMargin = px(20) })
 
         buttonsPage.orientation = LinearLayout.VERTICAL
@@ -145,6 +154,44 @@ class Dashboard(
         if (level < 0) return ""
         val plugged = status.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         return "Battery ${level * 100 / scale}%" + if (plugged) " · charging" else ""
+    }
+
+    // --- Level stats (milestone S1) ---------------------------------------------------------
+
+    /**
+     * Shows the latest stats, about twice a second while you play (EngineActivity asks the engine).
+     * Only the text of each number changes; the boxes are made again only when the set of stats
+     * changes (a new game, or no level at all), so nothing flickers.
+     */
+    fun showStats(stats: LevelStats?, itemsLabel: String) {
+        if (stats == null) {
+            levelLine.text = "Stats appear here once a level starts"
+            if (statCells.isNotEmpty()) { statsRow.removeAllViews(); statCells = emptyList() }
+            return
+        }
+        levelLine.text = stats.level ?: "This level"
+        val cells = stats.cells(itemsLabel)
+        if (cells.map { it.label } != statCells.map { it.first }) {
+            statsRow.removeAllViews()
+            statCells = cells.map { cell ->
+                val box = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { cornerRadius = 14 * u; setColor(PANEL) }
+                }
+                val number = text(cell.value, 34f, R.font.inter_extrabold, Color.WHITE).apply { maxLines = 1 }
+                box.addView(number)
+                box.addView(text(cell.label.uppercase(), 13f, R.font.inter_semibold, DIM_TEXT).apply {
+                    letterSpacing = 0.12f
+                    setPadding(0, px(4), 0, 0)
+                })
+                statsRow.addView(box, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
+                cell.label to number
+            }
+        } else {
+            // Setting the same text again would still make Android measure the view, so skip it.
+            cells.forEachIndexed { i, cell -> statCells[i].second.let { if (it.text != cell.value) it.text = cell.value } }
+        }
     }
 
     // --- Building blocks ---------------------------------------------------------------------

@@ -62,6 +62,8 @@ class InGameMenu(
     private val padding = if (roomy) 15 else 11
     /** Which button the cursor is on. */
     private var selected = 0
+    /** The level stats line at the top right (see [showStats]). Made before init uses it. */
+    private val statsLine = text("", 17f, R.font.inter_semibold, Color.WHITE).apply { visibility = View.GONE }
 
     init {
         // The fade: nearly black on the left, where the buttons are, see-through on the right.
@@ -81,14 +83,18 @@ class InGameMenu(
         column.addView(text(subtitle, 17f, R.font.inter_medium, Color.argb(190, 255, 255, 255)).apply {
             setPadding(0, px(4), 0, px(18))
         })
+        // The level stats sit at the top right, above the controls list (see showStats).
+        val right = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        right.addView(statsLine, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = px(14) })
         for (action in actions) {
             val button = button(action)
             buttons += button to action
             column.addView(button, LinearLayout.LayoutParams(px(460), LayoutParams.WRAP_CONTENT).apply { topMargin = px(gap) })
         }
         addView(column, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.MATCH_PARENT))
-        addView(controlsPanel(controls), LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
-            topMargin = px(96); marginEnd = px(72)
+        right.addView(controlsPanel(controls))
+        addView(right, LayoutParams(px(420), LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.TOP).apply {
+            topMargin = px(64); marginEnd = px(72)
         })
         addView(
             text("A  Select      B  Resume", 16f, R.font.inter_medium, Color.argb(205, 255, 255, 255)),
@@ -96,6 +102,15 @@ class InGameMenu(
                 bottomMargin = px(16); marginEnd = px(56)
             },
         )
+    }
+
+    /**
+     * How the level is going, for devices with one screen (milestone S1): the level's name, then
+     * "Kills 12/40 · Items 3/9 · Secrets 1/4 · Time 3:07". Hidden when no level is being played.
+     */
+    fun showStats(stats: LevelStats?, itemsLabel: String) {
+        statsLine.visibility = if (stats == null) View.GONE else View.VISIBLE
+        if (stats != null) statsLine.text = listOfNotNull(stats.level, stats.line(itemsLabel)).joinToString("\n")
     }
 
     /** Called each time the menu opens: refresh labels that may have changed, cursor on the first button. */
