@@ -32,6 +32,11 @@ BoomDroid keeps one tiny file per profile in the BoomDroid folder's `shortcuts/`
 renamed profiles are removed. Point the frontend's ROM folder at `shortcuts/`, with `.boomdroid` as the
 extension, and launch with BoomDroid as the emulator/app, passing the file as the game.
 
+You can also have BoomDroid write the shortcuts straight into your frontend's own game folder
+(for example `ROMs/boomdroid`): Settings → Shortcuts folder. BoomDroid only ever writes and
+removes `.boomdroid` files there, so anything else in that folder is left alone. When you switch
+folders, the shortcuts in the old one are removed.
+
 In ES-DE, a custom system can launch BoomDroid with the shortcut as an Intent extra:
 `%ACTION%=io.github.itsretropup.boomdroid.action.PLAY %EXTRA_profile%=%ROM%`
 (BoomDroid reads the file's id, or falls back to the file name).

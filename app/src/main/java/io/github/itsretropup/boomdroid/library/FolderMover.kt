@@ -1,5 +1,6 @@
 package io.github.itsretropup.boomdroid.library
 
+import io.github.itsretropup.boomdroid.engine.Engine
 import java.io.File
 
 /**
@@ -43,8 +44,27 @@ object FolderMover {
      * so the screen can show how far along it is.
      */
     fun move(from: File, to: File, onProgress: (done: Int, total: Int) -> Unit): Result {
+        val result = moveFolders(from, to, DataFolder.SUBFOLDERS, onProgress)
+        // The launch shortcuts aren't moved: BoomDroid writes them again in the new folder after
+        // the next scan. The old ones are removed so a frontend doesn't list both.
+        Shortcuts.clear(File(from, CustomFolders.Kind.SHORTCUTS.defaultName))
+        from.delete()  // only succeeds if nothing is left in it at all
+        return result
+    }
+
+    /**
+     * Moves your saves from one saves folder to another, when you change it in Settings. Only
+     * the engines' own folders (chocolate-doom/, uzdoom/, raze/...) move: a folder you picked
+     * for syncing may hold other things that aren't ours. The old folder itself is left in
+     * place even if it ends up empty, because your sync app may still be watching it.
+     */
+    fun moveSaves(from: File, to: File, onProgress: (done: Int, total: Int) -> Unit): Result =
+        moveFolders(from, to, Engine.entries.map { it.folder }, onProgress)
+
+    /** Moves the files in [names] (folders inside [from]) to the same places inside [to]. */
+    private fun moveFolders(from: File, to: File, names: List<String>, onProgress: (done: Int, total: Int) -> Unit): Result {
         // walkTopDown visits a folder and everything inside it, at any depth.
-        val files = DataFolder.SUBFOLDERS
+        val files = names
             .flatMap { name -> File(from, name).walkTopDown().filter { it.isFile }.toList() }
             .filterNot { it.name.endsWith(".partial") }  // half-finished copies from before: not worth moving
         var moved = 0
@@ -63,10 +83,9 @@ object FolderMover {
         // Tidy up the old folder: remove the folders that are now empty, deepest first
         // (walkBottomUp), so a folder's insides go before the folder itself. A folder that
         // still has something in it simply refuses to be deleted, which is what we want.
-        for (name in DataFolder.SUBFOLDERS) {
+        for (name in names) {
             File(from, name).walkBottomUp().filter { it.isDirectory }.forEach { it.delete() }
         }
-        from.delete()  // only succeeds if nothing is left in it at all
         return Result(moved, skipped)
     }
 

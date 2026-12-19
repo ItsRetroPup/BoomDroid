@@ -53,4 +53,27 @@ class FolderMoverTest {
         assertNotNull(FolderMover.problem(folder, root))
         assertNull(FolderMover.problem(folder, File(root, "BoomDroid2")))  // a similar name is fine
     }
+
+    @Test
+    fun movingTheBoomDroidFolderRemovesTheOldShortcuts() {
+        val root = tempDir()
+        val old = File(root, "old"); File(old, "shortcuts").mkdirs(); File(old, "shortcuts/Doom.boomdroid").writeText("id")
+        FolderMover.move(old, File(root, "new")) { _, _ -> }
+        assertFalse(old.exists())   // nothing of ours left, so the old folder is gone too
+    }
+
+    @Test
+    fun movingSavesTakesOnlyTheEngineFolders() {
+        val root = tempDir()
+        val old = File(root, "saves"); File(old, "uzdoom/doom2").mkdirs(); File(old, "uzdoom/doom2/save1.zds").writeText("save")
+        File(old, "photos").mkdirs(); File(old, "photos/cat.jpg").writeText("cat")   // someone else's files in a sync folder
+        val new = File(root, "Sync/BoomDroid Saves")
+
+        val result = FolderMover.moveSaves(old, new) { _, _ -> }
+
+        assertEquals(FolderMover.Result(moved = 1, skipped = 0), result)
+        assertEquals("save", File(new, "uzdoom/doom2/save1.zds").readText())
+        assertFalse(File(old, "uzdoom").exists())
+        assertTrue(File(old, "photos/cat.jpg").exists())
+    }
 }

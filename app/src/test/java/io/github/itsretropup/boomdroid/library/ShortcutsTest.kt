@@ -4,6 +4,7 @@ import io.github.itsretropup.boomdroid.engine.Engine
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -31,13 +32,27 @@ class ShortcutsTest {
 
     @Test
     fun syncWritesOneFilePerProfileAndRemovesStaleOnes() {
-        val root = Files.createTempDirectory("bd").toFile()
-        Shortcuts.sync(root, listOf(p("id-1", "A"), p("id-2", "B")))
-        val dir = File(root, "shortcuts")
+        val dir = File(Files.createTempDirectory("bd").toFile(), "shortcuts")
+        Shortcuts.sync(dir, listOf(p("id-1", "A"), p("id-2", "B")))
         assertEquals(listOf("A.boomdroid", "B.boomdroid"), dir.list()!!.sorted())
         assertEquals("id-1", File(dir, "A.boomdroid").readText().trim())
         File(dir, "notes.txt").writeText("mine")
-        Shortcuts.sync(root, listOf(p("id-2", "B2")))
+        Shortcuts.sync(dir, listOf(p("id-2", "B2")))
         assertEquals(listOf("B2.boomdroid", "notes.txt"), dir.list()!!.sorted())
+    }
+
+    @Test
+    fun clearRemovesOnlyShortcutsAndThenTheEmptyFolder() {
+        val parent = Files.createTempDirectory("bd").toFile()
+        val mine = File(parent, "mine").apply { mkdirs() }
+        Shortcuts.sync(mine, listOf(p("id-1", "A")))
+        File(mine, "notes.txt").writeText("mine")
+        Shortcuts.clear(mine)
+        assertEquals(listOf("notes.txt"), mine.list()!!.toList())   // the user's file (and so the folder) stays
+
+        val ours = File(parent, "shortcuts")
+        Shortcuts.sync(ours, listOf(p("id-1", "A")))
+        Shortcuts.clear(ours)
+        assertFalse(ours.exists())
     }
 }

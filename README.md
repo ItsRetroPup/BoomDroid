@@ -42,7 +42,8 @@ Pocket, AYN Odin...) should work but haven't been tested yet.
   API key and pick covers from inside the app. Without either, a card shows the game's name.
 - **One BoomDroid folder.** The setup wizard asks where it lives (internal storage, SD card or
   any folder; you can move it later in Settings). Games, mods, saves, settings and art all live
-  there, and files you import from elsewhere are copied in.
+  there, and files you import from elsewhere are copied in. Saves and launch shortcuts can each
+  go in a folder of your own instead (Settings), for save syncing or a frontend's game folder.
 - **Launch from other apps.** Frontends such as ES-DE or Daijishō can start a profile directly
   ([how](docs/launching-from-other-apps.md)).
 
