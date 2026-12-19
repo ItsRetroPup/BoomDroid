@@ -206,6 +206,77 @@ class Dashboard(
         }
     }
 
+    // --- Weapon pictures (milestone S2) ------------------------------------------------------
+
+    /** One weapon button: the button itself, its picture and its number. */
+    private class WeaponView(val root: FrameLayout, val picture: ImageView, val number: TextView, val action: DashboardButtons.Action)
+
+    /** The weapon buttons by their number key (1 to 7, or 0 to 9 in Build games). */
+    private val weaponViews = HashMap<Int, WeaponView>()
+    /** The slots you carry a weapon in, from the last [showWeapons]; null = not known. */
+    private var carried: IntArray? = null
+
+    /**
+     * A weapon button: a panel with the weapon's picture in the middle (once [showWeaponPictures]
+     * gives one) and its number key in the corner. Before there's a picture, the number is big.
+     */
+    private fun weaponButton(b: DashboardButtons.Button): WeaponView {
+        val root = FrameLayout(context).apply {
+            isFocusable = false  // nothing on the bottom screen may hold focus
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { cornerRadius = 14 * u; setColor(Color.argb(90, 255, 255, 255)) })
+                addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * u; setColor(PANEL) })
+            }
+        }
+        val picture = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(px(10), px(14), px(10), px(10)) }
+        val number = text(b.label, 28f, R.font.inter_bold, Color.WHITE).apply { gravity = Gravity.CENTER }
+        root.addView(picture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        root.addView(number, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val view = WeaponView(root, picture, number, b.action)
+        // A weapon you don't carry does nothing when touched (Alex's choice W1).
+        root.setOnClickListener { if (isCarried(b.label.toInt())) onButton(b.action) }
+        return view
+    }
+
+    private fun isCarried(slot: Int): Boolean = carried?.let { slot in it.indices && it[slot] == 1 } ?: true
+
+    /**
+     * The weapons' own pictures, by number key (see WeaponPictures in EngineActivity). The
+     * pictures are tiny (a shotgun is 63 by 12 pixels), so they're scaled up without smoothing,
+     * which keeps the chunky pixels sharp, as in the game.
+     */
+    fun showWeaponPictures(pictures: Map<Int, android.graphics.Bitmap>) {
+        for ((slot, view) in weaponViews) {
+            val bitmap = pictures[slot]
+            if (bitmap == null) {
+                view.picture.setImageDrawable(null)
+                view.number.apply { setTextSize(TypedValue.COMPLEX_UNIT_PX, 28f * u * TEXT_SCALE); gravity = Gravity.CENTER; setPadding(0, 0, 0, 0) }
+            } else {
+                view.picture.setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, bitmap).apply { paint.isFilterBitmap = false })
+                view.number.apply {
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * u * TEXT_SCALE)
+                    gravity = Gravity.TOP or Gravity.START
+                    setPadding(px(10), px(8), 0, 0)
+                }
+            }
+        }
+    }
+
+    /**
+     * Which weapons you carry ([owned]: slots 0 to 9, 1 = carried) and which is in your hands
+     * ([current]). Carried weapons are bright, the rest dimmed; the one in your hands gets a
+     * white outline. Null: no level being played, so every button looks normal.
+     */
+    fun showWeapons(owned: IntArray?, current: Int) {
+        carried = owned
+        for ((slot, view) in weaponViews) {
+            val has = isCarried(slot)
+            view.root.alpha = if (has) 1f else 0.28f
+            val inHands = owned != null && slot == current
+            view.root.foreground = if (inHands) GradientDrawable().apply { cornerRadius = 14 * u; setStroke(px(3), Color.WHITE) } else null
+        }
+    }
+
     // --- Live map (milestone S2) ------------------------------------------------------------
 
     /** True while the Map tab is the one showing, so the engine is only asked when it's seen. */
@@ -273,7 +344,9 @@ class Dashboard(
         buttonsPage.addView(text("Weapons", 15f, R.font.inter_semibold, DIM_TEXT).apply { setPadding(px(4), 0, 0, px(8)) })
         val weapons = LinearLayout(context)
         for (b in DashboardButtons.weapons(engine)) {
-            weapons.addView(button(b, 28f), LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
+            val view = weaponButton(b)
+            weaponViews[b.label.toInt()] = view
+            weapons.addView(view.root, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
         }
         buttonsPage.addView(weapons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         // Five big buttons in two rows: three, then two.

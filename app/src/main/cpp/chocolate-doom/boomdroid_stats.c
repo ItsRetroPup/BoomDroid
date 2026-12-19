@@ -141,3 +141,45 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativePlayerPosition(
     (*env)->SetFloatArrayRegion(env, out, 0, 3, v);
     return JNI_TRUE;
 }
+
+/* --- Weapons on the dashboard (BoomDroid milestone S2) --------------------------------------
+ *
+ * The bottom screen's weapon buttons show each weapon's picture, dimmed while you don't carry
+ * it (Alex's choice W1). Kotlin asks which slots you have and which one is in your hands. The
+ * array, 11 numbers: slots 0 to 9 (1 = carried), then the slot of the weapon in your hands.
+ */
+
+/* Which number key picks each weapon (the order of weapontype_t in doomdef.h). */
+static const int boomdroid_weapon_slot[NUMWEAPONS] = {
+    1, /* fist */ 2, /* pistol */ 3, /* shotgun */ 4, /* chaingun */ 5, /* rocket launcher */
+    6, /* plasma rifle */ 7, /* BFG */ 1, /* chainsaw */ 3, /* super shotgun */
+};
+
+JNIEXPORT jboolean JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeapons(JNIEnv *env, jclass cls, jintArray out)
+{
+    (void)cls;
+    if (gamestate != GS_LEVEL || demoplayback)
+        return JNI_FALSE;
+    const player_t *me = &players[consoleplayer];
+    jint v[11] = {0};
+    for (int w = 0; w < NUMWEAPONS; w++)
+        if (me->weaponowned[w]) v[boomdroid_weapon_slot[w]] = 1;
+    v[10] = (me->readyweapon < NUMWEAPONS) ? boomdroid_weapon_slot[me->readyweapon] : -1;
+    (*env)->SetIntArrayRegion(env, out, 0, 11, v);
+    return JNI_TRUE;
+}
+
+/* The picture for each slot 0 to 9: the weapon's pickup sprite ("SHOTA0"), or for the fist and
+ * pistol, which you never pick up, their on-screen sprite. Empty for an unused slot. */
+JNIEXPORT jobjectArray JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeaponSprites(JNIEnv *env, jclass cls)
+{
+    (void)cls;
+    static const char *names[10] = { "", "CSAWA0", "PISGA0", "SHOTA0", "MGUNA0", "LAUNA0", "PLASA0", "BFUGA0", "", "" };
+    jobjectArray result = (*env)->NewObjectArray(env, 10, (*env)->FindClass(env, "java/lang/String"), NULL);
+    if (result == NULL) return NULL;
+    for (int i = 0; i < 10; i++)
+        (*env)->SetObjectArrayElement(env, result, i, (*env)->NewStringUTF(env, names[i]));
+    return result;
+}

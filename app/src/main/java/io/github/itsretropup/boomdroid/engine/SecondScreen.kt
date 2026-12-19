@@ -102,6 +102,10 @@ class SecondScreen(
 
     fun showPlayer(position: FloatArray?) { window?.dashboard?.showPlayer(position) }
 
+    fun showWeaponPictures(pictures: Map<Int, android.graphics.Bitmap>) { window?.dashboard?.showWeaponPictures(pictures) }
+
+    fun showWeapons(owned: IntArray?, current: Int) { window?.dashboard?.showWeapons(owned, current) }
+
     /** Back to the dashboard after typing. */
     fun showDashboard() {
         val panel = window ?: return

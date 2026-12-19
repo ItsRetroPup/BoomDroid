@@ -106,3 +106,57 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativePlayerPosition(
     env->SetFloatArrayRegion(out, 0, 3, v);
     return JNI_TRUE;
 }
+
+// --- Weapons on the dashboard (BoomDroid milestone S2) --------------------------------------
+//
+// The Chocolate Doom twin explains the 11 numbers. UZDoom keeps weapons as items in your
+// inventory, and each kind of weapon is assigned to a number key ("slot") by the game's
+// settings, which mods can change. So we ask UZDoom which slot each weapon you carry is in.
+
+#include "a_weapons.h"   // FWeaponSlots
+#include "r_state.h"     // sprites: the names of the game's sprites
+#include "info.h"        // FState
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeapons(JNIEnv *env, jclass, jintArray out)
+{
+    if (gamestate != GS_LEVEL || demoplayback || primaryLevel == nullptr) return JNI_FALSE;
+    player_t &me = players[consoleplayer];
+    if (me.mo == nullptr) return JNI_FALSE;
+    jint v[11] = {0};
+    v[10] = -1;
+    for (AActor *item = me.mo->Inventory; item != nullptr; item = item->Inventory) {
+        if (!item->IsKindOf(NAME_Weapon)) continue;
+        int slot, index;
+        if (me.weapons.LocateWeapon(item->GetClass(), &slot, &index) && slot >= 0 && slot < 10) {
+            v[slot] = 1;
+            if (item == me.ReadyWeapon) v[10] = slot;
+        }
+    }
+    env->SetIntArrayRegion(out, 0, 11, v);
+    return JNI_TRUE;
+}
+
+// The picture for each slot 0 to 9: the first weapon in that slot, drawn as it lies on the floor
+// (its "spawn" sprite, like SHOTA0). Works for Heretic, Hexen, Hacx and mods the same way.
+extern "C" JNIEXPORT jobjectArray JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeaponSprites(JNIEnv *env, jclass)
+{
+    if (gamestate != GS_LEVEL || primaryLevel == nullptr) return nullptr;
+    player_t &me = players[consoleplayer];
+    jobjectArray result = env->NewObjectArray(10, env->FindClass("java/lang/String"), nullptr);
+    if (result == nullptr) return nullptr;
+    for (int slot = 0; slot < 10; slot++) {
+        char name[9] = "";
+        PClassActor *type = me.weapons.GetWeapon(slot, 0);
+        AActor *defaults = type != nullptr ? GetDefaultByType(type) : nullptr;
+        FState *state = defaults != nullptr ? defaults->SpawnState : nullptr;
+        if (state != nullptr && (unsigned)state->sprite < sprites.Size()) {
+            // Four letters of sprite name, the frame letter, and 0 for "seen from any side".
+            const char *sprite = sprites[state->sprite].name;
+            snprintf(name, sizeof name, "%.4s%c0", sprite, 'A' + state->GetFrame());
+        }
+        env->SetObjectArrayElement(result, slot, env->NewStringUTF(name));
+    }
+    return result;
+}

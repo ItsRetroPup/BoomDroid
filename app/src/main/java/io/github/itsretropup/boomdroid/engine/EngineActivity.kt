@@ -463,6 +463,8 @@ class EngineActivity : BoomSDLActivity() {
     override fun onResume() {
         super.onResume()
         secondScreen?.show()
+        // A fresh dashboard each time the bottom screen comes back: give it the pictures again.
+        secondScreen?.showWeaponPictures(weaponPictures)
         handler.removeCallbacks(statsPoll)
         handler.post(statsPoll)
         mapPollOn = engine.hasLiveMap
@@ -498,6 +500,7 @@ class EngineActivity : BoomSDLActivity() {
         val seconds = statsNumbers[6]
         if (lastSeconds < 0 || seconds < lastSeconds) {
             levelName = try { nativeLevelName() } catch (e: UnsatisfiedLinkError) { null }
+            checkWeaponSprites = true
         }
         lastSeconds = seconds
         return LevelStats.from(statsNumbers, levelName)
@@ -509,8 +512,57 @@ class EngineActivity : BoomSDLActivity() {
      */
     private val statsPoll = object : Runnable {
         override fun run() {
-            secondScreen?.takeIf { it.isShowing }?.showStats(readStats(), itemsLabel)
+            secondScreen?.takeIf { it.isShowing }?.let { screen ->
+                screen.showStats(readStats(), itemsLabel)
+                if (engine.hasLiveMap) updateWeapons(screen)
+            }
             handler.postDelayed(this, STATS_POLL_MS)
+        }
+    }
+
+    // --- Weapon pictures (milestone S2) --------------------------------------------------------
+
+    private val weaponNumbers = IntArray(11)
+    /** The sprite names the pictures were last made for, so they're only made again if they change. */
+    private var weaponSpriteNames: List<String>? = null
+    private var weaponPictures: Map<Int, android.graphics.Bitmap> = emptyMap()
+    private var loadingPictures = false
+    /** Set when a new level starts (see [readStats]): time to check the pictures' names again. */
+    private var checkWeaponSprites = true
+
+    /**
+     * Twice a second with the stats: which weapons you carry, for the dashboard's buttons. Once
+     * per level, the names of the weapons' pictures; if they changed (a new game, a mod), the
+     * pictures are read from the game's WAD files on a background thread (it takes a moment).
+     */
+    private fun updateWeapons(screen: SecondScreen) {
+        if (mBrokenLibraries) return
+        try {
+            val inLevel = nativeWeapons(weaponNumbers)
+            screen.showWeapons(if (inLevel) weaponNumbers.copyOf(10) else null, weaponNumbers[10])
+            if (inLevel && checkWeaponSprites && !loadingPictures) {
+                checkWeaponSprites = false
+                val names = nativeWeaponSprites()?.map { it.orEmpty() } ?: return
+                if (names != weaponSpriteNames && !loadingPictures) {
+                    loadingPictures = true
+                    val args = arguments
+                    Thread {
+                        val wads = io.github.itsretropup.boomdroid.library.WadPictures(io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args))
+                        val pictures = names.withIndex().mapNotNull { (slot, name) ->
+                            val pic = wads.picture(name) ?: return@mapNotNull null
+                            slot to android.graphics.Bitmap.createBitmap(pic.pixels, pic.width, pic.height, android.graphics.Bitmap.Config.ARGB_8888)
+                        }.toMap()
+                        handler.post {
+                            weaponSpriteNames = names
+                            weaponPictures = pictures
+                            loadingPictures = false
+                            secondScreen?.showWeaponPictures(pictures)
+                        }
+                    }.start()
+                }
+            }
+        } catch (e: UnsatisfiedLinkError) {
+            // an engine library without the weapon functions: numbers only
         }
     }
 
@@ -565,7 +617,7 @@ class EngineActivity : BoomSDLActivity() {
     private fun toggleSecondScreen() {
         val on = !SecondScreenSetting.isOn(this)
         SecondScreenSetting.setOn(this, on)
-        if (on) secondScreen?.show() else secondScreen?.hide()
+        if (on) secondScreen?.apply { show(); showWeaponPictures(weaponPictures) } else secondScreen?.hide()
         closeMenu()
     }
 
@@ -655,6 +707,14 @@ class EngineActivity : BoomSDLActivity() {
         /** Fills [out] with x, y and facing angle in degrees; false when no level is being played. */
         @JvmStatic
         private external fun nativePlayerPosition(out: FloatArray): Boolean
+
+        /** Fills [out] with 11 numbers: slots 0-9 carried (1) or not, then the slot in your hands. */
+        @JvmStatic
+        private external fun nativeWeapons(out: IntArray): Boolean
+
+        /** Each slot's picture name ("SHOTA0"), 10 of them; empty for none. */
+        @JvmStatic
+        private external fun nativeWeaponSprites(): Array<String?>?
 
         /** How long input is ignored after the game screen opens. */
         private const val START_GUARD_MS = 600L
