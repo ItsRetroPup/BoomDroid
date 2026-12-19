@@ -30,14 +30,17 @@ import java.util.zip.ZipFile
  */
 object RetroArt {
 
-    /** A file inside the game folder: loose on disk, or packed inside a GRP. */
-    private class Entry(val file: File, val offset: Long, val size: Int)
+    /** A file inside the game folder: loose on disk, or packed inside a GRP or RFF. */
+    private class Entry(val file: File, val offset: Long, val size: Int, val rffCrypt: Boolean = false)
 
     /** Every file a Build game folder has, by upper-case name: loose files, then GRP contents. */
     private fun buildFiles(folder: File): Map<String, Entry> {
         val found = HashMap<String, Entry>()
         val all = folder.walkTopDown().maxDepth(3).filter { it.isFile }.toList()
-        for (f in all) if (f.extension.equals("grp", ignoreCase = true)) runCatching { readGrp(f, found) }
+        for (f in all) {
+            if (f.extension.equals("grp", ignoreCase = true)) runCatching { readGrp(f, found) }
+            if (f.extension.equals("rff", ignoreCase = true)) runCatching { readRff(f, found) }
+        }
         // Loose files win over packed ones (Blood keeps its tiles loose; a mod's loose file overrides).
         for (f in all) found[f.name.uppercase()] = Entry(f, 0, f.length().toInt())
         return found
@@ -63,10 +66,54 @@ object RetroArt {
         }
     }
 
-    private fun read(entry: Entry, from: Long = 0, length: Int = entry.size): ByteArray =
-        RandomAccessFile(entry.file, "r").use { raf ->
+    /**
+     * Blood's own archive, RFF (BLOOD.RFF holds its palette, BLOOD.PAL). A 16-byte header ("RFF"
+     * and character 26, version, where the directory is, how many files), then 48 bytes per file
+     * in the directory: where (byte 16), size (20), flags (32), extension (33, 3 letters) and name
+     * (36, 8 letters). The directory is lightly scrambled: each byte is XORed with a number that
+     * starts at the directory's position and goes up by one every two bytes. A file with flag
+     * 0x10 has its first 256 bytes scrambled the same way, starting from 0 (as Raze reads it).
+     */
+    private fun readRff(rff: File, into: MutableMap<String, Entry>) {
+        RandomAccessFile(rff, "r").use { raf ->
+            val head = ByteArray(16).also { raf.readFully(it) }
+            if (head[0] != 'R'.code.toByte() || head[1] != 'F'.code.toByte() || head[2] != 'F'.code.toByte() || head[3] != 0x1A.toByte()) return
+            val numbers = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+            val dirOffset = numbers.getInt(8)
+            val count = numbers.getInt(12)
+            if (count !in 1..100_000) return
+            val dir = ByteArray(count * 48)
+            raf.seek(dirOffset.toLong() and 0xFFFFFFFFL)
+            raf.readFully(dir)
+            unscramble(dir, dirOffset and 0xFF, dir.size)
+            val entries = ByteBuffer.wrap(dir).order(ByteOrder.LITTLE_ENDIAN)
+            for (i in 0 until count) {
+                val at = i * 48
+                var end = 0
+                while (end < 8 && dir[at + 36 + end] != 0.toByte()) end++
+                val name = String(dir, at + 36, end, Charsets.US_ASCII) + "." + String(dir, at + 33, 3, Charsets.US_ASCII).trimEnd('\u0000')
+                val crypt = (dir[at + 32].toInt() and 0x10) != 0
+                into.putIfAbsent(name.uppercase(), Entry(rff, entries.getInt(at + 16).toLong() and 0xFFFFFFFFL, entries.getInt(at + 20), crypt))
+            }
+        }
+    }
+
+    /** Undoes Blood's scrambling (see [readRff]): byte i is XORed with (key + i / 2). */
+    fun unscramble(data: ByteArray, key: Int, length: Int) {
+        for (i in 0 until minOf(length, data.size)) data[i] = (data[i].toInt() xor ((key + (i shr 1)) and 0xFF)).toByte()
+    }
+
+    private fun read(entry: Entry, from: Long = 0, length: Int = entry.size): ByteArray {
+        if (entry.rffCrypt) {
+            // Scrambled from the file's start, so read it all from 0 and then cut out what's wanted.
+            val whole = RandomAccessFile(entry.file, "r").use { raf -> ByteArray(entry.size).also { raf.seek(entry.offset); raf.readFully(it) } }
+            unscramble(whole, 0, 256)
+            return whole.copyOfRange(from.toInt(), from.toInt() + length)
+        }
+        return RandomAccessFile(entry.file, "r").use { raf ->
             ByteArray(length).also { raf.seek(entry.offset + from); raf.readFully(it) }
         }
+    }
 
     /** A 6-bit palette (0..63 per channel, as in Build's PALETTE.DAT) as ARGB colours. */
     fun sixBitPalette(bytes: ByteArray): IntArray? {

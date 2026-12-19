@@ -61,4 +61,20 @@ class RetroArtTest {
         assertEquals(grey(5), pic.pixels[5])        // row 0, column 5
         assertEquals(grey(5), pic.pixels[64 + 5])   // row 1, column 5
     }
+
+    @Test fun readsBloodsPaletteFromItsScrambledRff() {
+        // BLOOD.PAL inside BLOOD.RFF with its first 256 bytes scrambled (flag 0x10); loose tiles.
+        val palette = ByteArray(768) { (it / 3 % 64).toByte() }
+        val scrambledPal = palette.copyOf().also { RetroArt.unscramble(it, 0, 256) }  // XOR both ways
+        val dirOffset = 16 + scrambledPal.size
+        val entry = ByteArray(48)
+        ByteBuffer.wrap(entry).order(ByteOrder.LITTLE_ENDIAN).putInt(16, 16).putInt(20, palette.size)
+        entry[32] = 0x10
+        "PAL".toByteArray().copyInto(entry, 33); "BLOOD".toByteArray().copyInto(entry, 36)
+        RetroArt.unscramble(entry, dirOffset and 0xFF, entry.size)
+        val folder = tmp.newFolder("Blood")
+        File(folder, "BLOOD.RFF").writeBytes(byteArrayOf(0x52, 0x46, 0x46, 0x1A) + le(0x301, dirOffset, 1) + scrambledPal + entry)
+        File(folder, "TILES000.ART").writeBytes(art())
+        assertEquals(grey(12), RetroArt.buildTile(folder, 1)!!.pixels[1])
+    }
 }
