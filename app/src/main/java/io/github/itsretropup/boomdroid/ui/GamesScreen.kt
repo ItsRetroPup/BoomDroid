@@ -218,19 +218,36 @@ private fun GameRow(
         horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         // 2:3 like every cover in BoomDroid. Only games you have can have art (it's found next to the game).
-        BoxArt(
-            entry.title, top, bottom,
-            art = if (row.status == GameStatus.READY) data.art[entry.game] else null,
-            modifier = Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp)),
-            titleSize = 8.sp,
-            maxWidthPx = 120,
-        )
+        // Without art, the full name is far too long for a 44 dp tile (it broke as "TN / T:"),
+        // so the tile shows short initials in the game's colours instead.
+        val art = if (row.status == GameStatus.READY) data.art[entry.game] else null
+        val tile = Modifier.width(44.dp).height(66.dp).clip(RoundedCornerShape(6.dp))
+        if (art != null) {
+            BoxArt(entry.title, top, bottom, art = art, modifier = tile, titleSize = 8.sp, maxWidthPx = 120)
+        } else {
+            Box(tile.background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(top, bottom))), contentAlignment = Alignment.Center) {
+                BoomText(initials(entry.title), size = 15.sp, weight = FontWeight.ExtraBold)
+            }
+        }
         Column(Modifier.weight(1f)) {
             BoomText(entry.title, size = 19.sp, weight = FontWeight.SemiBold)
             BoomText(detailLine(row), Modifier.padding(top = 2.dp), size = 14.sp, color = BoomColors.TextDim)
         }
         StatusPill(row.status)
         ActionPill(if (row.status == GameStatus.READY) "Make a profile" else "Import", strong = focused)
+    }
+}
+
+/**
+ * Up to three letters for a game's tile: the first letter of each word ("Duke Nukem 3D" = DN3),
+ * or the first two letters of a one-word name ("Plutonia" = PL). Punctuation is ignored.
+ */
+internal fun initials(title: String): String {
+    val words = title.split(' ', '-', ':', '·').map { w -> w.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+    return when {
+        words.isEmpty() -> "?"
+        words.size == 1 -> words[0].take(2).uppercase()
+        else -> words.take(3).joinToString("") { it.take(1) }.uppercase()
     }
 }
 
