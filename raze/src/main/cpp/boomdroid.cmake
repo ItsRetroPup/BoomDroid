@@ -170,6 +170,12 @@ function(boomdroid_finish_raze)
     target_sources(raze PRIVATE ${SHARED_CPP}/boomdroid_console.cpp)
     set_source_files_properties(${SHARED_CPP}/boomdroid_console.cpp TARGET_DIRECTORY raze
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    # Pauses OpenAL's sound stream while the game is in the background, so Android can let the
+    # device sleep with the lid closed. Shared with UZDoom; explained at the top of the file.
+    target_sources(raze PRIVATE ${SHARED_CPP}/boomdroid_audio.cpp)
+    set_source_files_properties(${SHARED_CPP}/boomdroid_audio.cpp TARGET_DIRECTORY raze
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+        INCLUDE_DIRECTORIES ${THIRD_PARTY}/openal-soft/include)
     target_link_options(raze PRIVATE "-Wl,--wrap=seteuid")
     if(ANDROID)
         # OpenMP copied into libraze.so (libomp.so isn't in the APK; see the UZDoom notes).

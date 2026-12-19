@@ -63,4 +63,11 @@ enum class Engine(
      * BoomDroid only asks the C code "is the console open?" when this is true.
      */
     val hasConsole: Boolean get() = this == UZDOOM || this == RAZE || this == VKQUAKE
+
+    /**
+     * Whether the engine plays its sound through OpenAL Soft instead of SDL. SDL can't pause
+     * that sound when the game goes to the background, so BoomDroid does (boomdroid_audio.cpp),
+     * or Android would keep the device awake for it with the lid closed.
+     */
+    val usesOpenAl: Boolean get() = this == UZDOOM || this == RAZE
 }

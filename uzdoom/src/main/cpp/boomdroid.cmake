@@ -153,6 +153,12 @@ function(boomdroid_finish_uzdoom)
     target_sources(zdoom PRIVATE ${BOOMDROID_CPP}/boomdroid_console.cpp)
     set_source_files_properties(${BOOMDROID_CPP}/boomdroid_console.cpp TARGET_DIRECTORY zdoom
         PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    # Pauses OpenAL's sound stream while the game is in the background, so Android can let the
+    # device sleep with the lid closed (explained in the file). Shared with Raze.
+    target_sources(zdoom PRIVATE ${BOOMDROID_CPP}/boomdroid_audio.cpp)
+    set_source_files_properties(${BOOMDROID_CPP}/boomdroid_audio.cpp TARGET_DIRECTORY zdoom
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON
+        INCLUDE_DIRECTORIES ${THIRD_PARTY}/openal-soft/include)
     target_link_options(zdoom PRIVATE "-Wl,--wrap=seteuid")
     # UZDoom finds OpenMP (a library that spreads loops over several CPU cores) and uses it.
     # The NDK links OpenMP as a separate libomp.so by default, and that file isn't in the APK,
