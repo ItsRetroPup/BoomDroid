@@ -24,6 +24,9 @@
 ** Shared by UZDoom and Raze (both link OpenAL Soft in), added through each boomdroid.cmake.
 */
 
+// OpenAL Soft only declares its extra functions, like alcDevicePauseSOFT, when this is set
+// before its headers are included. Without it the compiler doesn't know them.
+#define AL_ALEXT_PROTOTYPES
 #include <jni.h>
 #include <android/log.h>
 #include "AL/alc.h"
