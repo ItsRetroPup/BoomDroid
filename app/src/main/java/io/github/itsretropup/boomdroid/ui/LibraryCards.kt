@@ -45,6 +45,7 @@ object LibraryCards {
         KnownGame.HEXEN -> Color(0xFF2E4A5C) to Color(0xFF0C1620)
         KnownGame.STRIFE -> Color(0xFF6A3E22) to Color(0xFF21120A)
         KnownGame.CHEX -> Color(0xFF3F7A2E) to Color(0xFF0F2410)
+        KnownGame.HACX -> Color(0xFF1A4FA8) to Color(0xFF07152E)
         KnownGame.FREEDOOM1 -> Color(0xFF1F4466) to Color(0xFF0A1522)
         KnownGame.FREEDOOM2 -> Color(0xFF2B3A70) to Color(0xFF0D1126)
         // The Build games take their colours from the games: Duke's yellow-orange, Blood's crimson,

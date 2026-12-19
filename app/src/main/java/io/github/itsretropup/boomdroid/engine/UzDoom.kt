@@ -172,7 +172,7 @@ object UzDoom {
      * Versions 1 to 4 were the controller layout. Since F1 the layout is the profile's own,
      * written at every launch (ButtonMap.uzdoomBindings), so those steps are gone.
      */
-    private const val CONTROLS_VERSION = 7
+    private const val CONTROLS_VERSION = 8
 
     /**
      * The backtick key (left of 1 on a PC keyboard) opens and closes the console. It already
@@ -207,7 +207,7 @@ object UzDoom {
 
     private val CONSOLE_TEXT_SECTIONS = listOf(
         "GlobalSettings", "Doom.ConsoleVariables", "Heretic.ConsoleVariables",
-        "Hexen.ConsoleVariables", "Strife.ConsoleVariables", "Chex.ConsoleVariables",
+        "Hexen.ConsoleVariables", "Strife.ConsoleVariables", "Chex.ConsoleVariables", "Hacx.ConsoleVariables",
     )
 
     /**
@@ -215,7 +215,7 @@ object UzDoom {
      * for Doom, Doom II, Final Doom and Freedoom, and a section each for the others. (Chex Quest
      * has its own, "Chex", not Doom's.)
      */
-    private val BINDING_SECTIONS = listOf("Doom.Bindings", "Heretic.Bindings", "Hexen.Bindings", "Strife.Bindings", "Chex.Bindings")
+    private val BINDING_SECTIONS = listOf("Doom.Bindings", "Heretic.Bindings", "Hexen.Bindings", "Strife.Bindings", "Chex.Bindings", "Hacx.Bindings")
 
     /**
      * Puts our one-off defaults into the ini [text], once per [CONTROLS_VERSION], recorded in
@@ -241,6 +241,12 @@ object UzDoom {
             for (section in CONSOLE_TEXT_SECTIONS) result = Ini.merge(result, section, CONSOLE_TEXT)
         }
         if (applied < 7) result = Ini.merge(result, "GlobalSettings", MENU_SCALE)
+        // Version 8 added Hacx, which UZDoom keeps in sections of its own. Only those new
+        // sections get the defaults, so nothing you changed for the other games is touched.
+        if (applied in 5..7) {
+            result = Ini.merge(result, "Hacx.Bindings", CONSOLE_BINDING)
+            result = Ini.merge(result, "Hacx.ConsoleVariables", CONSOLE_TEXT)
+        }
         versionFile.parentFile?.mkdirs()
         versionFile.writeText(CONTROLS_VERSION.toString())
         return result

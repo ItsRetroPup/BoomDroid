@@ -61,7 +61,7 @@ data class CatalogRow(val entry: CatalogEntry, val status: GameStatus, val found
 
 object GameCatalog {
 
-    private val FREE_GAMES = setOf(FREEDOOM1, FREEDOOM2, LIBREQUAKE)
+    private val FREE_GAMES = setOf(FREEDOOM1, FREEDOOM2, LIBREQUAKE, HACX)
 
     /**
      * Shareware that BoomDroid already knows as a game of its own (its files differ from the

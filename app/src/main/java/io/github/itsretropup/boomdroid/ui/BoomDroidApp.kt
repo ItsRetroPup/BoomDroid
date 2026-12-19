@@ -106,14 +106,18 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     // Set up = a BoomDroid folder is chosen and we may read it. Otherwise: the setup wizard.
     // (If you take file access away later in Android's settings, the wizard comes back.)
     var setUp by remember { mutableStateOf(DataFolder.get(context) != null && StorageAccess.granted(context)) }
+    // A fresh install opens the Games screen right after the setup wizard, so you can add or
+    // download a game before making your first profile (milestone G2). Remembered here, above
+    // the wizard's early return, so it's still known once the wizard has gone.
+    var openGamesFirst by remember { mutableStateOf(false) }
     if (!setUp) {
-        SetupWizard(onDone = { setUp = true })
+        SetupWizard(onDone = { setUp = true; openGamesFirst = true })
         return
     }
     // The folder is kept as state, so changing it in Settings rebuilds everything for the new one.
     var folder by remember { mutableStateOf(DataFolder.get(context)) }
     val here = folder ?: return
-    var screen by remember { mutableStateOf<Screen>(Screen.Launcher) }
+    var screen by remember { mutableStateOf<Screen>(if (openGamesFirst) Screen.Games else Screen.Launcher) }
     val toast = remember { ToastState() }
     val scope = rememberCoroutineScope()
 
@@ -272,6 +276,47 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         }
     }
 
+    // Download on the Games screen (milestone G2). downloading is the progress panel's state
+    // (null = none running). Cancel sets cancelDownload, which the download checks between blocks.
+    var downloading by remember { mutableStateOf<Pair<String, FolderCopyProgress>?>(null) }
+    val cancelDownload = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+
+    fun startDownload(download: io.github.itsretropup.boomdroid.library.GameDownloads.GameDownload) {
+        if (downloading != null) return
+        cancelDownload.set(false)
+        downloading = download.title to FolderCopyProgress(0, 0, download.title)
+        scope.launch {
+            try {
+                var lastShown = 0L
+                withContext(Dispatchers.IO) {
+                    io.github.itsretropup.boomdroid.library.GameDownloads.downloadAndInstall(
+                        download, here,
+                        onProgress = { done, total ->
+                            // Told after every block; redrawing that often would slow the download down.
+                            val now = System.currentTimeMillis()
+                            if (now - lastShown > 150 || done == total) {
+                                lastShown = now
+                                downloading = download.title to FolderCopyProgress(done, total, download.title)
+                            }
+                        },
+                        cancelled = { cancelDownload.get() },
+                    )
+                }
+                toast.show("Added ${download.title}")
+            } catch (e: io.github.itsretropup.boomdroid.library.Downloader.Cancelled) {
+                toast.show("Cancelled: nothing was added")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast.show("Couldn't download ${download.title}: ${e.message}")
+            } finally {
+                downloading = null
+                refocus++
+                scans++
+            }
+        }
+    }
+
     fun deleteProfile(profile: Profile) {
         Art.profileFile(here, profile.id).delete()
         change { it.remove(profile.id) }
@@ -336,8 +381,9 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onReorder = { ids -> change { it.reordered(ids) } },
                 )
             }
-            Screen.Games -> GamesScreen(
+            Screen.Games -> key(refocus) { GamesScreen(
                 current,
+                onDownload = { download -> startDownload(download) },
                 onImport = { game ->
                     // Doom-family games are one WAD file; the rest are whole folders.
                     if (io.github.itsretropup.boomdroid.library.GameCatalog.importsAsFolder(game)) folderPicker.launch(null)
@@ -346,7 +392,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                 onMakeProfile = { game -> screen = Screen.Editor(null, startGame = game) },
                 onRemove = { row -> removeGame(row) },
                 onBack = { screen = Screen.Launcher },
-            )
+            ) }
             is Screen.Editor -> {
                 val back = { screen = Screen.Launcher }
                 ProfileEditor(
@@ -399,6 +445,13 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
             }
         }
         folderCopy?.let { CopyProgress(it, onCancel = { copyJob?.cancel() }) }
+        downloading?.let { (title, progress) ->
+            CopyProgress(
+                progress, onCancel = { cancelDownload.set(true) },
+                title = "Downloading $title", waiting = "Connecting…",
+                cancelDetail = "Stops the download. Nothing is added",
+            )
+        }
         Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
     }
 }

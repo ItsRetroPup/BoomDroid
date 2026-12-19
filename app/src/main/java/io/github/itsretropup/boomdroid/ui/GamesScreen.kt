@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.itsretropup.boomdroid.library.CatalogRow
 import io.github.itsretropup.boomdroid.library.GameCatalog
+import io.github.itsretropup.boomdroid.library.GameDownloads
 import io.github.itsretropup.boomdroid.library.GameFamily
 import io.github.itsretropup.boomdroid.library.GameSource
 import io.github.itsretropup.boomdroid.library.GameStatus
@@ -63,8 +64,10 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
  * here now, not in the profile wizard (Alex, 2026-12-19).
  *
  * The buttons:
- *   A  the row's main action: "Make a profile" for a game you have, "Import" for one you don't
- *   X  Remove, on a game you have (asks first; your saves are never touched)
+ *   A  the row's main action: "Make a profile" for a game you have, "Download" for a free game
+ *      or shareware you don't have (milestone G2), "Import" for any other missing game
+ *   X  Remove, on a game you have (asks first; your saves are never touched); Import, on a
+ *      game that can be downloaded (in case you already have its files)
  *   Y  switch between every game and only the games you have
  *   B  back to Home
  *
@@ -73,6 +76,7 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
  *
  * @param onImport open Android's file picker (Doom-family games are one WAD) or folder picker
  *   (Build, Wolfenstein and Quake games are whole folders) for this game.
+ * @param onDownload fetch this row's free game or shareware (see library/GameDownloads.kt).
  * @param onMakeProfile start a new profile with this game already chosen.
  * @param onRemove delete the game's files (the caller asks GameCatalog what exactly).
  */
@@ -80,6 +84,7 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 fun GamesScreen(
     data: AppData,
     onImport: (KnownGame) -> Unit,
+    onDownload: (GameDownloads.GameDownload) -> Unit,
     onMakeProfile: (KnownGame) -> Unit,
     onRemove: (CatalogRow) -> Unit,
     onBack: () -> Unit,
@@ -123,8 +128,13 @@ fun GamesScreen(
                 // key(epoch): a fresh list (and a fresh cursor) after the filter changes or a removal.
                 androidx.compose.runtime.key(epoch) {
                     GameList(rows, data, onFocused = { focusedRow = it }, onSelect = { row ->
-                        if (row.status == GameStatus.READY) onMakeProfile(row.entry.game) else onImport(row.entry.game)
-                    }, onRemove = { removing = it })
+                        val download = GameDownloads.forRow(row.entry.id)
+                        when {
+                            row.status == GameStatus.READY -> onMakeProfile(row.entry.game)
+                            download != null -> onDownload(download)
+                            else -> onImport(row.entry.game)
+                        }
+                    }, onRemove = { removing = it }, onImport = { onImport(it.entry.game) })
                 }
             }
             HintBar(hintsFor(focusedRow, onlyMine))
@@ -141,9 +151,10 @@ fun GamesScreen(
 
 /** The hint bar changes with the row under the cursor: Remove only shows on a game you have. */
 private fun hintsFor(row: CatalogRow?, onlyMine: Boolean): List<Hint> = buildList {
-    when (row?.status) {
-        GameStatus.READY -> { add(Hint("A", "Make a profile")); add(Hint("X", "Remove")) }
-        null -> {}
+    when {
+        row == null -> {}
+        row.status == GameStatus.READY -> { add(Hint("A", "Make a profile")); add(Hint("X", "Remove")) }
+        GameDownloads.forRow(row.entry.id) != null -> { add(Hint("A", "Download")); add(Hint("X", "Import")) }
         else -> add(Hint("A", "Import"))
     }
     add(Hint("Y", if (onlyMine) "Every game" else "Only my games"))
@@ -157,6 +168,7 @@ private fun GameList(
     onFocused: (CatalogRow) -> Unit,
     onSelect: (CatalogRow) -> Unit,
     onRemove: (CatalogRow) -> Unit,
+    onImport: (CatalogRow) -> Unit,
 ) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
@@ -182,7 +194,11 @@ private fun GameList(
                     requester = if (row.entry.id == firstId) first else null,
                     onFocused = { anyFocused = true; onFocused(row) },
                     onSelect = { onSelect(row) },
-                    onX = if (row.status == GameStatus.READY) ({ onRemove(row) }) else null,
+                    onX = when {
+                        row.status == GameStatus.READY -> ({ onRemove(row) })
+                        GameDownloads.forRow(row.entry.id) != null -> ({ onImport(row) })
+                        else -> null
+                    },
                 )
             }
         }
@@ -234,7 +250,12 @@ private fun GameRow(
             BoomText(detailLine(row), Modifier.padding(top = 2.dp), size = 14.sp, color = BoomColors.TextDim)
         }
         StatusPill(row.status)
-        ActionPill(if (row.status == GameStatus.READY) "Make a profile" else "Import", strong = focused)
+        val action = when {
+            row.status == GameStatus.READY -> "Make a profile"
+            GameDownloads.forRow(entry.id) != null -> "Download"
+            else -> "Import"
+        }
+        ActionPill(action, strong = focused)
     }
 }
 
@@ -264,6 +285,7 @@ private fun detailLine(row: CatalogRow): String {
         GameSource.BUY -> ""
     }
     val needs = entry.game.requires?.takeIf { row.status == GameStatus.NEEDS_BASE }?.let { " · Needs ${it.title}" } ?: ""
+    GameDownloads.forRow(entry.id)?.let { return "${entry.detail} · Free download, ${it.bytes / 1_000_000} MB" }
     return "Look for ${entry.fileHint}$free$needs"
 }
 

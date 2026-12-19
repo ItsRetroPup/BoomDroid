@@ -38,4 +38,43 @@ class DownloaderTest {
         assertFalse(File(dir, "escaped.wad").exists())
         dir.deleteRecursively()
     }
+
+    @Test
+    fun aZipBehindADosProgramIsFoundAndRead() {
+        val dir = Files.createTempDirectory("sfx").toFile()
+        val zip = File(dir, "inner.zip")
+        ZipOutputStream(zip.outputStream()).use { z -> z.putNextEntry(ZipEntry("DOOM1.WAD")); z.write("IWAD".toByteArray()); z.closeEntry() }
+        // A fake DOS program in front, with a stray "P" and "PK" to make the search work for it.
+        val exe = File(dir, "installer.exe").apply { writeBytes("MZ..P..PK..".toByteArray() + ByteArray(300) + zip.readBytes()) }
+        assertEquals(311L, Downloader.firstZipHeader(exe))
+        val out = Downloader.unzipEmbedded(exe, File(dir, "out")) { it.lowercase() }
+        assertEquals(listOf("doom1.wad"), out.map { it.name })
+        assertEquals("IWAD", out[0].readText())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun everyDownloadHasAFingerprintAndARowOnTheGamesScreen() {
+        val rows = GameCatalog.entries.map { it.id }.toSet()
+        for (d in GameDownloads.all) {
+            assertEquals(d.id, 64, d.sha256.length)
+            assertTrue(d.id, d.urls.all { it.startsWith("https://") })
+            for (row in d.rows) assertTrue("${d.id} -> $row", row in rows)
+        }
+        assertEquals("freedoom", GameDownloads.forRow("FREEDOOM2")?.id)
+    }
+
+    @Test
+    fun joinEntriesPutsTheHalvesBackTogether() {
+        val dir = Files.createTempDirectory("join").toFile()
+        val zip = File(dir, "doom19s.zip")
+        ZipOutputStream(zip.outputStream()).use { z ->
+            z.putNextEntry(ZipEntry("DOOMS_19.2")); z.write("world".toByteArray()); z.closeEntry()
+            z.putNextEntry(ZipEntry("DOOMS_19.1")); z.write("hello ".toByteArray()); z.closeEntry()
+        }
+        val out = File(dir, "joined")
+        GameDownloads.joinEntries(zip, listOf("DOOMS_19.1", "DOOMS_19.2"), out)
+        assertEquals("hello world", out.readText())
+        dir.deleteRecursively()
+    }
 }

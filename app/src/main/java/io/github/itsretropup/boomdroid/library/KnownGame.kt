@@ -45,6 +45,8 @@ enum class KnownGame(
     HEXEN("Hexen", "Beyond Heretic", "hexen.wad", "hexen", engines = listOf(Engine.UZDOOM)),
     STRIFE("Strife", "Quest for the Sigil", "strife1.wad", "strife", engines = listOf(Engine.UZDOOM)),
     CHEX("Chex Quest", "Eat your greens", "chex.wad", "chex", engines = listOf(Engine.UZDOOM)),
+    /** Hacx 1.2: a 1997 commercial Doom II conversion, freeware since 2000. UZDoom only, as its own game ("Hacx" in UZDoom). */
+    HACX("Hacx", "Twitch 'n Kill · Free game", "hacx.wad", "hacx", engines = listOf(Engine.UZDOOM)),
     // Free games: BoomDroid doesn't ship them, but knows them when you add their files.
     FREEDOOM1("Freedoom 1", "Free game · Phase 1", "freedoom1.wad", "freedoom1"),
     FREEDOOM2("Freedoom 2", "Free game · Phase 2", "freedoom2.wad", "freedoom2"),

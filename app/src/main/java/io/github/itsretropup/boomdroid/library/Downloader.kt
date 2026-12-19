@@ -141,4 +141,48 @@ object Downloader {
         }
         return written
     }
+
+    /**
+     * Like [unzipInto], for a zip with something glued in front of it: a DOS "self-extractor"
+     * is a small program followed by an ordinary zip. Every file in a zip starts with the bytes
+     * "PK", 3, 4, so we skip ahead to the first of those and read the rest as a zip.
+     */
+    fun unzipEmbedded(file: File, folder: File, keep: (String) -> String?): List<File> {
+        val start = firstZipHeader(file) ?: throw IOException("No zip inside ${file.name}")
+        val trimmed = File(file.path + ".zip")
+        file.inputStream().use { input ->
+            input.skipNBytesCompat(start)
+            trimmed.outputStream().use { input.copyTo(it) }
+        }
+        return try { unzipInto(trimmed, folder, keep) } finally { trimmed.delete() }
+    }
+
+    /** Where the first "PK\u0003\u0004" (a zip file header) is in [file], or null. */
+    fun firstZipHeader(file: File): Long? {
+        file.inputStream().buffered().use { input ->
+            var pos = 0L
+            var matched = 0
+            val signature = intArrayOf(0x50, 0x4B, 0x03, 0x04)
+            while (true) {
+                val b = input.read()
+                if (b < 0) return null
+                matched = when {
+                    b == signature[matched] -> matched + 1
+                    b == signature[0] -> 1
+                    else -> 0
+                }
+                pos++
+                if (matched == 4) return pos - 4
+            }
+        }
+    }
+
+    /** InputStream.skipNBytes is Android 13+ only, so: skip until [n] bytes are gone. */
+    private fun java.io.InputStream.skipNBytesCompat(n: Long) {
+        var left = n
+        while (left > 0) {
+            val skipped = skip(left)
+            if (skipped <= 0) { if (read() < 0) return; left-- } else left -= skipped
+        }
+    }
 }
