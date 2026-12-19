@@ -144,7 +144,7 @@ class EngineActivity : BoomSDLActivity() {
         // type. Shown in onResume. See SecondScreen.
         secondScreen = SecondScreen(
             this, intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
-            art, engine, Controls.help(engine, game, layout), QuickKeys.forGame(engine, game), typist,
+            art, engine, Controls.help(engine, game, layout), game, QuickKeys.forGame(engine, game), typist,
             onCloseKeyboard = ::closeConsole, onButton = ::dashboardButton,
         )
 
@@ -463,6 +463,8 @@ class EngineActivity : BoomSDLActivity() {
         secondScreen?.show()
         handler.removeCallbacks(statsPoll)
         handler.post(statsPoll)
+        handler.removeCallbacks(mapPoll)
+        if (engine.hasLiveMap) handler.post(mapPoll)
         if (typing && typingKeyboard?.isOpen != true) showTypingKeyboard()
     }
 
@@ -510,6 +512,35 @@ class EngineActivity : BoomSDLActivity() {
         }
     }
 
+    // --- Live map (milestone S2) --------------------------------------------------------------
+
+    private val playerPosition = FloatArray(3)
+    private var mapPolls = 0
+
+    /**
+     * 10 times a second while the Map tab is on screen: where you are. Every 20th time (2 s),
+     * the walls too, since the ones you've seen grow as you explore. Not at all while another
+     * tab shows, so the engine isn't asked for nothing.
+     */
+    private val mapPoll = object : Runnable {
+        override fun run() {
+            val screen = secondScreen
+            if (screen != null && screen.mapShowing && !mBrokenLibraries) {
+                try {
+                    val inLevel = nativePlayerPosition(playerPosition)
+                    if (mapPolls % 20 == 0 || !inLevel) screen.showMapLines(if (inLevel) nativeMapLines() else null)
+                    screen.showPlayer(if (inLevel) playerPosition else null)
+                    mapPolls++
+                } catch (e: UnsatisfiedLinkError) {
+                    return  // this engine has no map functions: stop asking
+                }
+            } else {
+                mapPolls = 0  // so the walls are fetched straight away when the Map tab comes back
+            }
+            handler.postDelayed(this, MAP_POLL_MS)
+        }
+    }
+
     /** A button on the dashboard: a key press in the game, or the console. */
     private fun dashboardButton(action: DashboardButtons.Action) {
         when (action) {
@@ -545,6 +576,7 @@ class EngineActivity : BoomSDLActivity() {
     /** Home, the recent-apps button or quitting: clear the bottom screen. */
     override fun onPause() {
         handler.removeCallbacks(statsPoll)
+        handler.removeCallbacks(mapPoll)
         secondScreen?.hide()
         super.onPause()
     }
@@ -569,6 +601,8 @@ class EngineActivity : BoomSDLActivity() {
         private const val CONSOLE_POLL_MS = 250L
         /** How often the bottom screen's level stats are read. */
         private const val STATS_POLL_MS = 500L
+        /** How often the Map tab asks where you are. */
+        private const val MAP_POLL_MS = 100L
         /** If the console hasn't opened this long after pressing its key, stop waiting. */
         private const val CONSOLE_GIVE_UP_MS = 3_000L
         // vkQuake can take about 5 s to start drawing again after the menu closes (Q4 test), and
@@ -600,6 +634,14 @@ class EngineActivity : BoomSDLActivity() {
         /** The level's name ("Entryway"), or null. Every engine library has it too. */
         @JvmStatic
         private external fun nativeLevelName(): String?
+
+        /** The walls the automap would draw, 5 numbers each (see MapView). Chocolate Doom and UZDoom only so far. */
+        @JvmStatic
+        private external fun nativeMapLines(): FloatArray?
+
+        /** Fills [out] with x, y and facing angle in degrees; false when no level is being played. */
+        @JvmStatic
+        private external fun nativePlayerPosition(out: FloatArray): Boolean
 
         /** How long input is ignored after the game screen opens. */
         private const val START_GUARD_MS = 600L

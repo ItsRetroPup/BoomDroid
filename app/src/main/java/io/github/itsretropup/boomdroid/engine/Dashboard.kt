@@ -55,6 +55,10 @@ class Dashboard(
     art: ArtSource?,
     engine: Engine,
     controls: List<Pair<String, String>>,
+    /** The game, for the map's colours. */
+    game: io.github.itsretropup.boomdroid.library.KnownGame?,
+    /** True when this engine can send its map (milestone S2: the Doom engines). */
+    private val hasMap: Boolean,
     /** A button was touched. */
     private val onButton: (DashboardButtons.Action) -> Unit,
 ) : FrameLayout(context) {
@@ -67,6 +71,11 @@ class Dashboard(
     private val buttonsPage = LinearLayout(context)
     private val controlsPage = LinearLayout(context)
     private val tabs = mutableListOf<TextView>()
+    /** The live map (milestone S2), the first tab when the engine can send one. */
+    private val mapView = MapView(context, game)
+    private val mapPage = FrameLayout(context)
+    /** The tabs' pages, in the same order as their names. */
+    private val pages: List<View> get() = if (hasMap) listOf(mapPage, buttonsPage, controlsPage) else listOf(buttonsPage, controlsPage)
     /** The level's name above the stats, and the row of big numbers. */
     private val levelLine = text("", 15f, R.font.inter_semibold, DIM_TEXT).apply { maxLines = 1 }
     private val statsRow = LinearLayout(context)
@@ -90,10 +99,13 @@ class Dashboard(
         buildButtons(engine)
         controlsPage.orientation = LinearLayout.VERTICAL
         buildControls(controls)
-        val pages = FrameLayout(context)
-        pages.addView(buttonsPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        pages.addView(controlsPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        content.addView(pages, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(18) })
+        // The map gets rounded corners like the other panels: clipToOutline cuts the drawing to them.
+        mapPage.clipToOutline = true
+        mapPage.background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(PANEL) }
+        mapPage.addView(mapView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val holder = FrameLayout(context)
+        for (page in pages) holder.addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        content.addView(holder, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(18) })
         showTab(0)
     }
 
@@ -194,6 +206,18 @@ class Dashboard(
         }
     }
 
+    // --- Live map (milestone S2) ------------------------------------------------------------
+
+    /** True while the Map tab is the one showing, so the engine is only asked when it's seen. */
+    val mapShowing: Boolean get() = hasMap && mapPage.visibility == View.VISIBLE
+
+    fun showMapLines(lines: FloatArray?) = mapView.setLines(lines)
+
+    /** Where you are: x, y, angle; or null to clear the arrow (no level). */
+    fun showPlayer(position: FloatArray?) {
+        if (position == null) mapView.clearPlayer() else mapView.setPlayer(position[0], position[1], position[2])
+    }
+
     // --- Building blocks ---------------------------------------------------------------------
 
     /** Box art, the profile's name and game, and on the right the clock and battery. */
@@ -223,7 +247,8 @@ class Dashboard(
     }
 
     private fun tabRow() = LinearLayout(context).apply {
-        for ((i, name) in listOf("Buttons", "Controls").withIndex()) {
+        val names = if (hasMap) listOf("Map", "Buttons", "Controls") else listOf("Buttons", "Controls")
+        for ((i, name) in names.withIndex()) {
             val tab = text(name, 17f, R.font.inter_semibold, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 setPadding(px(22), 0, px(22), 0)
@@ -241,8 +266,7 @@ class Dashboard(
             tab.background = GradientDrawable().apply { cornerRadius = 23 * u; setColor(if (on) Color.WHITE else PANEL) }
             tab.setTextColor(if (on) DARK_TEXT else Color.WHITE)
         }
-        buttonsPage.visibility = if (index == 0) View.VISIBLE else View.GONE
-        controlsPage.visibility = if (index == 1) View.VISIBLE else View.GONE
+        pages.forEachIndexed { i, page -> page.visibility = if (i == index) View.VISIBLE else View.GONE }
     }
 
     private fun buildButtons(engine: Engine) {

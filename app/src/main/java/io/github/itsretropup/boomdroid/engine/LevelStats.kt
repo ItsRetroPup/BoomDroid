@@ -46,6 +46,10 @@ data class LevelStats(
      */
     fun line(itemsLabel: String = "Items"): String = cells(itemsLabel).joinToString(" · ") { "${it.label}\u00A0${it.value}" }
 
+    /** The same without the time, for the pause menu, which puts the time on its own line. */
+    fun countsLine(itemsLabel: String = "Items"): String =
+        cells(itemsLabel).filter { it.label != "Time" }.joinToString(" · ") { "${it.label}\u00A0${it.value}" }
+
     companion object {
         /** The array from the engine (7 numbers, see the top of the file) plus the level's name. */
         fun from(numbers: IntArray, level: String?): LevelStats? {

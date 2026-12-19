@@ -70,4 +70,10 @@ enum class Engine(
      * or Android would keep the device awake for it with the lid closed.
      */
     val usesOpenAl: Boolean get() = this == UZDOOM || this == RAZE
+
+    /**
+     * Can send its map to the bottom screen's Map tab (milestone S2). The Doom engines so far;
+     * Raze and ECWolf come in S3. Quake has no automap, so it never gets one.
+     */
+    val hasLiveMap: Boolean get() = this == CHOCOLATE_DOOM || this == UZDOOM
 }

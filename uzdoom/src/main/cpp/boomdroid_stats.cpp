@@ -45,3 +45,64 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeLevelName(JNIEn
     const char *name = level->LevelName.Len() > 0 ? level->LevelName.GetChars() : level->MapName.GetChars();
     return env->NewStringUTF(name);
 }
+
+// --- The live map (BoomDroid milestone S2) --------------------------------------------------
+//
+// The bottom screen's Map tab draws the level like UZDoom's automap. The Chocolate Doom twin
+// (app/src/main/cpp/chocolate-doom/boomdroid_stats.c) explains the 5 numbers per wall and the
+// kinds. These follow DAutomap::drawWalls in am_map.cpp, without the extras (locked doors,
+// portals, 3D floors).
+
+#include "doomdata.h"     // ML_MAPPED, ML_SECRET, ML_DONTDRAW
+#include "d_player.h"     // players
+#include "actor.h"        // AActor: X(), Y(), Angles
+
+static int boomdroid_line_kind(const line_t &line, bool allmap)
+{
+    if (line.flags & ML_DONTDRAW) return 0;
+    if (!(line.flags & ML_MAPPED)) return allmap ? 4 : 0;
+    if (line.backsector == nullptr || (line.flags & ML_SECRET)) return 1;
+    if (line.backsector->floorplane != line.frontsector->floorplane) return 2;
+    if (line.backsector->ceilingplane != line.frontsector->ceilingplane) return 3;
+    return 0;
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeMapLines(JNIEnv *env, jclass)
+{
+    FLevelLocals *level = primaryLevel;
+    if (gamestate != GS_LEVEL || demoplayback || level == nullptr)
+        return nullptr;
+    bool allmap = (level->flags2 & LEVEL2_ALLMAP) != 0;
+    int count = 0;
+    for (auto &line : level->lines)
+        if (line.frontsector != nullptr && boomdroid_line_kind(line, allmap) != 0) count++;
+    jfloatArray result = env->NewFloatArray(count * 5);
+    if (result == nullptr || count == 0)
+        return result;
+    jfloat *out = env->GetFloatArrayElements(result, nullptr);
+    int n = 0;
+    for (auto &line : level->lines) {
+        if (line.frontsector == nullptr) continue;
+        int kind = boomdroid_line_kind(line, allmap);
+        if (kind == 0) continue;
+        out[n++] = (float)line.v1->fX();
+        out[n++] = (float)line.v1->fY();
+        out[n++] = (float)line.v2->fX();
+        out[n++] = (float)line.v2->fY();
+        out[n++] = (float)kind;
+    }
+    env->ReleaseFloatArrayElements(result, out, 0);
+    return result;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativePlayerPosition(JNIEnv *env, jclass, jfloatArray out)
+{
+    if (gamestate != GS_LEVEL || demoplayback || primaryLevel == nullptr) return JNI_FALSE;
+    AActor *mo = players[consoleplayer].mo;
+    if (mo == nullptr) return JNI_FALSE;
+    jfloat v[3] = { (float)mo->X(), (float)mo->Y(), (float)mo->Angles.Yaw.Degrees() };
+    env->SetFloatArrayRegion(out, 0, 3, v);
+    return JNI_TRUE;
+}

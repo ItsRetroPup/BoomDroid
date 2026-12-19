@@ -110,7 +110,7 @@ class InGameMenu(
      */
     fun showStats(stats: LevelStats?, itemsLabel: String) {
         statsLine.visibility = if (stats == null) View.GONE else View.VISIBLE
-        if (stats != null) statsLine.text = listOfNotNull(stats.level, stats.line(itemsLabel)).joinToString("\n")
+        if (stats != null) statsLine.text = listOfNotNull(stats.level, stats.countsLine(itemsLabel).takeIf { it.isNotEmpty() }, "Time\u00A0${LevelStats.time(stats.seconds)}").joinToString("\n")
     }
 
     /** Called each time the menu opens: refresh labels that may have changed, cursor on the first button. */
