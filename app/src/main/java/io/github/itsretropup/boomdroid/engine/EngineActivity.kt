@@ -478,6 +478,22 @@ class EngineActivity : BoomSDLActivity() {
         closeMenu()
     }
 
+    /**
+     * SDL calls these when the game goes to the background (screen off, lid closed, Home) and
+     * comes back. SDL pauses its own sound there, but UZDoom and Raze play through OpenAL,
+     * which SDL can't touch. Left running, that sound stream keeps Android from letting the
+     * device sleep, so we pause it too (see boomdroid_audio.cpp).
+     */
+    override fun pauseNativeThread() {
+        super.pauseNativeThread()
+        if (engine.usesOpenAl && !mBrokenLibraries) nativeSetAudioPaused(true)
+    }
+
+    override fun resumeNativeThread() {
+        if (engine.usesOpenAl && !mBrokenLibraries) nativeSetAudioPaused(false)
+        super.resumeNativeThread()
+    }
+
     /** Home, the recent-apps button or quitting: clear the bottom screen. */
     override fun onPause() {
         secondScreen?.hide()
@@ -514,6 +530,13 @@ class EngineActivity : BoomSDLActivity() {
          */
         @JvmStatic
         private external fun nativeConsoleOpen(): Boolean
+
+        /**
+         * Pauses or resumes OpenAL's sound stream (boomdroid_audio.cpp). Only for engines with
+         * [Engine.usesOpenAl]: the other libraries have no such function.
+         */
+        @JvmStatic
+        private external fun nativeSetAudioPaused(paused: Boolean)
 
         /** How long input is ignored after the game screen opens. */
         private const val START_GUARD_MS = 600L
