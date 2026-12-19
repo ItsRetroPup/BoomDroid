@@ -235,7 +235,9 @@ class Dashboard(
             val tiled = android.graphics.drawable.BitmapDrawable(resources, big).apply {
                 setTileModeXY(android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
             }
-            val shade = android.graphics.drawable.ColorDrawable(Color.argb(175, 0, 0, 0))
+            // Darkened to the same brightness whatever the picture: Blood's light marble needs
+            // much more shade than Doom's dark stone, or the small grey text on it gets hard to read.
+            val shade = android.graphics.drawable.ColorDrawable(Color.argb(shadeFor(tile), 0, 0, 0))
             content.background = android.graphics.drawable.LayerDrawable(arrayOf(tiled, shade))
         }
         // Over the busy game picture, faint panels let the dimmed weapons vanish (Hacx test), so
@@ -251,6 +253,20 @@ class Dashboard(
         }
         for ((_, number) in statCells) number.setTextColor(skin.accent)
         showTab(currentTab)
+    }
+
+    /**
+     * How dark (0-255) the black layer over a skin picture must be so the picture ends up about
+     * [SKIN_BRIGHTNESS] bright. The picture's average brightness L, under a layer of darkness a,
+     * shows as L x (1 - a), so a = 1 - target / L. Kept between half and nearly full shade.
+     */
+    private fun shadeFor(tile: android.graphics.Bitmap): Int {
+        val pixels = IntArray(tile.width * tile.height)
+        tile.getPixels(pixels, 0, tile.width, 0, 0, tile.width, tile.height)
+        // Brightness as eyes see it: green counts most, blue least.
+        val average = pixels.map { (0.299 * Color.red(it) + 0.587 * Color.green(it) + 0.114 * Color.blue(it)) / 255.0 }.average()
+        val darkness = if (average <= 0.0) 0.5 else (1.0 - SKIN_BRIGHTNESS / average).coerceIn(0.5, 0.9)
+        return (darkness * 255).toInt()
     }
 
     // --- Weapon pictures (milestone S2) ------------------------------------------------------
@@ -463,6 +479,8 @@ class Dashboard(
         private const val TICK_MS = 15_000L
         private val PANEL = Color.argb(24, 255, 255, 255)
         private val SKIN_PANEL = Color.argb(225, 16, 14, 14)
+        /** How bright a skin picture ends up after darkening (0 black, 1 white). */
+        private const val SKIN_BRIGHTNESS = 0.09
         private val DIM_TEXT = Color.argb(170, 255, 255, 255)
         private val DARK_TEXT = Color.rgb(17, 19, 24)
     }
