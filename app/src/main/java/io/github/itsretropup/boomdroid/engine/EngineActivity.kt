@@ -573,7 +573,7 @@ class EngineActivity : BoomSDLActivity() {
                     Thread {
                         val wads = io.github.itsretropup.boomdroid.library.WadPictures(io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args))
                         val pictures = names.withIndex().mapNotNull { (slot, name) ->
-                            val pic = wads.picture(name) ?: return@mapNotNull null
+                            val pic = wads.weaponPicture(name) ?: return@mapNotNull null
                             slot to android.graphics.Bitmap.createBitmap(pic.pixels, pic.width, pic.height, android.graphics.Bitmap.Config.ARGB_8888)
                         }.toMap()
                         handler.post {

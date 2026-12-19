@@ -116,6 +116,7 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativePlayerPosition(
 #include "a_weapons.h"   // FWeaponSlots
 #include "r_state.h"     // sprites: the names of the game's sprites
 #include "info.h"        // FState
+#include <string.h>      // strncmp
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeapons(JNIEnv *env, jclass, jintArray out)
@@ -147,14 +148,25 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeaponSprites(J
     jobjectArray result = env->NewObjectArray(10, env->FindClass("java/lang/String"), nullptr);
     if (result == nullptr) return nullptr;
     for (int slot = 0; slot < 10; slot++) {
-        char name[9] = "";
+        char name[10] = "";
         PClassActor *type = me.weapons.GetWeapon(slot, 0);
         AActor *defaults = type != nullptr ? GetDefaultByType(type) : nullptr;
         FState *state = defaults != nullptr ? defaults->SpawnState : nullptr;
-        if (state != nullptr && (unsigned)state->sprite < sprites.Size()) {
+        // A weapon you start with (fist, pistol) has no floor picture: its spawn sprite is TNT1,
+        // the "nothing" sprite. Then use its first-person picture from the Ready state, marked
+        // with "^" so Kotlin cuts the weapon out of it (WadPictures.weaponPicture).
+        const char *mark = "";
+        bool none = state == nullptr || (unsigned)state->sprite >= sprites.Size()
+            || strncmp(sprites[state->sprite].name, "TNT1", 4) == 0;
+        if (none && defaults != nullptr) {
+            state = defaults->FindState(NAME_Ready);
+            mark = "^";
+        }
+        if (state != nullptr && (unsigned)state->sprite < sprites.Size()
+            && strncmp(sprites[state->sprite].name, "TNT1", 4) != 0) {
             // Four letters of sprite name, the frame letter, and 0 for "seen from any side".
             const char *sprite = sprites[state->sprite].name;
-            snprintf(name, sizeof name, "%.4s%c0", sprite, 'A' + state->GetFrame());
+            snprintf(name, sizeof name, "%s%.4s%c0", mark, sprite, 'A' + state->GetFrame());
         }
         env->SetObjectArrayElement(result, slot, env->NewStringUTF(name));
     }

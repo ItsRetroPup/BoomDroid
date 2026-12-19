@@ -66,4 +66,11 @@ class WadPicturesTest {
         val args = arrayOf("-iwad", a.path, "-config", "x.ini", "-file", b.path, "/nope/mod.pk3", "+set", "y", "1")
         assertEquals(listOf(a, b), WadPictures.filesFromArgs(args))
     }
+
+    @Test fun aFirstPersonPictureIsCutDownToTheWeapon() {
+        // 4x4: the "gun" is one pixel at (2, 0); the "hand" fills the bottom row.
+        val p = IntArray(16); p[2] = 7; for (x in 0 until 4) p[12 + x] = 9
+        val gun = WadPictures.trim(WadPictures.cropTop(WadPictures.Picture(4, 4, p), 0.55f))
+        assertEquals(1, gun.width); assertEquals(1, gun.height); assertEquals(7, gun.pixels[0])
+    }
 }

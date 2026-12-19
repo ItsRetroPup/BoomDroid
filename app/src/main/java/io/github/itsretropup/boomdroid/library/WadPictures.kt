@@ -103,7 +103,45 @@ class WadPictures(files: List<File>) {
         return Picture(64, 64, IntArray(4096) { colours[bytes[it].toInt() and 0xFF] })
     }
 
+    /**
+     * A weapon button's picture. Most names are the weapon lying on the floor ("SHOTA0"). A name
+     * starting with "^" is the first-person picture instead (the pistol: you start with it, so
+     * there's no floor picture). That one shows your hand too, so the top part, where the gun
+     * is, is cut out and its empty edges trimmed away.
+     */
+    fun weaponPicture(name: String): Picture? {
+        if (!name.startsWith("^")) return picture(name)
+        val whole = picture(name.drop(1)) ?: return null
+        return trim(cropTop(whole, FIRST_PERSON_SHARE))
+    }
+
     companion object {
+        /** How much of a first-person weapon picture, from the top, is the weapon. */
+        const val FIRST_PERSON_SHARE = 0.55f
+
+        /** The top [share] of a picture's rows. */
+        fun cropTop(pic: Picture, share: Float): Picture {
+            val rows = (pic.height * share).toInt().coerceIn(1, pic.height)
+            return Picture(pic.width, rows, pic.pixels.copyOf(pic.width * rows))
+        }
+
+        /** The picture with its see-through rows and columns around the edges taken off. */
+        fun trim(pic: Picture): Picture {
+            var left = pic.width; var right = -1; var top = pic.height; var bottom = -1
+            for (y in 0 until pic.height) for (x in 0 until pic.width) {
+                if (pic.pixels[y * pic.width + x] != 0) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+            }
+            if (right < 0) return pic  // nothing visible at all: leave it
+            val w = right - left + 1
+            val h = bottom - top + 1
+            return Picture(w, h, IntArray(w * h) { i -> pic.pixels[(top + i / w) * pic.width + left + i % w] })
+        }
+
         /**
          * Doom's picture format: width, height and two offsets (2 bytes each), then where each
          * column starts. A column is a list of "posts", runs of pixels down from a given row:

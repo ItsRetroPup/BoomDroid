@@ -171,13 +171,14 @@ Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeapons(JNIEnv 
 }
 
 /* The picture for each slot 0 to 9: the weapon's pickup sprite ("SHOTA0"), as it lies on the
- * floor. The pistol has none (you start with it), so slot 2 shows its number, like UZDoom does.
+ * floor. The pistol has none (you start with it), so slot 2 uses its first-person picture, the
+ * hand holding it: the "^" in front tells Kotlin to cut the gun out of it (WadPictures).
  * Slot 1 shows the chainsaw, the weapon you can find for it. Empty = number only. */
 JNIEXPORT jobjectArray JNICALL
 Java_io_github_itsretropup_boomdroid_engine_EngineActivity_nativeWeaponSprites(JNIEnv *env, jclass cls)
 {
     (void)cls;
-    static const char *names[10] = { "", "CSAWA0", "", "SHOTA0", "MGUNA0", "LAUNA0", "PLASA0", "BFUGA0", "", "" };
+    static const char *names[10] = { "", "CSAWA0", "^PISGA0", "SHOTA0", "MGUNA0", "LAUNA0", "PLASA0", "BFUGA0", "", "" };
     jobjectArray result = (*env)->NewObjectArray(env, 10, (*env)->FindClass(env, "java/lang/String"), NULL);
     if (result == NULL) return NULL;
     for (int i = 0; i < 10; i++)
