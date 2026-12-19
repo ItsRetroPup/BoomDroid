@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -32,9 +34,15 @@ import io.github.itsretropup.boomdroid.ui.theme.BoomColors
 import java.util.Date
 import kotlinx.coroutines.delay
 
-/** The strip across the top: logo on the left, clock and battery on the right. */
+/**
+ * The strip across the top: logo on the left, clock and battery on the right.
+ *
+ * On Home it also has Games and Settings buttons for touch ([onGames], [onSettings]). They
+ * answer taps only and never take the controller's cursor: the pad already has Select and
+ * Start for them, and a cursor that could wander up here would get lost above the cards.
+ */
 @Composable
-fun TopBar() {
+fun TopBar(onGames: (() -> Unit)? = null, onSettings: (() -> Unit)? = null) {
     // A Box lets three things share one space; each is pinned to its own side with align().
     // That keeps the tabs exactly centred however wide the logo or the clock is.
     Box(
@@ -44,8 +52,28 @@ fun TopBar() {
             .padding(horizontal = 56.dp),
     ) {
         BoomLogo(Modifier.align(Alignment.CenterStart), height = LogoSize.Home)
-        StatusText(Modifier.align(Alignment.CenterEnd))
+        Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+            onGames?.let { TapPill("Games", it) }
+            onSettings?.let { TapPill("Settings", it) }
+            StatusText()
+        }
     }
+}
+
+/**
+ * A small rounded button that only answers taps. pointerInput with detectTapGestures listens
+ * for a tap without making the button focusable (clickable would, and the D-pad could land on it).
+ */
+@Composable
+private fun TapPill(label: String, onTap: () -> Unit) {
+    BoomText(
+        label,
+        Modifier
+            .background(BoomColors.Surface, RoundedCornerShape(18.dp))
+            .pointerInput(onTap) { detectTapGestures { onTap() } }
+            .padding(horizontal = 18.dp, vertical = 8.dp),
+        weight = FontWeight.SemiBold,
+    )
 }
 
 /**

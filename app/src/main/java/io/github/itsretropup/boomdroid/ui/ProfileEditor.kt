@@ -120,6 +120,8 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
  * written to its file as soon as you pick it; backing out of a NEW profile deletes it again.
  *
  * @param original the profile being edited, or null for a new one.
+ * @param startGame for a new profile made from the Games screen: the game it starts with. The
+ *   wizard then opens on the step after Game, since the game is already chosen (B goes back to it).
  * @param onImport copy a file in from this device (a mod goes into the given game's folder).
  * @param onImportFolder copy a Build game's whole folder in from this device ("Add a game folder").
  * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
@@ -129,6 +131,7 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
 @Composable
 fun ProfileEditor(
     original: Profile?,
+    startGame: KnownGame? = null,
     data: AppData,
     toast: ToastState,
     onSave: (Profile) -> Unit,
@@ -143,13 +146,13 @@ fun ProfileEditor(
 ) {
     var draft by remember {
         mutableStateOf(
-            original ?: (data.games.firstOrNull()?.game ?: KnownGame.DOOM2).let { game ->
+            original ?: (startGame ?: data.games.firstOrNull()?.game ?: KnownGame.DOOM2).let { game ->
                 // UZDoom for the Doom family (the modern choice), Raze for a Build game, ECWolf for Wolfenstein.
                 Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
             },
         )
     }
-    var step by remember { mutableStateOf(EditStep.Game) }
+    var step by remember { mutableStateOf(if (original == null && startGame != null) nextStep(EditStep.Game, startGame) else EditStep.Game) }
     // True while the on-screen keyboard is typing into a box: then every button goes to the box.
     var typing by remember { mutableStateOf(false) }
     // The position in the load order of the mod being moved, or null when none is.

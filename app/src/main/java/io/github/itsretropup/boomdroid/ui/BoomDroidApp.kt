@@ -81,8 +81,13 @@ import kotlinx.coroutines.withContext
 private sealed class Screen {
     data object Launcher : Screen()
     data object Settings : Screen()
-    /** [profileId] null = a new profile. */
-    data class Editor(val profileId: String?) : Screen()
+    /** Every game BoomDroid plays, with Import and Remove (milestone G1). */
+    data object Games : Screen()
+    /**
+     * [profileId] null = a new profile. [startGame]: a new profile made from the Games screen
+     * starts with that game already chosen.
+     */
+    data class Editor(val profileId: String?, val startGame: KnownGame? = null) : Screen()
 }
 
 /**
@@ -252,6 +257,21 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         toast.show("Made ${copy.name}")
     }
 
+    /**
+     * Remove on the Games screen: deletes the game's WAD, or its whole folder in iwads/ (see
+     * GameCatalog.removalTarget). Saves and profiles are left alone. Deleting a big folder takes
+     * a moment, so it runs in the background, then everything is scanned again.
+     */
+    fun removeGame(row: io.github.itsretropup.boomdroid.library.CatalogRow) {
+        val file = row.found?.file ?: return
+        val target = io.github.itsretropup.boomdroid.library.GameCatalog.removalTarget(File(here, "iwads"), file) ?: return
+        scope.launch {
+            val gone = withContext(Dispatchers.IO) { target.deleteRecursively() }
+            toast.show(if (gone) "Removed ${row.entry.title}" else "Couldn't remove everything in iwads/${target.name}")
+            scans++
+        }
+    }
+
     fun deleteProfile(profile: Profile) {
         Art.profileFile(here, profile.id).delete()
         change { it.remove(profile.id) }
@@ -312,13 +332,26 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onEdit = { profile -> menuFor = profile.id },
                     onNewProfile = { screen = Screen.Editor(null) },
                     onOpenSettings = { screen = Screen.Settings },
+                    onOpenGames = { screen = Screen.Games },
                     onReorder = { ids -> change { it.reordered(ids) } },
                 )
             }
+            Screen.Games -> GamesScreen(
+                current,
+                onImport = { game ->
+                    // Doom-family games are one WAD file; the rest are whole folders.
+                    if (io.github.itsretropup.boomdroid.library.GameCatalog.importsAsFolder(game)) folderPicker.launch(null)
+                    else importFiles(null)
+                },
+                onMakeProfile = { game -> screen = Screen.Editor(null, startGame = game) },
+                onRemove = { row -> removeGame(row) },
+                onBack = { screen = Screen.Launcher },
+            )
             is Screen.Editor -> {
                 val back = { screen = Screen.Launcher }
                 ProfileEditor(
                     original = current.book.profiles.firstOrNull { it.id == now.profileId },
+                    startGame = now.startGame,
                     data = current,
                     toast = toast,
                     onSave = { profile ->
@@ -372,7 +405,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
 
 /**
  * The home page: background, top bar, your profile cards and the hint bar.
- * Start opens Settings.
+ * Start opens Settings, Select opens Games.
  */
 @Composable
 private fun Launcher(
@@ -383,6 +416,7 @@ private fun Launcher(
     onEdit: (Profile) -> Unit,
     onNewProfile: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenGames: () -> Unit,
     onReorder: (List<String>) -> Unit,
 ) {
     // The profile picked up with Y, while you're moving it along the row.
@@ -399,17 +433,24 @@ private fun Launcher(
             // That's where buttons that work anywhere on the screen belong.
             // Returning true means "handled": the card underneath never sees it.
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart) {
-                    moving = null
-                    onOpenSettings()
-                    true
-                } else {
-                    false
+                when {
+                    event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart -> {
+                        moving = null
+                        onOpenSettings()
+                        true
+                    }
+                    // Select opens the Games screen (Alex, 2026-12-19). Home had no use for it.
+                    event.type == KeyEventType.KeyDown && event.key == Key.ButtonSelect -> {
+                        moving = null
+                        onOpenGames()
+                        true
+                    }
+                    else -> false
                 }
             },
     ) {
         Column(Modifier.fillMaxSize()) {
-            TopBar()
+            TopBar(onGames = { moving = null; onOpenGames() }, onSettings = { moving = null; onOpenSettings() })
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 HomeScreen(

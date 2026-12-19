@@ -31,6 +31,17 @@ object WadInspector {
         return if (type == "IWAD") identify(lumps, name) else null
     }
 
+    /**
+     * True for Doom's shareware doom1.wad: it has the first episode (E1M1) but not the second
+     * (E2M1). Registered and Ultimate Doom have both. Only Doom is asked: the other IWADs
+     * BoomDroid knows have no shareware version that looks like the full game.
+     */
+    fun isShareware(file: File, game: KnownGame): Boolean =
+        game == KnownGame.DOOM && lumpNames(file)?.let { isDoomShareware(it) } == true
+
+    /** [isShareware] from the lump names alone, for tests. */
+    fun isDoomShareware(lumps: Set<String>): Boolean = "E1M1" in lumps && "E2M1" !in lumps
+
     /** The lump names in any WAD, a game (IWAD) or a mod (PWAD), or null if it isn't a WAD. */
     fun lumpNames(file: File): Set<String>? = read(file)?.second
 
