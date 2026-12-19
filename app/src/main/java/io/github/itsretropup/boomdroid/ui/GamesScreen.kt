@@ -264,13 +264,24 @@ private fun GameRow(
  * or the first two letters of a one-word name ("Plutonia" = PL). Punctuation is ignored.
  */
 internal fun initials(title: String): String {
-    val words = title.split(' ', '-', ':', '·').map { w -> w.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+    // Little joining words like "of" and "the" are skipped, so "Dimension of the Past" is DP,
+    // not DOT (which it would share with "Dimension of the Machine").
+    val small = setOf("of", "the", "a", "an", "and")
+    val all = title.split(' ', '-', ':', '·').map { w -> w.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+    val words = all.filter { it.lowercase() !in small }.ifEmpty { all }
     return when {
         words.isEmpty() -> "?"
         words.size == 1 -> words[0].take(2).uppercase()
         else -> words.take(3).joinToString("") { it.take(1) }.uppercase()
     }
 }
+
+/**
+ * A download's size for the detail line, rounded to the nearest MB. Under 1 MB it's shown in KB
+ * instead, so the 676 KB Wolfenstein 3D shareware doesn't say "0 MB".
+ */
+internal fun downloadSize(bytes: Long): String =
+    if (bytes < 1_000_000) "${(bytes + 500) / 1000} KB" else "${(bytes + 500_000) / 1_000_000} MB"
 
 /**
  * The small line under the name. For a game you have: where it is. Otherwise: its tagline, the
@@ -285,7 +296,7 @@ private fun detailLine(row: CatalogRow): String {
         GameSource.BUY -> ""
     }
     val needs = entry.game.requires?.takeIf { row.status == GameStatus.NEEDS_BASE }?.let { " · Needs ${it.title}" } ?: ""
-    GameDownloads.forRow(entry.id)?.let { return "${entry.detail} · Free download, ${it.bytes / 1_000_000} MB" }
+    GameDownloads.forRow(entry.id)?.let { return "${entry.detail} · Free download, ${downloadSize(it.bytes)}" }
     return "Look for ${entry.fileHint}$free$needs"
 }
 
