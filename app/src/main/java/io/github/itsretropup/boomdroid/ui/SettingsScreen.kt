@@ -300,7 +300,8 @@ private fun SettingsList(
             SettingRow(
                 label = "Style",
                 value = if (gameStyle) "Game" else "BoomDroid",
-                detail = "Game: each game's own colours and artwork, from your game files. A to switch",
+                detail = if (gameStyle) "Each game's own colours and artwork, from your game files. A to switch"
+                else "BoomDroid's own dark look in every game. A to switch",
                 requester = null,
                 onFocus = onFocus,
                 onSelect = onGameStyle,

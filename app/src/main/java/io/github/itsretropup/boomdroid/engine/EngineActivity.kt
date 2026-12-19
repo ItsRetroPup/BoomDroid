@@ -21,7 +21,6 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams
 import org.libsdl.app.BoomSDLActivity
 import org.libsdl.app.TouchPad
-import kotlin.system.exitProcess
 
 /**
  * The screen that runs a C game engine. One screen serves every engine: the launcher says
@@ -682,7 +681,11 @@ class EngineActivity : BoomSDLActivity() {
         // C code keeps its global variables for as long as the process lives, and Doom engines
         // assume they start fresh. Ending the engine process when the game closes guarantees
         // the next launch starts clean. Only the ":engine" process ends, not the launcher.
-        if (isFinishing) exitProcess(0)
+        // killProcess rather than exitProcess: exitProcess runs the C libraries' clean-up code on
+        // the way out while Android's drawing thread may still be using it, and once in a few
+        // quits that aborted with "pthread_mutex_lock called on a destroyed mutex" (0.3.0-test10/11,
+        // seen more now the bottom screen redraws every frame). killProcess just ends the process.
+        if (isFinishing) android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     companion object {
