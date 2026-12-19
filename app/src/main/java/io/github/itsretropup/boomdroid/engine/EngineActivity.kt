@@ -513,7 +513,7 @@ class EngineActivity : BoomSDLActivity() {
         override fun run() {
             secondScreen?.takeIf { it.isShowing }?.let { screen ->
                 screen.showStats(readStats(), itemsLabel)
-                if (engine.hasLiveMap) updateWeapons(screen)
+                if (engine.hasWeaponPictures) updateWeapons(screen)
             }
             handler.postDelayed(this, STATS_POLL_MS)
         }
@@ -535,7 +535,8 @@ class EngineActivity : BoomSDLActivity() {
         if (!screen.isShowing) return
         screen.showWeaponPictures(weaponPictures)
         skin?.let { screen.applySkin(it); return }
-        if (skinRequested || !engine.hasLiveMap || !SecondScreenSetting.gameStyle(this)) return
+        // The skin is read from WAD files, so only the Doom family has one so far.
+        if (skinRequested || game?.family != io.github.itsretropup.boomdroid.library.GameFamily.DOOM || !SecondScreenSetting.gameStyle(this)) return
         skinRequested = true
         val args = arguments
         Thread {

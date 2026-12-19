@@ -20,6 +20,7 @@ import io.github.itsretropup.boomdroid.library.KnownGame
  * second); see nativeMapLines and nativePlayerPosition in EngineActivity. Each wall is 5
  * numbers: x1, y1, x2, y2, kind. The kinds, the same list as boomdroid_stats.c:
  *   1 wall   2 floor step   3 ceiling step   4 not seen yet (computer map)   5 teleporter
+ * Raze sends 1 (wall) and 2 (step between rooms); ECWolf sends 1 (wall) and 2 (door).
  *
  * Colours: each game's classic automap colours (Alex's choice S2), see [MapColors].
  *
@@ -143,7 +144,23 @@ class MapView(context: Context, game: KnownGame?) : View(context) {
          * Doom, Doom II, Final Doom, Freedoom, Chex and Hacx: the classic red, brown and yellow
          * lines on black. Heretic and Hexen draw their map on parchment in browns.
          */
-        fun colorsFor(game: KnownGame?): MapColors = when (game) {
+        fun colorsFor(game: KnownGame?): MapColors = when {
+            // Build games: Raze's automap, white walls and red steps between rooms.
+            game?.family == io.github.itsretropup.boomdroid.library.GameFamily.BUILD -> MapColors(
+                background = Color.BLACK, wall = Color.rgb(236, 236, 236), floor = Color.rgb(200, 24, 24),
+                ceiling = Color.rgb(200, 24, 24), unseen = Color.rgb(96, 96, 96), teleport = Color.rgb(200, 24, 24),
+                player = Color.rgb(255, 210, 0),
+            )
+            // Wolfenstein: blue-grey stone outlines on dark blue, doors in yellow (kind 2).
+            game?.family == io.github.itsretropup.boomdroid.library.GameFamily.WOLF -> MapColors(
+                background = Color.rgb(0, 0, 36), wall = Color.rgb(132, 156, 210), floor = Color.rgb(236, 200, 64),
+                ceiling = Color.rgb(236, 200, 64), unseen = Color.rgb(80, 80, 110), teleport = Color.rgb(236, 200, 64),
+                player = Color.WHITE,
+            )
+            else -> colorsForDoom(game)
+        }
+
+        private fun colorsForDoom(game: KnownGame?): MapColors = when (game) {
             KnownGame.HERETIC, KnownGame.HEXEN -> MapColors(
                 background = Color.rgb(210, 186, 140), wall = Color.rgb(75, 50, 16), floor = Color.rgb(140, 100, 55),
                 ceiling = Color.rgb(165, 130, 80), unseen = Color.rgb(160, 150, 130), teleport = Color.rgb(120, 40, 20),

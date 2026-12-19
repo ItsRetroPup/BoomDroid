@@ -72,8 +72,11 @@ enum class Engine(
     val usesOpenAl: Boolean get() = this == UZDOOM || this == RAZE
 
     /**
-     * Can send its map to the bottom screen's Map tab (milestone S2). The Doom engines so far;
-     * Raze and ECWolf come in S3. Quake has no automap, so it never gets one.
+     * Can send its map to the bottom screen's Map tab (milestones S2, S3). Quake has no automap,
+     * so it never gets one: its bottom screen keeps the stats and buttons.
      */
-    val hasLiveMap: Boolean get() = this == CHOCOLATE_DOOM || this == UZDOOM
+    val hasLiveMap: Boolean get() = this != VKQUAKE
+
+    /** Can say which weapons you carry and their pictures' names (the Doom engines). */
+    val hasWeaponPictures: Boolean get() = this == CHOCOLATE_DOOM || this == UZDOOM
 }
