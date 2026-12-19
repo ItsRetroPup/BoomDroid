@@ -44,6 +44,7 @@ import io.github.itsretropup.boomdroid.library.Shortcuts
 import io.github.itsretropup.boomdroid.library.SecondScreenSetting
 import io.github.itsretropup.boomdroid.library.FolderMover
 import io.github.itsretropup.boomdroid.library.SteamGridDb
+import io.github.itsretropup.boomdroid.ui.components.FocusRoom
 import io.github.itsretropup.boomdroid.ui.components.BoomLogo
 import io.github.itsretropup.boomdroid.ui.components.LogoSize
 import io.github.itsretropup.boomdroid.ui.components.BoomText
@@ -97,6 +98,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     var secondScreen by remember {
         mutableStateOf(if (SecondScreenSetting.deviceHasOne(context)) SecondScreenSetting.isOn(context) else null)
     }
+    var gameStyle by remember { mutableStateOf(SecondScreenSetting.gameStyle(context)) }
 
     Box(
         Modifier
@@ -127,6 +129,11 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                             val on = secondScreen != true
                             secondScreen = on
                             SecondScreenSetting.setOn(context, on)
+                        },
+                        gameStyle = gameStyle,
+                        onGameStyle = {
+                            gameStyle = !gameStyle
+                            SecondScreenSetting.setGameStyle(context, gameStyle)
                         },
                         onChangeFolder = { message = null; stage = Stage.Browse() },
                         onChangeCustom = { kind -> message = null; stage = Stage.Browse(kind) },
@@ -235,6 +242,8 @@ private fun SettingsList(
     sounds: Boolean,
     secondScreen: Boolean?,
     onSecondScreen: () -> Unit,
+    gameStyle: Boolean,
+    onGameStyle: () -> Unit,
     onChangeFolder: () -> Unit,
     onChangeCustom: (CustomFolders.Kind) -> Unit,
     onKey: (String) -> Unit,
@@ -246,7 +255,7 @@ private fun SettingsList(
     var focused by remember { mutableStateOf(false) }
     val onFocus = { it: Boolean -> if (it) focused = true }
     // Scrolls, because the list is taller than the screen now. The cursor scrolls it into view.
-    Column(Modifier.width(820.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.width(820.dp).verticalScroll(rememberScrollState()).padding(vertical = FocusRoom), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         BoomText("Settings", size = 38.sp, weight = FontWeight.ExtraBold)
         Heading("Storage")
         SettingRow(
@@ -286,6 +295,16 @@ private fun SettingsList(
                 requester = null,
                 onFocus = onFocus,
                 onSelect = onSecondScreen,
+            )
+            // Alex's choice (2026-12-19): the game's own skin by default, with this switch back.
+            SettingRow(
+                label = "Style",
+                value = if (gameStyle) "Game" else "BoomDroid",
+                detail = if (gameStyle) "Each game's own colours and artwork, from your game files. A to switch"
+                else "BoomDroid's own dark look in every game. A to switch",
+                requester = null,
+                onFocus = onFocus,
+                onSelect = onGameStyle,
             )
         }
         Heading("Box art")

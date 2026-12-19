@@ -23,7 +23,7 @@ import java.util.zip.CRC32
 object BuildGames {
 
     /** One known release of a game: its main file's size in bytes and CRC32. */
-    private data class Release(val size: Long, val crc: Long, val game: KnownGame)
+    private data class Release(val size: Long, val crc: Long, val game: KnownGame, val shareware: Boolean = false)
 
     private val RELEASES = listOf(
         // Duke Nukem 3D: 1.3D, Korean, Atomic, World Tour (two), Plutonium Pak, then the
@@ -34,12 +34,12 @@ object BuildGames {
         Release(44356548, 0x982AFE4A, KnownGame.DUKE3D),
         Release(44486702, 0x89792E05, KnownGame.DUKE3D),
         Release(44348015, 0xF514A6AC, KnownGame.DUKE3D),
-        Release(9690241, 0x02F18900, KnownGame.DUKE3D),
-        Release(10429258, 0xA28AA589, KnownGame.DUKE3D),
-        Release(10442980, 0x912E1E8D, KnownGame.DUKE3D),
-        Release(11035779, 0x983AD923, KnownGame.DUKE3D),
-        Release(10444391, 0xC5F71561, KnownGame.DUKE3D),
-        Release(10628573, 0x73A15EE7, KnownGame.DUKE3D),
+        Release(9690241, 0x02F18900, KnownGame.DUKE3D, shareware = true),
+        Release(10429258, 0xA28AA589, KnownGame.DUKE3D, shareware = true),
+        Release(10442980, 0x912E1E8D, KnownGame.DUKE3D, shareware = true),
+        Release(11035779, 0x983AD923, KnownGame.DUKE3D, shareware = true),
+        Release(10444391, 0xC5F71561, KnownGame.DUKE3D, shareware = true),
+        Release(10628573, 0x73A15EE7, KnownGame.DUKE3D, shareware = true),
         // Duke It Out in D.C.
         Release(7926624, 0xA9242158, KnownGame.DUKE_DC),
         Release(8225517, 0xB79D997F, KnownGame.DUKE_DC),
@@ -67,10 +67,10 @@ object BuildGames {
         Release(47536148, 0xD4A1E153, KnownGame.SHADOW_WARRIOR),
         Release(47536148, 0x3EE68767, KnownGame.SHADOW_WARRIOR),
         Release(47537951, 0x1A8776D2, KnownGame.SHADOW_WARRIOR),
-        Release(25702245, 0xDAA6BECE, KnownGame.SHADOW_WARRIOR),
-        Release(25833456, 0xF21A6B35, KnownGame.SHADOW_WARRIOR),
-        Release(26056769, 0x08A7FA1F, KnownGame.SHADOW_WARRIOR),
-        Release(26056769, 0x4227F535, KnownGame.SHADOW_WARRIOR),
+        Release(25702245, 0xDAA6BECE, KnownGame.SHADOW_WARRIOR, shareware = true),
+        Release(25833456, 0xF21A6B35, KnownGame.SHADOW_WARRIOR, shareware = true),
+        Release(26056769, 0x08A7FA1F, KnownGame.SHADOW_WARRIOR, shareware = true),
+        Release(26056769, 0x4227F535, KnownGame.SHADOW_WARRIOR, shareware = true),
         // Shadow Warrior add-ons
         Release(48698128, 0xA9AAA7B7, KnownGame.SW_WANTON),
         Release(48698128, 0x8B6E8011, KnownGame.SW_WANTON),
@@ -145,8 +145,8 @@ object BuildGames {
             upper == KnownGame.PLATOON_LEADER.fileName
     }
 
-    /** A game [file] was recognised as, and whether that is certain ([exact]: its size and CRC32 match a known release, or it is a marker add-on). */
-    data class Match(val game: KnownGame, val exact: Boolean)
+    /** A game [file] was recognised as, whether that is certain ([exact]: its size and CRC32 match a known release, or it is a marker add-on), and whether it is a shareware or demo release. */
+    data class Match(val game: KnownGame, val exact: Boolean, val shareware: Boolean = false)
 
     /**
      * Which Build game [file] is the main file of, or null. [fileName] is the name to judge it
@@ -176,7 +176,7 @@ object BuildGames {
         val size = file.length()
         if (size in SIZES) {
             val crc = crcOf(file)
-            RELEASES.firstOrNull { it.size == size && it.crc == crc }?.let { return Match(it.game, exact = true) }
+            RELEASES.firstOrNull { it.size == size && it.crc == crc }?.let { return Match(it.game, exact = true, shareware = it.shareware) }
         }
         // A name-only guess needs a plausible size: Steam's Shadow Warrior folder has an 840 KB
         // stuff.dat that is not PowerSlave's 27 MB one. Real main files are all over 1 MB.

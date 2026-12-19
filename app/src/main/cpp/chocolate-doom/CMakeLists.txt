@@ -62,7 +62,9 @@ add_library(chocolate-doom SHARED
     # BoomDroid's own additions: A also fires, Y answers yes (see the file).
     boomdroid_input.c
     # Draws extra-wide (widescreen) WAD pictures instead of quitting (see the file).
-    boomdroid_video.c)
+    boomdroid_video.c
+    # Kills, items, secrets and time for the bottom screen and pause menu (see the file).
+    boomdroid_stats.c)
 
 # Where #include "..." looks: Chocolate Doom's src folder and our generated config.h.
 target_include_directories(chocolate-doom PRIVATE ${S} ${CHOCO_BIN})
@@ -83,4 +85,6 @@ target_link_options(chocolate-doom PRIVATE
     "-Wl,--wrap=SDL_GameControllerGetAxis"
     "-Wl,--wrap=M_Responder"
     # Pictures wider than the screen go through boomdroid_video.c (GitHub issue 34).
-    "-Wl,--wrap=V_DrawPatch")
+    "-Wl,--wrap=V_DrawPatch"
+    # Quitting ends the process with _exit instead of exit (see boomdroid_stats.c, at the end).
+    "-Wl,--wrap=exit")

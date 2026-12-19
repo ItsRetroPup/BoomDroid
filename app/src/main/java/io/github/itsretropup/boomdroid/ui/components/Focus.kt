@@ -77,6 +77,13 @@ fun Modifier.selectable(
  * the item's bounds, so we can draw slightly outside it. [alpha] goes from 0 (hidden) to 1
  * (fully shown); the caller animates it so the outline fades in calmly instead of popping.
  */
+/**
+ * Room to leave inside the edge of a scrolling list, so the outline of its first and last rows
+ * isn't cut off. A scrolling list clips whatever is drawn outside it, and [focusOutline] draws
+ * up to 4 + 3/2 units outside a row: with no room, the last row's outline lost its bottom line.
+ */
+val FocusRoom: Dp = 12.dp
+
 fun Modifier.focusOutline(alpha: Float, corner: Dp, gap: Dp = 4.dp, width: Dp = 3.dp): Modifier =
     drawBehind {
         if (alpha <= 0f) return@drawBehind

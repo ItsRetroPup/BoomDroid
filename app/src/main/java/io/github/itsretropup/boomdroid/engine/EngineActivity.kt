@@ -7,19 +7,21 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Bundle
+import java.io.File
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.system.Os
 import android.util.Log
 import android.view.InputDevice
 import android.view.InputEvent
+import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.LayoutParams
 import org.libsdl.app.BoomSDLActivity
 import org.libsdl.app.TouchPad
-import kotlin.system.exitProcess
 
 /**
  * The screen that runs a C game engine. One screen serves every engine: the launcher says
@@ -144,7 +146,7 @@ class EngineActivity : BoomSDLActivity() {
         // type. Shown in onResume. See SecondScreen.
         secondScreen = SecondScreen(
             this, intent.getStringExtra(EXTRA_TITLE).orEmpty(), intent.getStringExtra(EXTRA_SUBTITLE).orEmpty(),
-            art, engine, Controls.help(engine, game, layout), QuickKeys.forGame(engine, game), typist,
+            art, engine, Controls.help(engine, game, layout), game, QuickKeys.forGame(engine, game), typist,
             onCloseKeyboard = ::closeConsole, onButton = ::dashboardButton,
         )
 
@@ -258,6 +260,8 @@ class EngineActivity : BoomSDLActivity() {
         menuPausedGame = true
         menu.visibility = View.VISIBLE
         menu.opened()
+        // The game is paused now, so one reading of the level stats stays right while the menu is open.
+        menu.showStats(readStats(), itemsLabel)
     }
 
     private fun closeMenu() {
@@ -459,7 +463,178 @@ class EngineActivity : BoomSDLActivity() {
     override fun onResume() {
         super.onResume()
         secondScreen?.show()
+        // A fresh dashboard each time the bottom screen comes back: give it the pictures again.
+        dressDashboard()
+        handler.removeCallbacks(statsPoll)
+        handler.post(statsPoll)
+        mapPollOn = engine.hasLiveMap
+        if (mapPollOn) Choreographer.getInstance().postFrameCallback(mapPoll)
         if (typing && typingKeyboard?.isOpen != true) showTypingKeyboard()
+    }
+
+    // --- Level stats (milestone S1) -----------------------------------------------------------
+
+    /** The numbers the engine fills in (see LevelStats), reused for every reading. */
+    private val statsNumbers = IntArray(7)
+    /** The level's name, asked for only when a new level starts (see [readStats]). */
+    private var levelName: String? = null
+    private var lastSeconds = -1
+
+    /** Wolfenstein 3D counts treasure where the Doom games count items. */
+    private val itemsLabel get() = if (engine == Engine.ECWOLF) "Treasure" else "Items"
+
+    /**
+     * Asks the engine how the level is going. Null when no level is being played (title screen,
+     * end-of-level tally) or the engine library didn't load.
+     */
+    private fun readStats(): LevelStats? {
+        if (mBrokenLibraries) return null
+        val inLevel = try {
+            nativeStats(statsNumbers)
+        } catch (e: UnsatisfiedLinkError) {
+            false  // an engine library without the function: just no stats
+        }
+        if (!inLevel) { lastSeconds = -1; return null }
+        // The name only changes with the level, and the level clock starts again from 0 then.
+        // So the name is asked for once per level, not twice a second.
+        val seconds = statsNumbers[6]
+        if (lastSeconds < 0 || seconds < lastSeconds) {
+            levelName = try { nativeLevelName() } catch (e: UnsatisfiedLinkError) { null }
+            checkWeaponSprites = true
+        }
+        lastSeconds = seconds
+        return LevelStats.from(statsNumbers, levelName)
+    }
+
+    /**
+     * Twice a second, while the game is on screen: fresh stats for the bottom screen. Reading a
+     * few numbers is very cheap, and the dashboard only redraws text that changed.
+     */
+    private val statsPoll = object : Runnable {
+        override fun run() {
+            secondScreen?.takeIf { it.isShowing }?.let { screen ->
+                screen.showStats(readStats(), itemsLabel)
+                if (engine.hasWeaponPictures) updateWeapons(screen)
+            }
+            handler.postDelayed(this, STATS_POLL_MS)
+        }
+    }
+
+    // --- Game skin (milestone S2) --------------------------------------------------------------
+
+    /** The game's skin for the bottom screen, once read (see GameSkin); null until then or if off. */
+    private var skin: GameSkin? = null
+    private var skinRequested = false
+
+    /**
+     * Gives a (fresh) dashboard the weapon pictures and the game skin. The skin is read from the
+     * game's files once, on a background thread, the first time it's needed. Only for the Doom
+     * engines so far, and only if Settings > Second screen > Style is Game.
+     */
+    private fun dressDashboard() {
+        val screen = secondScreen ?: return
+        if (!screen.isShowing) return
+        screen.showWeaponPictures(weaponPictures)
+        skin?.let { screen.applySkin(it); return }
+        // Doom, Build and Wolfenstein games have skins; Quake doesn't yet.
+        // (A local copy: `game` has a getter, so Kotlin can't be sure it stays the same between reads.)
+        val game = game ?: return
+        if (skinRequested || game.family == io.github.itsretropup.boomdroid.library.GameFamily.QUAKE || !SecondScreenSetting.gameStyle(this)) return
+        skinRequested = true
+        val args = arguments
+        Thread {
+            val folder = intent.getStringExtra(EXTRA_GAME_FOLDER)?.let { File(it) }
+            val pk3 = File(filesDir, "ecwolf/ecwolf.pk3")
+            val loaded = runCatching { GameSkin.load(game, io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args), folder, pk3) }.getOrNull()
+            if (loaded != null) handler.post { skin = loaded; secondScreen?.takeIf { it.isShowing }?.applySkin(loaded) }
+        }.start()
+    }
+
+    // --- Weapon pictures (milestone S2) --------------------------------------------------------
+
+    private val weaponNumbers = IntArray(11)
+    /** The sprite names the pictures were last made for, so they're only made again if they change. */
+    private var weaponSpriteNames: List<String>? = null
+    private var weaponPictures: Map<Int, android.graphics.Bitmap> = emptyMap()
+    private var loadingPictures = false
+    /** Set when a new level starts (see [readStats]): time to check the pictures' names again. */
+    private var checkWeaponSprites = true
+
+    /**
+     * Twice a second with the stats: which weapons you carry, for the dashboard's buttons. Once
+     * per level, the names of the weapons' pictures; if they changed (a new game, a mod), the
+     * pictures are read from the game's WAD files on a background thread (it takes a moment).
+     */
+    private fun updateWeapons(screen: SecondScreen) {
+        if (mBrokenLibraries) return
+        try {
+            val inLevel = nativeWeapons(weaponNumbers)
+            screen.showWeapons(if (inLevel) weaponNumbers.copyOf(10) else null, weaponNumbers[10])
+            if (inLevel && checkWeaponSprites && !loadingPictures) {
+                checkWeaponSprites = false
+                val names = nativeWeaponSprites()?.map { it.orEmpty() } ?: return
+                if (names != weaponSpriteNames && !loadingPictures) {
+                    loadingPictures = true
+                    val args = arguments
+                    Thread {
+                        val wads = io.github.itsretropup.boomdroid.library.WadPictures(io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args))
+                        val pictures = names.withIndex().mapNotNull { (slot, name) ->
+                            // Hacx's pistol has no picture of its own either: it gets the drawn pistol too.
+                            val wanted = if (slot == 2 && game == io.github.itsretropup.boomdroid.library.KnownGame.HACX && (name.isEmpty() || name.startsWith("^"))) "^PISG" else name
+                            val pic = wads.weaponPicture(wanted) ?: return@mapNotNull null
+                            slot to android.graphics.Bitmap.createBitmap(pic.pixels, pic.width, pic.height, android.graphics.Bitmap.Config.ARGB_8888)
+                        }.toMap()
+                        handler.post {
+                            weaponSpriteNames = names
+                            weaponPictures = pictures
+                            loadingPictures = false
+                            secondScreen?.showWeaponPictures(pictures)
+                        }
+                    }.start()
+                }
+            }
+        } catch (e: UnsatisfiedLinkError) {
+            // an engine library without the weapon functions: numbers only
+        }
+    }
+
+    // --- Live map (milestone S2) --------------------------------------------------------------
+
+    private val playerPosition = FloatArray(3)
+    /** When the walls were last fetched (0 = fetch them now). */
+    private var wallsAt = 0L
+    private var mapPollOn = false
+
+    /**
+     * Once per screen refresh (about 60 times a second) while the Map tab is on screen: where
+     * you are. Every 2 seconds, the walls too, since the ones you've seen grow as you explore.
+     * Not at all while another tab shows, so the engine isn't asked for nothing.
+     *
+     * Why Choreographer? It's Android's timer for drawing: it calls us just before each new
+     * frame of the screen, so the arrow moves exactly once per frame. A plain 100 ms timer moved
+     * it only 10 times a second, which looked jumpy (Alex, 2026-12-19).
+     */
+    private val mapPoll = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!mapPollOn) return
+            val screen = secondScreen
+            if (screen != null && screen.mapShowing && !mBrokenLibraries) {
+                try {
+                    val inLevel = nativePlayerPosition(playerPosition)
+                    val now = SystemClock.uptimeMillis()
+                    if (!inLevel || now - wallsAt >= WALLS_EVERY_MS) {
+                        screen.showMapLines(if (inLevel) nativeMapLines() else null)
+                        wallsAt = if (inLevel) now else 0L
+                    }
+                    screen.showPlayer(if (inLevel) playerPosition else null)
+                } catch (e: UnsatisfiedLinkError) {
+                    return  // this engine has no map functions: stop asking
+                }
+            } else {
+                wallsAt = 0L  // so the walls are fetched straight away when the Map tab comes back
+            }
+            Choreographer.getInstance().postFrameCallback(this)
+        }
     }
 
     /** A button on the dashboard: a key press in the game, or the console. */
@@ -474,7 +649,7 @@ class EngineActivity : BoomSDLActivity() {
     private fun toggleSecondScreen() {
         val on = !SecondScreenSetting.isOn(this)
         SecondScreenSetting.setOn(this, on)
-        if (on) secondScreen?.show() else secondScreen?.hide()
+        if (on) { secondScreen?.show(); dressDashboard() } else secondScreen?.hide()
         closeMenu()
     }
 
@@ -496,6 +671,9 @@ class EngineActivity : BoomSDLActivity() {
 
     /** Home, the recent-apps button or quitting: clear the bottom screen. */
     override fun onPause() {
+        handler.removeCallbacks(statsPoll)
+        mapPollOn = false
+        Choreographer.getInstance().removeFrameCallback(mapPoll)
         secondScreen?.hide()
         super.onPause()
     }
@@ -511,13 +689,21 @@ class EngineActivity : BoomSDLActivity() {
         // C code keeps its global variables for as long as the process lives, and Doom engines
         // assume they start fresh. Ending the engine process when the game closes guarantees
         // the next launch starts clean. Only the ":engine" process ends, not the launcher.
-        if (isFinishing) exitProcess(0)
+        // killProcess rather than exitProcess: exitProcess runs the C libraries' clean-up code on
+        // the way out while Android's drawing thread may still be using it, and once in a few
+        // quits that aborted with "pthread_mutex_lock called on a destroyed mutex" (0.3.0-test10/11,
+        // seen more now the bottom screen redraws every frame). killProcess just ends the process.
+        if (isFinishing) android.os.Process.killProcess(android.os.Process.myPid())
     }
 
     companion object {
         private const val TAG = "BoomDroidConsole"
         /** How often we ask whether the console is still open. */
         private const val CONSOLE_POLL_MS = 250L
+        /** How often the bottom screen's level stats are read. */
+        private const val STATS_POLL_MS = 500L
+        /** How often the Map tab fetches the walls you've seen. */
+        private const val WALLS_EVERY_MS = 2_000L
         /** If the console hasn't opened this long after pressing its key, stop waiting. */
         private const val CONSOLE_GIVE_UP_MS = 3_000L
         // vkQuake can take about 5 s to start drawing again after the menu closes (Q4 test), and
@@ -538,6 +724,34 @@ class EngineActivity : BoomSDLActivity() {
         @JvmStatic
         private external fun nativeSetAudioPaused(paused: Boolean)
 
+        /**
+         * Fills [out] with the level's 7 stats numbers (see LevelStats) and returns true, or
+         * returns false when no level is being played. Every engine library has it
+         * (boomdroid_stats.c / .cpp).
+         */
+        @JvmStatic
+        private external fun nativeStats(out: IntArray): Boolean
+
+        /** The level's name ("Entryway"), or null. Every engine library has it too. */
+        @JvmStatic
+        private external fun nativeLevelName(): String?
+
+        /** The walls the automap would draw, 5 numbers each (see MapView). Chocolate Doom and UZDoom only so far. */
+        @JvmStatic
+        private external fun nativeMapLines(): FloatArray?
+
+        /** Fills [out] with x, y and facing angle in degrees; false when no level is being played. */
+        @JvmStatic
+        private external fun nativePlayerPosition(out: FloatArray): Boolean
+
+        /** Fills [out] with 11 numbers: slots 0-9 carried (1) or not, then the slot in your hands. */
+        @JvmStatic
+        private external fun nativeWeapons(out: IntArray): Boolean
+
+        /** Each slot's picture name ("SHOTA0"), 10 of them; empty for none. */
+        @JvmStatic
+        private external fun nativeWeaponSprites(): Array<String?>?
+
         /** How long input is ignored after the game screen opens. */
         private const val START_GUARD_MS = 600L
         /** The buttons we tell the game are released once the start-up guard ends. */
@@ -554,6 +768,8 @@ class EngineActivity : BoomSDLActivity() {
         private const val EXTRA_TITLE = "io.github.itsretropup.boomdroid.extra.TITLE"
         private const val EXTRA_SUBTITLE = "io.github.itsretropup.boomdroid.extra.SUBTITLE"
         private const val EXTRA_GAME = "io.github.itsretropup.boomdroid.extra.GAME"
+        /** The game's own folder (Build and Wolfenstein games), for the bottom screen's skin. */
+        private const val EXTRA_GAME_FOLDER = "io.github.itsretropup.boomdroid.extra.GAME_FOLDER"
         private const val EXTRA_ART_FILE = "io.github.itsretropup.boomdroid.extra.ART_FILE"
         private const val EXTRA_ART_ASSET = "io.github.itsretropup.boomdroid.extra.ART_ASSET"
         private const val EXTRA_BUTTONS = "io.github.itsretropup.boomdroid.extra.BUTTONS"
@@ -584,6 +800,7 @@ class EngineActivity : BoomSDLActivity() {
             title: String = "",
             subtitle: String = "",
             game: KnownGame? = null,
+            gameFolder: File? = null,
         ): Intent =
             Intent(context, EngineActivity::class.java)
                 .putExtra(EXTRA_ENGINE, engine.name)
@@ -592,5 +809,6 @@ class EngineActivity : BoomSDLActivity() {
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_SUBTITLE, subtitle)
                 .putExtra(EXTRA_GAME, game?.name)
+                .putExtra(EXTRA_GAME_FOLDER, gameFolder?.absolutePath)
     }
 }

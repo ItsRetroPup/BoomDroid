@@ -3,7 +3,12 @@ package io.github.itsretropup.boomdroid.library
 import java.io.File
 
 /** A game found in the BoomDroid folder: which game, and its file. */
-data class FoundGame(val game: KnownGame, val file: File)
+/**
+ * A game found in iwads/. [shareware] is true for the free first episode of a game that also
+ * has a full version under the same name (Doom's doom1.wad, Duke Nukem 3D's shareware GRP):
+ * they play the same way, but the Games screen lists them as two rows (Alex, 2026-12-19).
+ */
+data class FoundGame(val game: KnownGame, val file: File, val shareware: Boolean = false)
 
 /**
  * The scan that finds your games: everything in iwads/ is opened and identified by
@@ -27,9 +32,14 @@ object Library {
         val found = iwads.listFiles().orEmpty()
             .filter { it.isFile && !it.name.endsWith(".partial") && !it.name.startsWith(".") }
             .sortedBy { it.name.lowercase() }
-            .mapNotNull { file -> runCatching { WadInspector.identify(file) }.getOrNull()?.let { FoundGame(it, file) } }
-        // One card per game: if you have two copies of doom2.wad, the first (by name) wins.
+            .mapNotNull { file ->
+                runCatching { WadInspector.identify(file) }.getOrNull()?.let { FoundGame(it, file, WadInspector.isShareware(file, it)) }
+            }
+        // One card per game: if you have two copies of doom2.wad, the first (by name) wins, and
+        // a full game always wins over its shareware (doom.wad over doom1.wad). sortedBy keeps
+        // the order of equal items, so the name order stays among the rest.
         return (found + findBuildGames(iwads) + findWolfGames(iwads) + findQuakeGames(iwads))
+            .sortedBy { it.shareware }
             .distinctBy { it.game }.sortedBy { it.game.ordinal }
     }
 
@@ -67,9 +77,9 @@ object Library {
         class Hit(val depth: Int, val found: FoundGame, val exact: Boolean)
         val found = files
             .mapNotNull { (depth, file) ->
-                runCatching { BuildGames.match(file, crcOf = crcOf) }.getOrNull()?.let { Hit(depth, FoundGame(it.game, file), it.exact) }
+                runCatching { BuildGames.match(file, crcOf = crcOf) }.getOrNull()?.let { Hit(depth, FoundGame(it.game, file, it.shareware), it.exact) }
             }
-            .sortedWith(compareBy({ !it.exact }, { it.depth }))
+            .sortedWith(compareBy({ !it.exact }, { it.found.shareware }, { it.depth }))
             .map { it.found }
             .distinctBy { it.game }
         val have = found.map { it.game }.toSet()

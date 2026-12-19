@@ -42,7 +42,13 @@ data class FolderCopyProgress(val done: Long, val total: Long, val file: String)
  * half-copied folder.
  */
 @Composable
-fun CopyProgress(progress: FolderCopyProgress, onCancel: () -> Unit) {
+fun CopyProgress(
+    progress: FolderCopyProgress,
+    onCancel: () -> Unit,
+    title: String = "Adding your game folder",
+    waiting: String = "Looking through the folder…",
+    cancelDetail: String = "Stops copying and removes what was copied so far",
+) {
     val cancel = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     Box(
@@ -59,10 +65,10 @@ fun CopyProgress(progress: FolderCopyProgress, onCancel: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Column(Modifier.width(720.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            BoomText("Adding your game folder", size = 40.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            BoomText(title, size = 40.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             val reading = progress.total <= 0
             BoomText(
-                if (reading) "Looking through the folder…" else "${formatSize(progress.done)} of ${formatSize(progress.total)} · ${progress.file}",
+                if (reading) waiting else "${formatSize(progress.done)} of ${formatSize(progress.total)} · ${progress.file}",
                 size = 18.sp, color = BoomColors.TextDim, maxLines = 1,
             )
             // The bar: a track, and a bar on it as wide as the share copied so far.
@@ -72,7 +78,7 @@ fun CopyProgress(progress: FolderCopyProgress, onCancel: () -> Unit) {
             }
             ListRow(
                 title = "Cancel",
-                detail = "Stops copying and removes what was copied so far",
+                detail = cancelDetail,
                 requester = cancel,
                 onFocused = { focused = true },
                 onSelect = onCancel,

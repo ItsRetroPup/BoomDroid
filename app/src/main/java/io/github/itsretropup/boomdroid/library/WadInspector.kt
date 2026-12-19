@@ -31,6 +31,17 @@ object WadInspector {
         return if (type == "IWAD") identify(lumps, name) else null
     }
 
+    /**
+     * True for Doom's shareware doom1.wad: it has the first episode (E1M1) but not the second
+     * (E2M1). Registered and Ultimate Doom have both. Only Doom is asked: the other IWADs
+     * BoomDroid knows have no shareware version that looks like the full game.
+     */
+    fun isShareware(file: File, game: KnownGame): Boolean =
+        game == KnownGame.DOOM && lumpNames(file)?.let { isDoomShareware(it) } == true
+
+    /** [isShareware] from the lump names alone, for tests. */
+    fun isDoomShareware(lumps: Set<String>): Boolean = "E1M1" in lumps && "E2M1" !in lumps
+
     /** The lump names in any WAD, a game (IWAD) or a mod (PWAD), or null if it isn't a WAD. */
     fun lumpNames(file: File): Set<String>? = read(file)?.second
 
@@ -86,6 +97,8 @@ object WadInspector {
             // Chex Quest 1 and 3, by UZDoom's rules (checked before Doom, which also has E1M1).
             has("E1M1", "W94_1", "POSSH0M0") || has("E1M1", "CYCLA1", "FLMBA1") -> KnownGame.CHEX
             has("E1M1") && fileName.contains("chex", ignoreCase = true) -> KnownGame.CHEX
+            // Hacx, by UZDoom's rules: HACX-R in 1.2, HACX-E in the 2.0 preview. Before Doom II (MAP01).
+            has("MAP01", "HACX-R") || has("MAP01", "HACX-E") -> KnownGame.HACX
             has("MAP01", "REDTNT2") -> KnownGame.TNT
             has("MAP01", "CAMO1") -> KnownGame.PLUTONIA
             has("MAP01") -> KnownGame.DOOM2

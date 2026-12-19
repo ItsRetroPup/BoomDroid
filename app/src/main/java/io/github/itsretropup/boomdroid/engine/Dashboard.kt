@@ -31,7 +31,8 @@ import java.util.Date
  *
  * What the Thor's bottom screen shows while you play: a small dashboard in BoomDroid's Big
  * Screen style (dark, rounded panels, white text). At the top, what you're playing (its box art
- * and name) with the clock and the battery. Below, two tabs:
+ * and name) with the clock and the battery. Under that, the level's stats as big numbers in a
+ * row: kills, items, secrets and time (milestone S1, see LevelStats). Below, two tabs:
  *   Buttons   big touch buttons: weapon slots, Quick save, Load, Map, Console, Game menu
  *             (the list is in DashboardButtons.kt)
  *   Controls  the same controller list as the pause menu (Controls.help)
@@ -52,8 +53,12 @@ class Dashboard(
     title: String,
     subtitle: String,
     art: ArtSource?,
-    engine: Engine,
-    controls: List<Pair<String, String>>,
+    private val engine: Engine,
+    private val controls: List<Pair<String, String>>,
+    /** The game, for the map's colours. */
+    game: io.github.itsretropup.boomdroid.library.KnownGame?,
+    /** True when this engine can send its map (milestone S2: the Doom engines). */
+    private val hasMap: Boolean,
     /** A button was touched. */
     private val onButton: (DashboardButtons.Action) -> Unit,
 ) : FrameLayout(context) {
@@ -66,6 +71,28 @@ class Dashboard(
     private val buttonsPage = LinearLayout(context)
     private val controlsPage = LinearLayout(context)
     private val tabs = mutableListOf<TextView>()
+    /** The live map (milestone S2), the first tab when the engine can send one. */
+    private val mapView = MapView(context, game)
+    private val mapPage = FrameLayout(context)
+    /** The tabs' pages, in the same order as their names. */
+    private val pages: List<View> get() = if (hasMap) listOf(mapPage, buttonsPage, controlsPage) else listOf(buttonsPage, controlsPage)
+    /** The level's name above the stats, and the row of big numbers. */
+    private val levelLine = text("", 15f, R.font.inter_semibold, DIM_TEXT).apply { maxLines = 1 }
+    private val statsRow = LinearLayout(context)
+    /** The game's accent colour, or null for BoomDroid's own style (see applySkin). Above init: init uses it. */
+    private var accent: Int? = null
+    private var currentTab = 0
+    /** The colour of the rounded panels: faint white normally, nearly solid dark over a game skin. */
+    private var panel = PANEL
+    /** The big-number views in the row now, one per stat; rebuilt only when the set of stats changes. */
+    private var statCells: List<Pair<String, TextView>> = emptyList()
+    /**
+     * The weapon buttons by their number key (1 to 7, or 0 to 9 in Build games). Declared here,
+     * above init, on purpose: Kotlin sets up properties in the order they're written, and init
+     * fills this map. Written further down, it was still null when init ran, and every game
+     * crashed on start (0.3.0-test9).
+     */
+    private val weaponViews = HashMap<Int, WeaponView>()
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -75,16 +102,22 @@ class Dashboard(
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         content.addView(header(title, subtitle, art))
+        content.addView(levelLine, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = px(18) })
+        content.addView(statsRow, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, px(92)).apply { topMargin = px(8) })
+        showStats(null, "Items")
         content.addView(tabRow(), LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, px(46)).apply { topMargin = px(20) })
 
         buttonsPage.orientation = LinearLayout.VERTICAL
         buildButtons(engine)
         controlsPage.orientation = LinearLayout.VERTICAL
         buildControls(controls)
-        val pages = FrameLayout(context)
-        pages.addView(buttonsPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        pages.addView(controlsPage, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        content.addView(pages, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(18) })
+        // The map gets rounded corners like the other panels: clipToOutline cuts the drawing to them.
+        mapPage.clipToOutline = true
+        mapPage.background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(panel) }
+        mapPage.addView(mapView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val holder = FrameLayout(context)
+        for (page in pages) holder.addView(page, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        content.addView(holder, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { topMargin = px(18) })
         showTab(0)
     }
 
@@ -147,6 +180,184 @@ class Dashboard(
         return "Battery ${level * 100 / scale}%" + if (plugged) " · charging" else ""
     }
 
+    // --- Level stats (milestone S1) ---------------------------------------------------------
+
+    /**
+     * Shows the latest stats, about twice a second while you play (EngineActivity asks the engine).
+     * Only the text of each number changes; the boxes are made again only when the set of stats
+     * changes (a new game, or no level at all), so nothing flickers.
+     */
+    fun showStats(stats: LevelStats?, itemsLabel: String) {
+        if (stats == null) {
+            levelLine.text = "Stats appear here once a level starts"
+            if (statCells.isNotEmpty()) { statsRow.removeAllViews(); statCells = emptyList() }
+            return
+        }
+        levelLine.text = stats.level ?: "This level"
+        val cells = stats.cells(itemsLabel)
+        if (cells.map { it.label } != statCells.map { it.first }) {
+            statsRow.removeAllViews()
+            statCells = cells.map { cell ->
+                val box = LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply { cornerRadius = 14 * u; setColor(panel) }
+                }
+                val number = text(cell.value, 34f, R.font.inter_extrabold, accent ?: Color.WHITE).apply { maxLines = 1 }
+                box.addView(number)
+                box.addView(text(cell.label.uppercase(), 13f, R.font.inter_semibold, DIM_TEXT).apply {
+                    letterSpacing = 0.12f
+                    setPadding(0, px(4), 0, 0)
+                })
+                statsRow.addView(box, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
+                cell.label to number
+            }
+        } else {
+            // Setting the same text again would still make Android measure the view, so skip it.
+            cells.forEachIndexed { i, cell -> statCells[i].second.let { if (it.text != cell.value) it.text = cell.value } }
+        }
+    }
+
+    // --- Game skin (milestone S2) ------------------------------------------------------------
+
+
+    /**
+     * Dresses the dashboard in the game's skin (see GameSkin): its border picture tiled behind
+     * everything, darkened, and its accent colour on the chosen tab and the big stats numbers.
+     */
+    fun applySkin(skin: GameSkin) {
+        accent = skin.accent
+        skin.background?.let { tile ->
+            // Scaled up by a whole number, without smoothing, so the 64-pixel picture keeps its
+            // crisp pixels; then repeated across the screen like the game's border.
+            val k = maxOf(1, Math.round(3 * u))
+            val big = android.graphics.Bitmap.createScaledBitmap(tile, tile.width * k, tile.height * k, false)
+            val tiled = android.graphics.drawable.BitmapDrawable(resources, big).apply {
+                setTileModeXY(android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+            }
+            // Darkened to the same brightness whatever the picture: Blood's light marble needs
+            // much more shade than Doom's dark stone, or the small grey text on it gets hard to read.
+            val shade = android.graphics.drawable.ColorDrawable(Color.argb(shadeFor(tile), 0, 0, 0))
+            content.background = android.graphics.drawable.LayerDrawable(arrayOf(tiled, shade))
+        }
+        // Over the busy game picture, faint panels let the dimmed weapons vanish (Hacx test), so
+        // the panels become nearly solid dark, and everything made with them is made again.
+        if (skin.background != null) {
+            panel = SKIN_PANEL
+            mapPage.background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(panel) }
+            buttonsPage.removeAllViews(); weaponViews.clear(); buildButtons(engine)
+            controlsPage.removeAllViews(); buildControls(controls)
+            showWeaponPictures(lastPictures)
+            showWeapons(carried, lastCurrent)
+            statsRow.removeAllViews(); statCells = emptyList()  // rebuilt by the next showStats
+        }
+        for ((_, number) in statCells) number.setTextColor(skin.accent)
+        showTab(currentTab)
+    }
+
+    /**
+     * How dark (0-255) the black layer over a skin picture must be so the picture ends up about
+     * [SKIN_BRIGHTNESS] bright. The picture's average brightness L, under a layer of darkness a,
+     * shows as L x (1 - a), so a = 1 - target / L. Kept between half and nearly full shade.
+     */
+    private fun shadeFor(tile: android.graphics.Bitmap): Int {
+        val pixels = IntArray(tile.width * tile.height)
+        tile.getPixels(pixels, 0, tile.width, 0, 0, tile.width, tile.height)
+        // Brightness as eyes see it: green counts most, blue least.
+        val average = pixels.map { (0.299 * Color.red(it) + 0.587 * Color.green(it) + 0.114 * Color.blue(it)) / 255.0 }.average()
+        val darkness = if (average <= 0.0) 0.5 else (1.0 - SKIN_BRIGHTNESS / average).coerceIn(0.5, 0.9)
+        return (darkness * 255).toInt()
+    }
+
+    // --- Weapon pictures (milestone S2) ------------------------------------------------------
+
+    /** One weapon button: the button itself, its picture and its number. */
+    private class WeaponView(val root: FrameLayout, val picture: ImageView, val number: TextView, val action: DashboardButtons.Action)
+
+    /** The slots you carry a weapon in, from the last [showWeapons]; null = not known. */
+    private var carried: IntArray? = null
+    private var lastCurrent = -1
+    private var lastPictures: Map<Int, android.graphics.Bitmap> = emptyMap()
+
+    /**
+     * A weapon button: a panel with the weapon's picture in the middle (once [showWeaponPictures]
+     * gives one) and its number key in the corner. Before there's a picture, the number is big.
+     */
+    private fun weaponButton(b: DashboardButtons.Button): WeaponView {
+        val root = FrameLayout(context).apply {
+            isFocusable = false  // nothing on the bottom screen may hold focus
+            background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { cornerRadius = 14 * u; setColor(Color.argb(90, 255, 255, 255)) })
+                addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * u; setColor(panel) })
+            }
+        }
+        val picture = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER; setPadding(px(10), px(14), px(10), px(10)) }
+        val number = text(b.label, 28f, R.font.inter_bold, Color.WHITE).apply { gravity = Gravity.CENTER }
+        root.addView(picture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        root.addView(number, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        val view = WeaponView(root, picture, number, b.action)
+        // A weapon you don't carry does nothing when touched (Alex's choice W1).
+        root.setOnClickListener { if (isCarried(b.label.toInt())) onButton(b.action) }
+        return view
+    }
+
+    private fun isCarried(slot: Int): Boolean = carried?.let { slot in it.indices && it[slot] == 1 } ?: true
+
+    /**
+     * The weapons' own pictures, by number key (see WeaponPictures in EngineActivity). The
+     * pictures are tiny (a shotgun is 63 by 12 pixels), so they're scaled up without smoothing,
+     * which keeps the chunky pixels sharp, as in the game.
+     */
+    fun showWeaponPictures(pictures: Map<Int, android.graphics.Bitmap>) {
+        lastPictures = pictures
+        for ((slot, view) in weaponViews) {
+            val bitmap = pictures[slot]
+            if (bitmap == null) {
+                view.picture.setImageDrawable(null)
+                view.number.apply { setTextSize(TypedValue.COMPLEX_UNIT_PX, 28f * u * TEXT_SCALE); gravity = Gravity.CENTER; setPadding(0, 0, 0, 0) }
+            } else {
+                view.picture.setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, bitmap).apply { paint.isFilterBitmap = false })
+                view.number.apply {
+                    setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f * u * TEXT_SCALE)
+                    gravity = Gravity.TOP or Gravity.START
+                    setPadding(px(10), px(8), 0, 0)
+                }
+            }
+        }
+    }
+
+    /**
+     * Which weapons you carry ([owned]: slots 0 to 9, 1 = carried) and which is in your hands
+     * ([current]). Carried weapons are bright, the rest dimmed; the one in your hands gets a
+     * white outline. Null: no level being played, so every button looks normal.
+     */
+    fun showWeapons(owned: IntArray?, current: Int) {
+        lastCurrent = current
+        carried = owned
+        for ((slot, view) in weaponViews) {
+            val has = isCarried(slot)
+            // Only the picture and number fade: the dark panel behind them stays solid, so the
+            // busy game background doesn't show through (Hacx test).
+            val fade = if (has) 1f else 0.28f
+            view.picture.alpha = fade
+            view.number.alpha = fade
+            val inHands = owned != null && slot == current
+            view.root.foreground = if (inHands) GradientDrawable().apply { cornerRadius = 14 * u; setStroke(px(3), Color.WHITE) } else null
+        }
+    }
+
+    // --- Live map (milestone S2) ------------------------------------------------------------
+
+    /** True while the Map tab is the one showing, so the engine is only asked when it's seen. */
+    val mapShowing: Boolean get() = hasMap && mapPage.visibility == View.VISIBLE
+
+    fun showMapLines(lines: FloatArray?) = mapView.setLines(lines)
+
+    /** Where you are: x, y, angle; or null to clear the arrow (no level). */
+    fun showPlayer(position: FloatArray?) {
+        if (position == null) mapView.clearPlayer() else mapView.setPlayer(position[0], position[1], position[2])
+    }
+
     // --- Building blocks ---------------------------------------------------------------------
 
     /** Box art, the profile's name and game, and on the right the clock and battery. */
@@ -156,7 +367,7 @@ class Dashboard(
             val cover = ImageView(context).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 clipToOutline = true
-                background = GradientDrawable().apply { cornerRadius = 10 * u; setColor(PANEL) }
+                background = GradientDrawable().apply { cornerRadius = 10 * u; setColor(panel) }
             }
             addView(cover, LinearLayout.LayoutParams(px(72), px(108)).apply { marginEnd = px(20) })
             // Reading the picture file is slow work, so it happens off the main thread.
@@ -176,7 +387,8 @@ class Dashboard(
     }
 
     private fun tabRow() = LinearLayout(context).apply {
-        for ((i, name) in listOf("Buttons", "Controls").withIndex()) {
+        val names = if (hasMap) listOf("Map", "Buttons", "Controls") else listOf("Buttons", "Controls")
+        for ((i, name) in names.withIndex()) {
             val tab = text(name, 17f, R.font.inter_semibold, Color.WHITE).apply {
                 gravity = Gravity.CENTER
                 setPadding(px(22), 0, px(22), 0)
@@ -187,22 +399,28 @@ class Dashboard(
         }
     }
 
-    /** The chosen tab is white with dark text, like the launcher's focus look. */
+    /**
+     * The chosen tab is white with dark text, like the launcher's focus look; with a game skin,
+     * it's the game's accent colour with white text.
+     */
     private fun showTab(index: Int) {
+        currentTab = index
+        val skinColor = accent
         tabs.forEachIndexed { i, tab ->
             val on = i == index
-            tab.background = GradientDrawable().apply { cornerRadius = 23 * u; setColor(if (on) Color.WHITE else PANEL) }
-            tab.setTextColor(if (on) DARK_TEXT else Color.WHITE)
+            tab.background = GradientDrawable().apply { cornerRadius = 23 * u; setColor(if (on) skinColor ?: Color.WHITE else panel) }
+            tab.setTextColor(if (on && skinColor == null) DARK_TEXT else Color.WHITE)
         }
-        buttonsPage.visibility = if (index == 0) View.VISIBLE else View.GONE
-        controlsPage.visibility = if (index == 1) View.VISIBLE else View.GONE
+        pages.forEachIndexed { i, page -> page.visibility = if (i == index) View.VISIBLE else View.GONE }
     }
 
     private fun buildButtons(engine: Engine) {
         buttonsPage.addView(text("Weapons", 15f, R.font.inter_semibold, DIM_TEXT).apply { setPadding(px(4), 0, 0, px(8)) })
         val weapons = LinearLayout(context)
         for (b in DashboardButtons.weapons(engine)) {
-            weapons.addView(button(b, 28f), LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
+            val view = weaponButton(b)
+            weaponViews[b.label.toInt()] = view
+            weapons.addView(view.root, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { setMargins(px(5), 0, px(5), 0) })
         }
         buttonsPage.addView(weapons, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         // Five big buttons in two rows: three, then two.
@@ -220,7 +438,7 @@ class Dashboard(
         val panel = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(24), px(18), px(24), px(18))
-            background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(PANEL) }
+            background = GradientDrawable().apply { cornerRadius = 16 * u; setColor(panel) }
         }
         for ((buttonName, meaning) in rows) {
             val row = LinearLayout(context).apply { setPadding(0, px(5), 0, px(5)) }
@@ -236,7 +454,7 @@ class Dashboard(
         gravity = Gravity.CENTER
         background = StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_pressed), GradientDrawable().apply { cornerRadius = 14 * u; setColor(Color.WHITE) })
-            addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * u; setColor(PANEL) })
+            addState(intArrayOf(), GradientDrawable().apply { cornerRadius = 14 * u; setColor(panel) })
         }
         setTextColor(ColorStateList(arrayOf(intArrayOf(android.R.attr.state_pressed), intArrayOf()), intArrayOf(DARK_TEXT, Color.WHITE)))
         isFocusable = false  // nothing on the bottom screen may hold focus
@@ -260,6 +478,9 @@ class Dashboard(
         private const val DIM_ALPHA = 0.3f
         private const val TICK_MS = 15_000L
         private val PANEL = Color.argb(24, 255, 255, 255)
+        private val SKIN_PANEL = Color.argb(225, 16, 14, 14)
+        /** How bright a skin picture ends up after darkening (0 black, 1 white). */
+        private const val SKIN_BRIGHTNESS = 0.09
         private val DIM_TEXT = Color.argb(170, 255, 255, 255)
         private val DARK_TEXT = Color.rgb(17, 19, 24)
     }

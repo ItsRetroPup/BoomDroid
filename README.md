@@ -36,8 +36,15 @@ Pocket, AYN Odin...) should work but haven't been tested yet.
   profile. Select opens BoomDroid's own pause menu in any game: quick save, load a save, the
   console, touch controls, and quit. An on-screen keyboard you drive with the controller
   types console commands and cheats.
-- **AYN Thor second screen.** On the Thor, the bottom screen can show a dashboard and a
-  keyboard while you play (switch it in Settings or the pause menu).
+- **Games screen.** Every game BoomDroid plays in one list (Select on Home, or the Games button):
+  import the games you own, or download the free ones (Freedoom, LibreQuake, Hacx) and the
+  official shareware (Doom, Duke Nukem 3D, Wolfenstein 3D, Quake) with one button. Downloads
+  are checked against a known fingerprint (SHA-256) before anything is added.
+- **AYN Thor second screen.** On the Thor, the bottom screen shows a live map of the level
+  (Doom, Build and Wolfenstein games), kills, items, secrets and time, weapon buttons with each
+  weapon's own picture, and a keyboard when you type. In the Doom games it wears the game's own
+  colours and border art from your files (Settings > Second screen > Style). Switch it on or off
+  in Settings or the pause menu. On one-screen devices the stats show in the pause menu.
 - **Box art.** Use your own image, or add a free [SteamGridDB](https://www.steamgriddb.com/)
   API key and pick covers from inside the app. Without either, a card shows the game's name.
 - **One BoomDroid folder.** The setup wizard asks where it lives (internal storage, SD card or

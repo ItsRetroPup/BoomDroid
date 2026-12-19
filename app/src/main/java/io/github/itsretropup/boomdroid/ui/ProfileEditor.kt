@@ -68,6 +68,7 @@ import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.QuakeGames
 import io.github.itsretropup.boomdroid.library.SteamGridDb
 import io.github.itsretropup.boomdroid.library.formatSize
+import io.github.itsretropup.boomdroid.ui.components.FocusRoom
 import io.github.itsretropup.boomdroid.ui.components.BoxArt
 import io.github.itsretropup.boomdroid.ui.components.BoomText
 import io.github.itsretropup.boomdroid.ui.components.CrumbBar
@@ -119,8 +120,13 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
  * written to its file as soon as you pick it; backing out of a NEW profile deletes it again.
  *
  * @param original the profile being edited, or null for a new one.
- * @param onImport copy a file in from this device (a mod goes into the given game's folder).
- * @param onImportFolder copy a Build game's whole folder in from this device ("Add a game folder").
+ * @param startGame for a new profile made from the Games screen: the game it starts with. The
+ *   wizard then opens on the step after Game, since the game is already chosen (B goes back to it).
+ * @param onImport copy a mod file in from this device, into the given game's mods folder.
+ * @param onOpenGames open the Games screen to add or download a game ("Add or download games").
+ *   B there comes back to this wizard.
+ * @param gamesBefore when back from the Games screen: the games you had before going there, so
+ *   the cursor can land on one you just added (or on the "Add or download games" row again).
  * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
  * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
  * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
@@ -128,13 +134,15 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
 @Composable
 fun ProfileEditor(
     original: Profile?,
+    startGame: KnownGame? = null,
     data: AppData,
     toast: ToastState,
     onSave: (Profile) -> Unit,
     onDuplicate: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
     onImport: (KnownGame) -> Unit,
-    onImportFolder: () -> Unit,
+    onOpenGames: () -> Unit,
+    gamesBefore: Set<KnownGame>? = null,
     refocus: Int,
     onMoveMod: (ModFile, KnownGame) -> Unit,
     onArtChanged: () -> Unit,
@@ -142,13 +150,13 @@ fun ProfileEditor(
 ) {
     var draft by remember {
         mutableStateOf(
-            original ?: (data.games.firstOrNull()?.game ?: KnownGame.DOOM2).let { game ->
+            original ?: (startGame ?: data.games.firstOrNull()?.game ?: KnownGame.DOOM2).let { game ->
                 // UZDoom for the Doom family (the modern choice), Raze for a Build game, ECWolf for Wolfenstein.
                 Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
             },
         )
     }
-    var step by remember { mutableStateOf(EditStep.Game) }
+    var step by remember { mutableStateOf(if (original == null && startGame != null) nextStep(EditStep.Game, startGame) else EditStep.Game) }
     // True while the on-screen keyboard is typing into a box: then every button goes to the box.
     var typing by remember { mutableStateOf(false) }
     // The position in the load order of the mod being moved, or null when none is.
@@ -250,7 +258,7 @@ fun ProfileEditor(
                 // key(step): each step is built fresh, so its cursor starts on its first item.
                 key(step, refocus) {
                     when (step) {
-                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }, onImportFolder = onImportFolder) { chosen ->
+                        EditStep.Game -> GameStep(draft, data, onOpenGames = onOpenGames, gamesBefore = gamesBefore) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
                             // And if the new game can't run on the chosen engine, the first engine that can.
                             draft = if (chosen == draft.game) draft else draft.copy(
@@ -372,12 +380,11 @@ private fun StepPills(current: EditStep, draft: Profile) {
 
 /**
  * Which game this profile plays: one of the games BoomDroid found in iwads/, under a heading for
- * each family ("Doom", "Build"). The cursor starts on the profile's current game. At the end,
- * two rows add more: a game file (Doom's WADs are single files) and a game folder (a Build game
- * is a whole folder of files).
+ * each family ("Doom", "Build"). The cursor starts on the profile's current game. Adding games
+ * happens on the Games screen now (milestone G3), so the last row just opens it.
  */
 @Composable
-private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImportFolder: () -> Unit, onChoose: (KnownGame) -> Unit) {
+private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, gamesBefore: Set<KnownGame>?, onChoose: (KnownGame) -> Unit) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     // The games under their family's heading, in the order of the families. A family nobody has a game of is left out.
@@ -387,7 +394,16 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.games.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D, Quake...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("You don't have any games yet. Add your own, or download a free one, on the Games screen.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+        }
+        // If the profile's game isn't here any more (its file was removed), the cursor starts on
+        // the first row instead, so it never ends up on nothing (a post-beta bug).
+        // Back from the Games screen: a game you just added if there is one, else the Add row
+        // (target null). Otherwise the profile's game, or the first game if that one has gone.
+        val target: KnownGame? = when {
+            gamesBefore != null -> data.games.firstOrNull { it.game !in gamesBefore }?.game
+            data.games.any { it.game == draft.game } -> draft.game
+            else -> groups.firstOrNull()?.second?.first()?.game
         }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
@@ -396,13 +412,15 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
             var index = 0
             for ((_, games) in groups) {
                 index++   // the heading
-                val at = games.indexOfFirst { it.game == draft.game }
+                val at = games.indexOfFirst { it.game == target }
                 // One row above the game, so the first game of a family keeps its heading on screen.
-                if (at >= 0) { listState.scrollToItem(index + at - 1); break }
+                if (at >= 0) { listState.scrollToItem(index + at - 1); return@LaunchedEffect }
                 index += games.size
             }
+            // No game to land on: the Add row, the last item.
+            if (target == null) listState.scrollToItem(index)
         }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 16.dp)) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = FocusRoom, vertical = 16.dp)) {
             for ((family, games) in groups) {
                 item(key = "heading-${family.name}") {
                     BoomText(
@@ -414,30 +432,20 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
                     ListRow(
                         title = found.game.title,
                         detail = "${found.game.kicker} · ${found.file.name}",
-                        requester = if (found.game == draft.game) first else null,
+                        requester = if (found.game == target) first else null,
                         onFocused = { anyFocused = true },
                         onSelect = { onChoose(found.game) },
                     )
                 }
             }
-            item(key = "import") {
+            item(key = "games") {
                 ListRow(
-                    title = "+ Import a game file",
-                    detail = "Doom, Heretic and the like: one WAD file, copied into your BoomDroid folder",
-                    requester = if (data.games.isEmpty()) first else null,
+                    title = "+ Add or download games",
+                    detail = "Import games you own, or download free ones",
+                    requester = if (target == null) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
-                    onSelect = onImport,
-                )
-            }
-            item(key = "import-folder") {
-                ListRow(
-                    title = "+ Add a game folder",
-                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D, Quake and the other non-Doom games: the whole folder from GOG or Steam",
-                    requester = null,
-                    dashed = true,
-                    onFocused = { anyFocused = true },
-                    onSelect = onImportFolder,
+                    onSelect = onOpenGames,
                 )
             }
         }
@@ -536,7 +544,7 @@ private fun ModsStep(
             // Left column: this profile's load order.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("In this profile", "loads top to bottom, lower wins")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     if (draft.mods.isEmpty()) {
                         item { BoomText("No mods: the game as it shipped. Add some from the right.", size = 16.sp, color = BoomColors.TextDim, maxLines = 2) }
                     }
@@ -572,7 +580,7 @@ private fun ModsStep(
             // Right column: everything else for this game.
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("Available for ${draft.game.title}", "A to add")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     itemsIndexed(available, key = { _, it -> it.path }) { index, mod ->
                         val problem = mod.problemWith(draft.engine)
                         ModRow(
@@ -678,7 +686,7 @@ private fun QuakeModsStep(
         Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("Mod", "Quake plays one at a time")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     // "" is no mod: the game as it shipped.
                     itemsIndexed(rows, key = { _, it -> "mod-$it" }) { index, mod ->
                         val picked = draft.quakeMod.equals(mod, ignoreCase = true)
@@ -711,7 +719,7 @@ private fun QuakeModsStep(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ColumnTitle("Start on a map", "optional")
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(8.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(FocusRoom)) {
                     item(key = "start-map") {
                         // A cycles: none, then each map in turn.
                         val order = listOf("") + maps
@@ -813,7 +821,7 @@ private fun OptionsStep(
     var confirmReset by remember { mutableStateOf(false) }
 
     // Scrolls, so the rows below the screen (Duplicate, Delete) come into view when the cursor reaches them.
-    Column(Modifier.width(860.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.width(860.dp).verticalScroll(rememberScrollState()).padding(vertical = FocusRoom), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             BoomText("Options", size = 44.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             NextButton(onNext) { confirmDelete = false }

@@ -81,8 +81,22 @@ import kotlinx.coroutines.withContext
 private sealed class Screen {
     data object Launcher : Screen()
     data object Settings : Screen()
-    /** [profileId] null = a new profile. */
-    data class Editor(val profileId: String?) : Screen()
+    /**
+     * Every game BoomDroid plays, with Download, Import and Remove (milestones G1, G2).
+     * [returnTo]: when opened from the profile wizard's "Add or download games" row, B goes back
+     * to that wizard instead of Home (milestone G3).
+     */
+    data class Games(val returnTo: Editor? = null) : Screen()
+    /**
+     * [profileId] null = a new profile. [startGame]: a new profile made from the Games screen
+     * starts with that game already chosen.
+     */
+    data class Editor(
+        val profileId: String?,
+        val startGame: KnownGame? = null,
+        /** Set when coming back from the Games screen: the games you had before going there. */
+        val gamesBefore: Set<KnownGame>? = null,
+    ) : Screen()
 }
 
 /**
@@ -101,14 +115,18 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     // Set up = a BoomDroid folder is chosen and we may read it. Otherwise: the setup wizard.
     // (If you take file access away later in Android's settings, the wizard comes back.)
     var setUp by remember { mutableStateOf(DataFolder.get(context) != null && StorageAccess.granted(context)) }
+    // A fresh install opens the Games screen right after the setup wizard, so you can add or
+    // download a game before making your first profile (milestone G2). Remembered here, above
+    // the wizard's early return, so it's still known once the wizard has gone.
+    var openGamesFirst by remember { mutableStateOf(false) }
     if (!setUp) {
-        SetupWizard(onDone = { setUp = true })
+        SetupWizard(onDone = { setUp = true; openGamesFirst = true })
         return
     }
     // The folder is kept as state, so changing it in Settings rebuilds everything for the new one.
     var folder by remember { mutableStateOf(DataFolder.get(context)) }
     val here = folder ?: return
-    var screen by remember { mutableStateOf<Screen>(Screen.Launcher) }
+    var screen by remember { mutableStateOf<Screen>(if (openGamesFirst) Screen.Games() else Screen.Launcher) }
     val toast = remember { ToastState() }
     val scope = rememberCoroutineScope()
 
@@ -252,6 +270,62 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         toast.show("Made ${copy.name}")
     }
 
+    /**
+     * Remove on the Games screen: deletes the game's WAD, or its whole folder in iwads/ (see
+     * GameCatalog.removalTarget). Saves and profiles are left alone. Deleting a big folder takes
+     * a moment, so it runs in the background, then everything is scanned again.
+     */
+    fun removeGame(row: io.github.itsretropup.boomdroid.library.CatalogRow) {
+        val file = row.found?.file ?: return
+        val target = io.github.itsretropup.boomdroid.library.GameCatalog.removalTarget(File(here, "iwads"), file) ?: return
+        scope.launch {
+            val gone = withContext(Dispatchers.IO) { target.deleteRecursively() }
+            toast.show(if (gone) "Removed ${row.entry.title}" else "Couldn't remove everything in iwads/${target.name}")
+            scans++
+        }
+    }
+
+    // Download on the Games screen (milestone G2). downloading is the progress panel's state
+    // (null = none running). Cancel sets cancelDownload, which the download checks between blocks.
+    var downloading by remember { mutableStateOf<Pair<String, FolderCopyProgress>?>(null) }
+    val cancelDownload = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+
+    fun startDownload(download: io.github.itsretropup.boomdroid.library.GameDownloads.GameDownload) {
+        if (downloading != null) return
+        cancelDownload.set(false)
+        downloading = download.title to FolderCopyProgress(0, 0, download.title)
+        scope.launch {
+            try {
+                var lastShown = 0L
+                withContext(Dispatchers.IO) {
+                    io.github.itsretropup.boomdroid.library.GameDownloads.downloadAndInstall(
+                        download, here,
+                        onProgress = { done, total ->
+                            // Told after every block; redrawing that often would slow the download down.
+                            val now = System.currentTimeMillis()
+                            if (now - lastShown > 150 || done == total) {
+                                lastShown = now
+                                downloading = download.title to FolderCopyProgress(done, total, download.title)
+                            }
+                        },
+                        cancelled = { cancelDownload.get() },
+                    )
+                }
+                toast.show("Added ${download.title}")
+            } catch (e: io.github.itsretropup.boomdroid.library.Downloader.Cancelled) {
+                toast.show("Cancelled: nothing was added")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                toast.show("Couldn't download ${download.title}: ${e.message}")
+            } finally {
+                downloading = null
+                refocus++
+                scans++
+            }
+        }
+    }
+
     fun deleteProfile(profile: Profile) {
         Art.profileFile(here, profile.id).delete()
         change { it.remove(profile.id) }
@@ -312,13 +386,27 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onEdit = { profile -> menuFor = profile.id },
                     onNewProfile = { screen = Screen.Editor(null) },
                     onOpenSettings = { screen = Screen.Settings },
+                    onOpenGames = { screen = Screen.Games() },
                     onReorder = { ids -> change { it.reordered(ids) } },
                 )
             }
+            is Screen.Games -> key(refocus) { GamesScreen(
+                current,
+                onDownload = { download -> startDownload(download) },
+                onImport = { game ->
+                    // Doom-family games are one WAD file; the rest are whole folders.
+                    if (io.github.itsretropup.boomdroid.library.GameCatalog.importsAsFolder(game)) folderPicker.launch(null)
+                    else importFiles(null)
+                },
+                onMakeProfile = { game -> screen = Screen.Editor(null, startGame = game) },
+                onRemove = { row -> removeGame(row) },
+                onBack = { screen = now.returnTo ?: Screen.Launcher },
+            ) }
             is Screen.Editor -> {
                 val back = { screen = Screen.Launcher }
                 ProfileEditor(
                     original = current.book.profiles.firstOrNull { it.id == now.profileId },
+                    startGame = now.startGame,
                     data = current,
                     toast = toast,
                     onSave = { profile ->
@@ -329,7 +417,10 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onDuplicate = { profile -> duplicateProfile(profile); back() },
                     onDelete = { profile -> deleteProfile(profile); back() },
                     onImport = { game -> importFiles(game) },
-                    onImportFolder = { folderPicker.launch(null) },
+                    onOpenGames = {
+                        screen = Screen.Games(returnTo = now.copy(startGame = null, gamesBefore = current.games.map { it.game }.toSet()))
+                    },
+                    gamesBefore = now.gamesBefore,
                     refocus = refocus,
                     onMoveMod = { mod, game ->
                         scope.launch {
@@ -366,13 +457,20 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
             }
         }
         folderCopy?.let { CopyProgress(it, onCancel = { copyJob?.cancel() }) }
+        downloading?.let { (title, progress) ->
+            CopyProgress(
+                progress, onCancel = { cancelDownload.set(true) },
+                title = "Downloading $title", waiting = "Connecting…",
+                cancelDetail = "Stops the download. Nothing is added",
+            )
+        }
         Toast(toast, Modifier.align(Alignment.BottomCenter).padding(bottom = 72.dp))
     }
 }
 
 /**
  * The home page: background, top bar, your profile cards and the hint bar.
- * Start opens Settings.
+ * Start opens Settings, Select opens Games.
  */
 @Composable
 private fun Launcher(
@@ -383,6 +481,7 @@ private fun Launcher(
     onEdit: (Profile) -> Unit,
     onNewProfile: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenGames: () -> Unit,
     onReorder: (List<String>) -> Unit,
 ) {
     // The profile picked up with Y, while you're moving it along the row.
@@ -399,17 +498,24 @@ private fun Launcher(
             // That's where buttons that work anywhere on the screen belong.
             // Returning true means "handled": the card underneath never sees it.
             .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart) {
-                    moving = null
-                    onOpenSettings()
-                    true
-                } else {
-                    false
+                when {
+                    event.type == KeyEventType.KeyDown && event.key == Key.ButtonStart -> {
+                        moving = null
+                        onOpenSettings()
+                        true
+                    }
+                    // Select opens the Games screen (Alex, 2026-12-19). Home had no use for it.
+                    event.type == KeyEventType.KeyDown && event.key == Key.ButtonSelect -> {
+                        moving = null
+                        onOpenGames()
+                        true
+                    }
+                    else -> false
                 }
             },
     ) {
         Column(Modifier.fillMaxSize()) {
-            TopBar()
+            TopBar(onGames = { moving = null; onOpenGames() }, onSettings = { moving = null; onOpenSettings() })
             Box(Modifier.weight(1f)) {
                 // remember(data): rebuild the covers only when the scan or the profiles change.
                 HomeScreen(

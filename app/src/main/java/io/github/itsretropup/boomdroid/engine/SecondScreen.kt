@@ -40,6 +40,7 @@ class SecondScreen(
     private val art: ArtSource?,
     private val engine: Engine,
     private val controls: List<Pair<String, String>>,
+    private val game: io.github.itsretropup.boomdroid.library.KnownGame?,
     private val quickKeys: List<QuickKeys.QuickKey>,
     private val typist: Typist,
     /** Select on the bottom keyboard: close the keyboard and the console. */
@@ -89,6 +90,24 @@ class SecondScreen(
         return panel.keyboard
     }
 
+    /** New level stats for the dashboard (null: no level being played). */
+    fun showStats(stats: LevelStats?, itemsLabel: String) {
+        window?.dashboard?.showStats(stats, itemsLabel)
+    }
+
+    /** True while the dashboard's Map tab is on screen. */
+    val mapShowing: Boolean get() = window?.dashboard?.mapShowing == true
+
+    fun showMapLines(lines: FloatArray?) { window?.dashboard?.showMapLines(lines) }
+
+    fun showPlayer(position: FloatArray?) { window?.dashboard?.showPlayer(position) }
+
+    fun showWeaponPictures(pictures: Map<Int, android.graphics.Bitmap>) { window?.dashboard?.showWeaponPictures(pictures) }
+
+    fun showWeapons(owned: IntArray?, current: Int) { window?.dashboard?.showWeapons(owned, current) }
+
+    fun applySkin(skin: GameSkin) { window?.dashboard?.applySkin(skin) }
+
     /** Back to the dashboard after typing. */
     fun showDashboard() {
         val panel = window ?: return
@@ -117,7 +136,7 @@ class SecondScreen(
             // Views made with this Presentation's own context get the second screen's size and
             // density, so "u" in Dashboard and OnScreenKeyboard is worked out for that screen.
             val root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
-            val board = Dashboard(context, title, subtitle, art, engine, controls, onButton)
+            val board = Dashboard(context, title, subtitle, art, engine, controls, game, engine.hasLiveMap, onButton)
             val keys = OnScreenKeyboard(context, engine.hasConsole, quickKeys, typist, onCloseKeyboard)
             root.addView(board, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             root.addView(keys, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))

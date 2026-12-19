@@ -58,7 +58,7 @@ object EcWolf {
             skill = skill,
             extra = extraArgs,
         )
-        return EngineActivity.intent(context, Engine.ECWOLF, args, environment(engineDir, configDir), title, subtitle, game)
+        return EngineActivity.intent(context, Engine.ECWOLF, args, environment(engineDir, configDir), title, subtitle, game, gameFolder)
     }
 
     /**
