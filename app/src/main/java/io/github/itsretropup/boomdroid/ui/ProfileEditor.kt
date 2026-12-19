@@ -122,8 +122,9 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
  * @param original the profile being edited, or null for a new one.
  * @param startGame for a new profile made from the Games screen: the game it starts with. The
  *   wizard then opens on the step after Game, since the game is already chosen (B goes back to it).
- * @param onImport copy a file in from this device (a mod goes into the given game's folder).
- * @param onImportFolder copy a Build game's whole folder in from this device ("Add a game folder").
+ * @param onImport copy a mod file in from this device, into the given game's mods folder.
+ * @param onOpenGames open the Games screen to add or download a game ("Add or download games").
+ *   B there comes back to this wizard.
  * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
  * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
  * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
@@ -138,7 +139,7 @@ fun ProfileEditor(
     onDuplicate: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
     onImport: (KnownGame) -> Unit,
-    onImportFolder: () -> Unit,
+    onOpenGames: () -> Unit,
     refocus: Int,
     onMoveMod: (ModFile, KnownGame) -> Unit,
     onArtChanged: () -> Unit,
@@ -254,7 +255,7 @@ fun ProfileEditor(
                 // key(step): each step is built fresh, so its cursor starts on its first item.
                 key(step, refocus) {
                     when (step) {
-                        EditStep.Game -> GameStep(draft, data, onImport = { onImport(draft.game) }, onImportFolder = onImportFolder) { chosen ->
+                        EditStep.Game -> GameStep(draft, data, onOpenGames = onOpenGames) { chosen ->
                             // Mods live in one folder per game, so another game starts with no mods.
                             // And if the new game can't run on the chosen engine, the first engine that can.
                             draft = if (chosen == draft.game) draft else draft.copy(
@@ -376,12 +377,11 @@ private fun StepPills(current: EditStep, draft: Profile) {
 
 /**
  * Which game this profile plays: one of the games BoomDroid found in iwads/, under a heading for
- * each family ("Doom", "Build"). The cursor starts on the profile's current game. At the end,
- * two rows add more: a game file (Doom's WADs are single files) and a game folder (a Build game
- * is a whole folder of files).
+ * each family ("Doom", "Build"). The cursor starts on the profile's current game. Adding games
+ * happens on the Games screen now (milestone G3), so the last row just opens it.
  */
 @Composable
-private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImportFolder: () -> Unit, onChoose: (KnownGame) -> Unit) {
+private fun GameStep(draft: Profile, data: AppData, onOpenGames: () -> Unit, onChoose: (KnownGame) -> Unit) {
     val first = remember { FocusRequester() }
     var anyFocused by remember { mutableStateOf(false) }
     // The games under their family's heading, in the order of the families. A family nobody has a game of is left out.
@@ -391,8 +391,11 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
     Column(Modifier.width(860.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         BoomText("Choose a game", size = 48.sp, weight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         if (data.games.isEmpty()) {
-            BoomText("No game files found yet. Import doom2.wad, or add a game's folder (Blood, Wolfenstein 3D, Quake...) from this device.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
+            BoomText("You don't have any games yet. Add your own, or download a free one, on the Games screen.", size = 17.sp, color = BoomColors.TextDim, maxLines = 2)
         }
+        // If the profile's game isn't here any more (its file was removed), the cursor starts on
+        // the first row instead, so it never ends up on nothing (a post-beta bug).
+        val hasDraftGame = data.games.any { it.game == draft.game }
         // The list only builds the rows on screen, and the cursor can only land on a row that exists.
         // When the profile's game is far down (Wanton Destruction), scroll to it first.
         val listState = rememberLazyListState()
@@ -415,33 +418,24 @@ private fun GameStep(draft: Profile, data: AppData, onImport: () -> Unit, onImpo
                     )
                 }
                 itemsIndexed(games, key = { _, it -> it.game.name }) { _, found ->
+                    val startHere = if (hasDraftGame) found.game == draft.game else found == data.games.firstOrNull { g -> g.game.family == groups.first().first }
                     ListRow(
                         title = found.game.title,
                         detail = "${found.game.kicker} · ${found.file.name}",
-                        requester = if (found.game == draft.game) first else null,
+                        requester = if (startHere) first else null,
                         onFocused = { anyFocused = true },
                         onSelect = { onChoose(found.game) },
                     )
                 }
             }
-            item(key = "import") {
+            item(key = "games") {
                 ListRow(
-                    title = "+ Import a game file",
-                    detail = "Doom, Heretic and the like: one WAD file, copied into your BoomDroid folder",
+                    title = "+ Add or download games",
+                    detail = "Opens the Games screen: import games you own, or download free ones. B brings you back here",
                     requester = if (data.games.isEmpty()) first else null,
                     dashed = true,
                     onFocused = { anyFocused = true },
-                    onSelect = onImport,
-                )
-            }
-            item(key = "import-folder") {
-                ListRow(
-                    title = "+ Add a game folder",
-                    detail = "Duke Nukem 3D, Blood, Wolfenstein 3D, Quake and the other non-Doom games: the whole folder from GOG or Steam",
-                    requester = null,
-                    dashed = true,
-                    onFocused = { anyFocused = true },
-                    onSelect = onImportFolder,
+                    onSelect = onOpenGames,
                 )
             }
         }

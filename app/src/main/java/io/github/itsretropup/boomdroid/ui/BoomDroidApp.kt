@@ -81,8 +81,12 @@ import kotlinx.coroutines.withContext
 private sealed class Screen {
     data object Launcher : Screen()
     data object Settings : Screen()
-    /** Every game BoomDroid plays, with Import and Remove (milestone G1). */
-    data object Games : Screen()
+    /**
+     * Every game BoomDroid plays, with Download, Import and Remove (milestones G1, G2).
+     * [returnTo]: when opened from the profile wizard's "Add or download games" row, B goes back
+     * to that wizard instead of Home (milestone G3).
+     */
+    data class Games(val returnTo: Editor? = null) : Screen()
     /**
      * [profileId] null = a new profile. [startGame]: a new profile made from the Games screen
      * starts with that game already chosen.
@@ -117,7 +121,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     // The folder is kept as state, so changing it in Settings rebuilds everything for the new one.
     var folder by remember { mutableStateOf(DataFolder.get(context)) }
     val here = folder ?: return
-    var screen by remember { mutableStateOf<Screen>(if (openGamesFirst) Screen.Games else Screen.Launcher) }
+    var screen by remember { mutableStateOf<Screen>(if (openGamesFirst) Screen.Games() else Screen.Launcher) }
     val toast = remember { ToastState() }
     val scope = rememberCoroutineScope()
 
@@ -377,11 +381,11 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onEdit = { profile -> menuFor = profile.id },
                     onNewProfile = { screen = Screen.Editor(null) },
                     onOpenSettings = { screen = Screen.Settings },
-                    onOpenGames = { screen = Screen.Games },
+                    onOpenGames = { screen = Screen.Games() },
                     onReorder = { ids -> change { it.reordered(ids) } },
                 )
             }
-            Screen.Games -> key(refocus) { GamesScreen(
+            is Screen.Games -> key(refocus) { GamesScreen(
                 current,
                 onDownload = { download -> startDownload(download) },
                 onImport = { game ->
@@ -391,7 +395,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                 },
                 onMakeProfile = { game -> screen = Screen.Editor(null, startGame = game) },
                 onRemove = { row -> removeGame(row) },
-                onBack = { screen = Screen.Launcher },
+                onBack = { screen = now.returnTo ?: Screen.Launcher },
             ) }
             is Screen.Editor -> {
                 val back = { screen = Screen.Launcher }
@@ -408,7 +412,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     onDuplicate = { profile -> duplicateProfile(profile); back() },
                     onDelete = { profile -> deleteProfile(profile); back() },
                     onImport = { game -> importFiles(game) },
-                    onImportFolder = { folderPicker.launch(null) },
+                    onOpenGames = { screen = Screen.Games(returnTo = now.copy(startGame = null)) },
                     refocus = refocus,
                     onMoveMod = { mod, game ->
                         scope.launch {
