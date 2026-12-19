@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Bundle
+import java.io.File
 import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
@@ -535,12 +536,14 @@ class EngineActivity : BoomSDLActivity() {
         if (!screen.isShowing) return
         screen.showWeaponPictures(weaponPictures)
         skin?.let { screen.applySkin(it); return }
-        // The skin is read from WAD files, so only the Doom family has one so far.
-        if (skinRequested || game?.family != io.github.itsretropup.boomdroid.library.GameFamily.DOOM || !SecondScreenSetting.gameStyle(this)) return
+        // Doom, Build and Wolfenstein games have skins; Quake doesn't yet.
+        if (skinRequested || game == null || game.family == io.github.itsretropup.boomdroid.library.GameFamily.QUAKE || !SecondScreenSetting.gameStyle(this)) return
         skinRequested = true
         val args = arguments
         Thread {
-            val loaded = runCatching { GameSkin.load(game, io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args)) }.getOrNull()
+            val folder = intent.getStringExtra(EXTRA_GAME_FOLDER)?.let { File(it) }
+            val pk3 = File(filesDir, "ecwolf/ecwolf.pk3")
+            val loaded = runCatching { GameSkin.load(game, io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args), folder, pk3) }.getOrNull()
             if (loaded != null) handler.post { skin = loaded; secondScreen?.takeIf { it.isShowing }?.applySkin(loaded) }
         }.start()
     }
@@ -763,6 +766,8 @@ class EngineActivity : BoomSDLActivity() {
         private const val EXTRA_TITLE = "io.github.itsretropup.boomdroid.extra.TITLE"
         private const val EXTRA_SUBTITLE = "io.github.itsretropup.boomdroid.extra.SUBTITLE"
         private const val EXTRA_GAME = "io.github.itsretropup.boomdroid.extra.GAME"
+        /** The game's own folder (Build and Wolfenstein games), for the bottom screen's skin. */
+        private const val EXTRA_GAME_FOLDER = "io.github.itsretropup.boomdroid.extra.GAME_FOLDER"
         private const val EXTRA_ART_FILE = "io.github.itsretropup.boomdroid.extra.ART_FILE"
         private const val EXTRA_ART_ASSET = "io.github.itsretropup.boomdroid.extra.ART_ASSET"
         private const val EXTRA_BUTTONS = "io.github.itsretropup.boomdroid.extra.BUTTONS"
@@ -793,6 +798,7 @@ class EngineActivity : BoomSDLActivity() {
             title: String = "",
             subtitle: String = "",
             game: KnownGame? = null,
+            gameFolder: File? = null,
         ): Intent =
             Intent(context, EngineActivity::class.java)
                 .putExtra(EXTRA_ENGINE, engine.name)
@@ -801,5 +807,6 @@ class EngineActivity : BoomSDLActivity() {
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_SUBTITLE, subtitle)
                 .putExtra(EXTRA_GAME, game?.name)
+                .putExtra(EXTRA_GAME_FOLDER, gameFolder?.absolutePath)
     }
 }

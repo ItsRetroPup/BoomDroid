@@ -75,7 +75,7 @@ object Raze {
             content = CommandLine.razeContent(mods.map { it.absolutePath }, startMap?.absolutePath),
             extra = extraArgs,
         )
-        return EngineActivity.intent(context, Engine.RAZE, args, environment(configDir), title, subtitle, game)
+        return EngineActivity.intent(context, Engine.RAZE, args, environment(configDir), title, subtitle, game, gameFile.parentFile)
     }
 
     /**
