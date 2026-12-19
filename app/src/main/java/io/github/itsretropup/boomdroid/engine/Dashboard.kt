@@ -81,6 +81,13 @@ class Dashboard(
     private val statsRow = LinearLayout(context)
     /** The big-number views in the row now, one per stat; rebuilt only when the set of stats changes. */
     private var statCells: List<Pair<String, TextView>> = emptyList()
+    /**
+     * The weapon buttons by their number key (1 to 7, or 0 to 9 in Build games). Declared here,
+     * above init, on purpose: Kotlin sets up properties in the order they're written, and init
+     * fills this map. Written further down, it was still null when init ran, and every game
+     * crashed on start (0.3.0-test9).
+     */
+    private val weaponViews = HashMap<Int, WeaponView>()
 
     init {
         setBackgroundColor(Color.BLACK)
@@ -211,8 +218,6 @@ class Dashboard(
     /** One weapon button: the button itself, its picture and its number. */
     private class WeaponView(val root: FrameLayout, val picture: ImageView, val number: TextView, val action: DashboardButtons.Action)
 
-    /** The weapon buttons by their number key (1 to 7, or 0 to 9 in Build games). */
-    private val weaponViews = HashMap<Int, WeaponView>()
     /** The slots you carry a weapon in, from the last [showWeapons]; null = not known. */
     private var carried: IntArray? = null
 
