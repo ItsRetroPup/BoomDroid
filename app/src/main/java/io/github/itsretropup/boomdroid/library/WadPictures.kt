@@ -92,6 +92,17 @@ class WadPictures(files: List<File>) {
         return decode(bytes, colours)
     }
 
+    /**
+     * A "flat": a floor or ceiling picture, always 64 by 64, stored as plain palette numbers with
+     * no header. The dashboard tiles the game's border flat as its background (the game skin).
+     */
+    fun flat(name: String): Picture? {
+        val colours = palette ?: return null
+        val bytes = read(name) ?: return null
+        if (bytes.size < 4096) return null
+        return Picture(64, 64, IntArray(4096) { colours[bytes[it].toInt() and 0xFF] })
+    }
+
     companion object {
         /**
          * Doom's picture format: width, height and two offsets (2 bytes each), then where each

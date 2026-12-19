@@ -34,6 +34,21 @@ object SecondScreenSetting {
         f.writeText(if (on) "on" else "off")
     }
 
+    private fun styleFile(context: Context) = File(context.filesDir, "settings/second-screen-style")
+
+    /**
+     * The bottom screen's look (milestone S2): the game's own skin (its colours and its border
+     * picture, read from your game files), unless you switched to BoomDroid's dark style.
+     */
+    fun gameStyle(context: Context): Boolean =
+        runCatching { styleFile(context).readText().trim() != "boomdroid" }.getOrDefault(true)
+
+    fun setGameStyle(context: Context, on: Boolean) {
+        val f = styleFile(context)
+        f.parentFile?.mkdirs()
+        f.writeText(if (on) "game" else "boomdroid")
+    }
+
     /**
      * The second display, if this device has one: any display that isn't the main one (id 0)
      * and isn't "private" (private displays belong to other apps, like a casting session).

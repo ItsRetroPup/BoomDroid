@@ -98,6 +98,7 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
     var secondScreen by remember {
         mutableStateOf(if (SecondScreenSetting.deviceHasOne(context)) SecondScreenSetting.isOn(context) else null)
     }
+    var gameStyle by remember { mutableStateOf(SecondScreenSetting.gameStyle(context)) }
 
     Box(
         Modifier
@@ -128,6 +129,11 @@ fun SettingsScreen(onFolderChanged: (File) -> Unit, onClose: () -> Unit) {
                             val on = secondScreen != true
                             secondScreen = on
                             SecondScreenSetting.setOn(context, on)
+                        },
+                        gameStyle = gameStyle,
+                        onGameStyle = {
+                            gameStyle = !gameStyle
+                            SecondScreenSetting.setGameStyle(context, gameStyle)
                         },
                         onChangeFolder = { message = null; stage = Stage.Browse() },
                         onChangeCustom = { kind -> message = null; stage = Stage.Browse(kind) },
@@ -236,6 +242,8 @@ private fun SettingsList(
     sounds: Boolean,
     secondScreen: Boolean?,
     onSecondScreen: () -> Unit,
+    gameStyle: Boolean,
+    onGameStyle: () -> Unit,
     onChangeFolder: () -> Unit,
     onChangeCustom: (CustomFolders.Kind) -> Unit,
     onKey: (String) -> Unit,
@@ -287,6 +295,15 @@ private fun SettingsList(
                 requester = null,
                 onFocus = onFocus,
                 onSelect = onSecondScreen,
+            )
+            // Alex's choice (2026-12-19): the game's own skin by default, with this switch back.
+            SettingRow(
+                label = "Style",
+                value = if (gameStyle) "Game" else "BoomDroid",
+                detail = "Game: each game's own colours and artwork, from your game files. A to switch",
+                requester = null,
+                onFocus = onFocus,
+                onSelect = onGameStyle,
             )
         }
         Heading("Box art")

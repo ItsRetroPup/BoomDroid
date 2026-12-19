@@ -464,7 +464,7 @@ class EngineActivity : BoomSDLActivity() {
         super.onResume()
         secondScreen?.show()
         // A fresh dashboard each time the bottom screen comes back: give it the pictures again.
-        secondScreen?.showWeaponPictures(weaponPictures)
+        dressDashboard()
         handler.removeCallbacks(statsPoll)
         handler.post(statsPoll)
         mapPollOn = engine.hasLiveMap
@@ -518,6 +518,31 @@ class EngineActivity : BoomSDLActivity() {
             }
             handler.postDelayed(this, STATS_POLL_MS)
         }
+    }
+
+    // --- Game skin (milestone S2) --------------------------------------------------------------
+
+    /** The game's skin for the bottom screen, once read (see GameSkin); null until then or if off. */
+    private var skin: GameSkin? = null
+    private var skinRequested = false
+
+    /**
+     * Gives a (fresh) dashboard the weapon pictures and the game skin. The skin is read from the
+     * game's files once, on a background thread, the first time it's needed. Only for the Doom
+     * engines so far, and only if Settings > Second screen > Style is Game.
+     */
+    private fun dressDashboard() {
+        val screen = secondScreen ?: return
+        if (!screen.isShowing) return
+        screen.showWeaponPictures(weaponPictures)
+        skin?.let { screen.applySkin(it); return }
+        if (skinRequested || !engine.hasLiveMap || !SecondScreenSetting.gameStyle(this)) return
+        skinRequested = true
+        val args = arguments
+        Thread {
+            val loaded = runCatching { GameSkin.load(game, io.github.itsretropup.boomdroid.library.WadPictures.filesFromArgs(args)) }.getOrNull()
+            if (loaded != null) handler.post { skin = loaded; secondScreen?.takeIf { it.isShowing }?.applySkin(loaded) }
+        }.start()
     }
 
     // --- Weapon pictures (milestone S2) --------------------------------------------------------
@@ -617,7 +642,7 @@ class EngineActivity : BoomSDLActivity() {
     private fun toggleSecondScreen() {
         val on = !SecondScreenSetting.isOn(this)
         SecondScreenSetting.setOn(this, on)
-        if (on) secondScreen?.apply { show(); showWeaponPictures(weaponPictures) } else secondScreen?.hide()
+        if (on) { secondScreen?.show(); dressDashboard() } else secondScreen?.hide()
         closeMenu()
     }
 

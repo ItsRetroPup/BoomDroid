@@ -79,6 +79,9 @@ class Dashboard(
     /** The level's name above the stats, and the row of big numbers. */
     private val levelLine = text("", 15f, R.font.inter_semibold, DIM_TEXT).apply { maxLines = 1 }
     private val statsRow = LinearLayout(context)
+    /** The game's accent colour, or null for BoomDroid's own style (see applySkin). Above init: init uses it. */
+    private var accent: Int? = null
+    private var currentTab = 0
     /** The big-number views in the row now, one per stat; rebuilt only when the set of stats changes. */
     private var statCells: List<Pair<String, TextView>> = emptyList()
     /**
@@ -198,7 +201,7 @@ class Dashboard(
                     gravity = Gravity.CENTER
                     background = GradientDrawable().apply { cornerRadius = 14 * u; setColor(PANEL) }
                 }
-                val number = text(cell.value, 34f, R.font.inter_extrabold, Color.WHITE).apply { maxLines = 1 }
+                val number = text(cell.value, 34f, R.font.inter_extrabold, accent ?: Color.WHITE).apply { maxLines = 1 }
                 box.addView(number)
                 box.addView(text(cell.label.uppercase(), 13f, R.font.inter_semibold, DIM_TEXT).apply {
                     letterSpacing = 0.12f
@@ -211,6 +214,30 @@ class Dashboard(
             // Setting the same text again would still make Android measure the view, so skip it.
             cells.forEachIndexed { i, cell -> statCells[i].second.let { if (it.text != cell.value) it.text = cell.value } }
         }
+    }
+
+    // --- Game skin (milestone S2) ------------------------------------------------------------
+
+
+    /**
+     * Dresses the dashboard in the game's skin (see GameSkin): its border picture tiled behind
+     * everything, darkened, and its accent colour on the chosen tab and the big stats numbers.
+     */
+    fun applySkin(skin: GameSkin) {
+        accent = skin.accent
+        skin.background?.let { tile ->
+            // Scaled up by a whole number, without smoothing, so the 64-pixel picture keeps its
+            // crisp pixels; then repeated across the screen like the game's border.
+            val k = maxOf(1, Math.round(3 * u))
+            val big = android.graphics.Bitmap.createScaledBitmap(tile, tile.width * k, tile.height * k, false)
+            val tiled = android.graphics.drawable.BitmapDrawable(resources, big).apply {
+                setTileModeXY(android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT)
+            }
+            val shade = android.graphics.drawable.ColorDrawable(Color.argb(175, 0, 0, 0))
+            content.background = android.graphics.drawable.LayerDrawable(arrayOf(tiled, shade))
+        }
+        for ((_, number) in statCells) number.setTextColor(skin.accent)
+        showTab(currentTab)
     }
 
     // --- Weapon pictures (milestone S2) ------------------------------------------------------
@@ -335,12 +362,17 @@ class Dashboard(
         }
     }
 
-    /** The chosen tab is white with dark text, like the launcher's focus look. */
+    /**
+     * The chosen tab is white with dark text, like the launcher's focus look; with a game skin,
+     * it's the game's accent colour with white text.
+     */
     private fun showTab(index: Int) {
+        currentTab = index
+        val skinColor = accent
         tabs.forEachIndexed { i, tab ->
             val on = i == index
-            tab.background = GradientDrawable().apply { cornerRadius = 23 * u; setColor(if (on) Color.WHITE else PANEL) }
-            tab.setTextColor(if (on) DARK_TEXT else Color.WHITE)
+            tab.background = GradientDrawable().apply { cornerRadius = 23 * u; setColor(if (on) skinColor ?: Color.WHITE else PANEL) }
+            tab.setTextColor(if (on && skinColor == null) DARK_TEXT else Color.WHITE)
         }
         pages.forEachIndexed { i, page -> page.visibility = if (i == index) View.VISIBLE else View.GONE }
     }

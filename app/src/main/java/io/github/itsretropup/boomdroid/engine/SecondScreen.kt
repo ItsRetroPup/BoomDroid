@@ -106,6 +106,8 @@ class SecondScreen(
 
     fun showWeapons(owned: IntArray?, current: Int) { window?.dashboard?.showWeapons(owned, current) }
 
+    fun applySkin(skin: GameSkin) { window?.dashboard?.applySkin(skin) }
+
     /** Back to the dashboard after typing. */
     fun showDashboard() {
         val panel = window ?: return
