@@ -56,11 +56,33 @@ class MapView(context: Context, game: KnownGame?) : View(context) {
         invalidate()
     }
 
-    /** Where you are now. Only redraws if you moved or turned. */
+    // Where the engine says you are (the target), and where the arrow is drawn (shown).
+    private var targetX = 0f
+    private var targetY = 0f
+    private var targetAngle = 90f
+
+    /**
+     * Where you are now. The game only moves you 35 times a second, but the screen draws 60
+     * times, so jumping straight there would make the arrow step unevenly. Instead each frame
+     * the arrow goes most of the way from where it's drawn to where you are ([SMOOTHING]), which
+     * spreads each step over a couple of frames. A big jump (a teleporter, a new level) snaps.
+     */
     fun setPlayer(px: Float, py: Float, facing: Float) {
-        if (hasPlayer && px == x && py == y && facing == angle) return
-        x = px; y = py; angle = facing; hasPlayer = true
+        targetX = px; targetY = py; targetAngle = facing
+        if (!hasPlayer || kotlin.math.abs(px - x) + kotlin.math.abs(py - y) > SNAP_DISTANCE) {
+            x = px; y = py; angle = facing; hasPlayer = true
+        }
         invalidate()
+    }
+
+    /** Moves the drawn arrow part of the way to the target. True if it's still on its way. */
+    private fun easeTowardTarget(): Boolean {
+        x += (targetX - x) * SMOOTHING
+        y += (targetY - y) * SMOOTHING
+        // Angles wrap round: from 350° to 10° is a 20° turn, not 340° the other way.
+        val turn = ((targetAngle - angle) % 360f + 540f) % 360f - 180f
+        angle += turn * SMOOTHING
+        return kotlin.math.abs(targetX - x) + kotlin.math.abs(targetY - y) > 0.05f || kotlin.math.abs(turn) > 0.1f
     }
 
     fun clearPlayer() {
@@ -75,6 +97,7 @@ class MapView(context: Context, game: KnownGame?) : View(context) {
             canvas.drawText("The map appears once a level starts", width / 2f, height / 2f, hintPaint)
             return
         }
+        if (easeTowardTarget()) postInvalidateOnAnimation()  // keep gliding next frame
         val cx = width / 2f
         val cy = height / 2f
         // Map to screen: you in the middle; map y grows north but screen y grows down, hence the minus.
@@ -111,6 +134,11 @@ class MapView(context: Context, game: KnownGame?) : View(context) {
     }
 
     companion object {
+        /** The share of the way the arrow moves each frame (see setPlayer). */
+        private const val SMOOTHING = 0.6f
+        /** Further than this in one go (map units) is a teleport: no gliding. */
+        private const val SNAP_DISTANCE = 256f
+
         /**
          * Doom, Doom II, Final Doom, Freedoom, Chex and Hacx: the classic red, brown and yellow
          * lines on black. Heretic and Hexen draw their map on parchment in browns.

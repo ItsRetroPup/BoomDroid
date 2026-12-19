@@ -7,12 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.hardware.input.InputManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.system.Os
 import android.util.Log
 import android.view.InputDevice
 import android.view.InputEvent
+import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -463,8 +465,8 @@ class EngineActivity : BoomSDLActivity() {
         secondScreen?.show()
         handler.removeCallbacks(statsPoll)
         handler.post(statsPoll)
-        handler.removeCallbacks(mapPoll)
-        if (engine.hasLiveMap) handler.post(mapPoll)
+        mapPollOn = engine.hasLiveMap
+        if (mapPollOn) Choreographer.getInstance().postFrameCallback(mapPoll)
         if (typing && typingKeyboard?.isOpen != true) showTypingKeyboard()
     }
 
@@ -515,29 +517,39 @@ class EngineActivity : BoomSDLActivity() {
     // --- Live map (milestone S2) --------------------------------------------------------------
 
     private val playerPosition = FloatArray(3)
-    private var mapPolls = 0
+    /** When the walls were last fetched (0 = fetch them now). */
+    private var wallsAt = 0L
+    private var mapPollOn = false
 
     /**
-     * 10 times a second while the Map tab is on screen: where you are. Every 20th time (2 s),
-     * the walls too, since the ones you've seen grow as you explore. Not at all while another
-     * tab shows, so the engine isn't asked for nothing.
+     * Once per screen refresh (about 60 times a second) while the Map tab is on screen: where
+     * you are. Every 2 seconds, the walls too, since the ones you've seen grow as you explore.
+     * Not at all while another tab shows, so the engine isn't asked for nothing.
+     *
+     * Why Choreographer? It's Android's timer for drawing: it calls us just before each new
+     * frame of the screen, so the arrow moves exactly once per frame. A plain 100 ms timer moved
+     * it only 10 times a second, which looked jumpy (Alex, 2026-12-19).
      */
-    private val mapPoll = object : Runnable {
-        override fun run() {
+    private val mapPoll = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!mapPollOn) return
             val screen = secondScreen
             if (screen != null && screen.mapShowing && !mBrokenLibraries) {
                 try {
                     val inLevel = nativePlayerPosition(playerPosition)
-                    if (mapPolls % 20 == 0 || !inLevel) screen.showMapLines(if (inLevel) nativeMapLines() else null)
+                    val now = SystemClock.uptimeMillis()
+                    if (!inLevel || now - wallsAt >= WALLS_EVERY_MS) {
+                        screen.showMapLines(if (inLevel) nativeMapLines() else null)
+                        wallsAt = if (inLevel) now else 0L
+                    }
                     screen.showPlayer(if (inLevel) playerPosition else null)
-                    mapPolls++
                 } catch (e: UnsatisfiedLinkError) {
                     return  // this engine has no map functions: stop asking
                 }
             } else {
-                mapPolls = 0  // so the walls are fetched straight away when the Map tab comes back
+                wallsAt = 0L  // so the walls are fetched straight away when the Map tab comes back
             }
-            handler.postDelayed(this, MAP_POLL_MS)
+            Choreographer.getInstance().postFrameCallback(this)
         }
     }
 
@@ -576,7 +588,8 @@ class EngineActivity : BoomSDLActivity() {
     /** Home, the recent-apps button or quitting: clear the bottom screen. */
     override fun onPause() {
         handler.removeCallbacks(statsPoll)
-        handler.removeCallbacks(mapPoll)
+        mapPollOn = false
+        Choreographer.getInstance().removeFrameCallback(mapPoll)
         secondScreen?.hide()
         super.onPause()
     }
@@ -601,8 +614,8 @@ class EngineActivity : BoomSDLActivity() {
         private const val CONSOLE_POLL_MS = 250L
         /** How often the bottom screen's level stats are read. */
         private const val STATS_POLL_MS = 500L
-        /** How often the Map tab asks where you are. */
-        private const val MAP_POLL_MS = 100L
+        /** How often the Map tab fetches the walls you've seen. */
+        private const val WALLS_EVERY_MS = 2_000L
         /** If the console hasn't opened this long after pressing its key, stop waiting. */
         private const val CONSOLE_GIVE_UP_MS = 3_000L
         // vkQuake can take about 5 s to start drawing again after the menu closes (Q4 test), and
