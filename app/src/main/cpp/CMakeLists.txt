@@ -8,6 +8,7 @@
 #   libSDL2_mixer.so     mixes sound effects and music for SDL
 #   libSDL2_net.so       networking for SDL (Chocolate Doom needs it for multiplayer)
 #   libchocolate-doom.so the Chocolate Doom engine itself
+#   libcrispy-doom.so    the Crispy Doom engine (only one engine is ever loaded at a time)
 
 cmake_minimum_required(VERSION 3.22.1)
 project(BoomDroidNative C)
@@ -54,3 +55,7 @@ add_subdirectory(${THIRD_PARTY}/SDL_net ${CMAKE_BINARY_DIR}/SDL_net)
 # Our own recipe for building Chocolate Doom as a library (see that folder's
 # CMakeLists.txt for why we don't use Chocolate Doom's own one).
 add_subdirectory(chocolate-doom)
+
+# --- Crispy Doom ------------------------------------------------------------
+# Chocolate Doom's livelier sibling, built the same way into a library of its own.
+add_subdirectory(crispy-doom)

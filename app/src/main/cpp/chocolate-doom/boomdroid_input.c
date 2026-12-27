@@ -1,5 +1,6 @@
 /*
- * boomdroid_input.c: BoomDroid's controller tweaks for Chocolate Doom.
+ * boomdroid_input.c: BoomDroid's controller tweaks for Chocolate Doom and Crispy Doom.
+ * (Crispy Doom is built on Chocolate Doom, so what this file says about one is true of both.)
  *   1. In the game's menus, A confirms and B goes back, whatever the profile's layout.
  *   2. Y answers "yes" to the game's Y/N questions (like "quit to DOS? press y").
  *   3. BoomDroid's "Quit to Home" quits straight away, saving settings.

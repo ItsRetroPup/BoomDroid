@@ -145,6 +145,18 @@ class ButtonMapTest {
         assertEquals("-1", ButtonMap.chocolateSettings(cleared).second["joyb_toggle_automap"])
     }
 
+    /** Crispy Doom reads Chocolate Doom's settings plus joyb_jump, which Chocolate Doom must not get. */
+    @Test
+    fun onlyCrispyDoomGetsAJumpButton() {
+        val crispy = ButtonMap.chocolateSettings(ButtonMap.effective(Engine.CRISPY_DOOM, true, emptyMap())).second
+        assertEquals("7", crispy["joyb_jump"])
+        assertEquals("2", crispy["joystick_physical_button7"])  // jump = X
+        val chocolate = ButtonMap.chocolateSettings(ButtonMap.effective(Engine.CHOCOLATE_DOOM, true, emptyMap())).second
+        assertFalse("joyb_jump" in chocolate)
+        assertTrue(ButtonMap.note(Engine.CRISPY_DOOM, PadAction.JUMP) != null)
+        assertNull(ButtonMap.note(Engine.UZDOOM, PadAction.JUMP))
+    }
+
     @Test
     fun aLayoutSurvivesTheTripToTheGameScreen() {
         val layout = ButtonMap.effective(Engine.RAZE, false, mapOf("JUMP" to ""))

@@ -52,6 +52,8 @@ class EngineActivity : BoomSDLActivity() {
      */
     override fun getLibraries(): Array<String> = when (engine) {
         Engine.CHOCOLATE_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "chocolate-doom")
+        // Crispy Doom is built on Chocolate Doom, so it needs the same three SDL libraries.
+        Engine.CRISPY_DOOM -> arrayOf("SDL2", "SDL2_mixer", "SDL2_net", "crispy-doom")
         // UZDoom is one big libuzdoom.so from the uzdoom module, with its own sound code.
         Engine.UZDOOM -> arrayOf("SDL2", "uzdoom")
         // Raze is libraze.so from the raze module. It shares SDL2 with the other engines.

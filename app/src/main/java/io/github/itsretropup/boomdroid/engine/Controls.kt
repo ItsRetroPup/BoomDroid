@@ -54,7 +54,9 @@ object Controls {
         }
         add("Left stick" to "Move")
         // Chocolate Doom is the 1993 game: no looking up or down.
-        add("Right stick" to if (engine == Engine.CHOCOLATE_DOOM || engine == Engine.ECWOLF) "Turn" else "Turn and look")
+        // Crispy Doom is the same until you allow free look in its Crispness menu.
+        val turnOnly = engine == Engine.CHOCOLATE_DOOM || engine == Engine.CRISPY_DOOM || engine == Engine.ECWOLF
+        add("Right stick" to if (turnOnly) "Turn" else "Turn and look")
         add("Start" to "Game menu")
         add("Select" to "This menu")
     }

@@ -24,6 +24,14 @@ enum class Engine(
         bestFor = "Best for: vanilla map packs, speedruns, nostalgia",
     ),
 
+    /** Chocolate Doom with modern comforts: widescreen, sharper picture, smooth motion, no 1993 limits. */
+    CRISPY_DOOM(
+        "Crispy Doom", "crispy-doom",
+        pitch = "The 1993 game in widescreen, with a sharper picture and smooth motion.",
+        loads = "Loads: classic WAD maps and DeHackEd patches",
+        bestFor = "Best for: the original feel on a modern screen, big classic maps",
+    ),
+
     /** Modern renderer, mouse-look, jumping, PK3 mods. */
     UZDOOM(
         "UZDoom", "uzdoom",
@@ -59,7 +67,7 @@ enum class Engine(
 
     /**
      * Whether the engine has a console you can type commands into. UZDoom and Raze do (the
-     * Console button opens it); Chocolate Doom and ECWolf don't, like the original games.
+     * Console button opens it); Chocolate Doom, Crispy Doom and ECWolf don't, like the original games.
      * BoomDroid only asks the C code "is the console open?" when this is true.
      */
     val hasConsole: Boolean get() = this == UZDOOM || this == RAZE || this == VKQUAKE
@@ -78,5 +86,5 @@ enum class Engine(
     val hasLiveMap: Boolean get() = this != VKQUAKE
 
     /** Can say which weapons you carry and their pictures' names (the Doom engines). */
-    val hasWeaponPictures: Boolean get() = this == CHOCOLATE_DOOM || this == UZDOOM
+    val hasWeaponPictures: Boolean get() = this == CHOCOLATE_DOOM || this == CRISPY_DOOM || this == UZDOOM
 }

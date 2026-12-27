@@ -6,6 +6,8 @@
  * its end-of-level screen, in plain global variables (doomstat.h). This file copies them into a
  * small array for Kotlin, a few times a second.
  *
+ * Crispy Doom is built on Chocolate Doom and keeps these names, so it uses this file too.
+ *
  * Every engine library has the same two functions (UZDoom, Raze, ECWolf and vkQuake have their
  * own boomdroid_stats file), so Kotlin asks the same way whatever is running. Only one engine's
  * library is ever loaded in the game process, so the names never clash.

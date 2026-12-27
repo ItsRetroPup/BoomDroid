@@ -31,11 +31,11 @@ enum class KnownGame(
     /** Its own folder inside mods/ ("doom2" = mods/doom2). */
     val folder: String,
     /**
-     * The engines that can run it, best first. Chocolate Doom only plays the Doom family (Doom,
-     * Doom II, Final Doom); Heretic, Hexen, Strife and Chex Quest need UZDoom; the Build games
+     * The engines that can run it, best first. Chocolate Doom and Crispy Doom only play Doom,
+     * Doom II and Final Doom; Heretic, Hexen, Strife and Chex Quest need UZDoom; the Build games
      * (Duke Nukem 3D, Blood...) need Raze.
      */
-    val engines: List<Engine> = listOf(Engine.CHOCOLATE_DOOM, Engine.UZDOOM),
+    val engines: List<Engine> = listOf(Engine.CHOCOLATE_DOOM, Engine.CRISPY_DOOM, Engine.UZDOOM),
 ) {
     DOOM("Doom", "Knee-deep in the dead", "doom.wad", "doom"),
     DOOM2("Doom II", "Hell on Earth", "doom2.wad", "doom2"),

@@ -4,6 +4,7 @@ GAME ENGINES
 - Raze 1.11.0 (Build engine games): the non-Build parts are GPLv2. The Build engine code inside Raze is covered by the Build licence (BUILDLIC.TXT, included): it may be used and distributed free of charge only. That is why BoomDroid must stay free.
 - UZDoom: GPLv3.
 - Chocolate Doom: GPLv2 or later.
+- Crispy Doom 7.2.0 (based on Chocolate Doom): GPLv2 or later.
 - ECWolf 1.4.2 (Wolfenstein 3D engine games): built as its GPL edition, GPLv2 or later. Its newer ZDoom-derived parts are BSD-3-clause, and its OPL music emulator is DOSBox's (GPLv2 or later).
 - vkQuake 1.37.0 (Quake engine games): GPLv2 or later. Its music decoder here is stb_vorbis (public domain / MIT, from SDL_mixer).
 - SDL and SDL_mixer: zlib licence. SDL_net: GPLv2 or later.

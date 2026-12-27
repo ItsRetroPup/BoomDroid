@@ -95,6 +95,7 @@ internal fun ButtonsStep(
                     label = ButtonMap.label(action, draft.game),
                     button = button?.label,
                     changed = defaults[action] != button,
+                    note = ButtonMap.note(draft.engine, action),
                     requester = if (index == 0) first else null,
                     onFocused = { anyFocused = true; confirmReset = false },
                     onSelect = { capturing = action },
@@ -147,6 +148,7 @@ private fun ButtonRow(
     danger: Boolean = false,
     plain: Boolean = false,
     detail: String? = null,
+    note: String? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val outline by animateFloatAsState(if (focused) 1f else 0f, tween(160), label = "outline")
@@ -163,6 +165,7 @@ private fun ButtonRow(
             BoomText(label, size = 20.sp, weight = FontWeight.SemiBold, color = if (danger) Color(0xFFFFB4A0) else BoomColors.Text)
             val line = detail ?: when {
                 focused -> "A to change · X for no button"
+                note != null -> note
                 changed -> "Changed"
                 else -> null
             }

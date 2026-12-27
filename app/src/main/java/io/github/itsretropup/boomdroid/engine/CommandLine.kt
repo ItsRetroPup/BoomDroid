@@ -12,7 +12,7 @@ import io.github.itsretropup.boomdroid.library.KnownGame
 object CommandLine {
 
     /**
-     * Chocolate Doom's options:
+     * Chocolate Doom's options (Crispy Doom is built on it and takes the same ones):
      *  -iwad         which game data file to play (freedoom1.wad, doom2.wad...)
      *  -config       its main settings file (the settings the original 1993 Doom had)
      *  -extraconfig  its extended settings file (Chocolate Doom's own additions)
