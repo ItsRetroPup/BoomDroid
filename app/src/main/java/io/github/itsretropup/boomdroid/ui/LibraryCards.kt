@@ -110,7 +110,7 @@ object LibraryCards {
         )
 
     /** "1 profile", "3 profiles". */
-    fun plural(count: Int, word: String): String = if (count == 1) "1 $word" else "$count ${word}s"
+    fun plural(count: Int, word: String, many: String = "${word}s"): String = if (count == 1) "1 $word" else "$count $many"
 
     /** "never", "today 14:02", "yesterday", "12 Nov": when a profile was last played. */
     fun whenPlayed(millis: Long, now: Long = System.currentTimeMillis()): String {

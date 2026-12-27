@@ -15,11 +15,11 @@ class ModsTest {
     private fun tempDir(): File = Files.createTempDirectory("boomdroid").toFile()
 
     @Test
-    fun eachGameSeesOnlyItsOwnFolderAndLooseModsAreKeptApart() {
+    fun modsAreFoundInTheSharedFolderAndInGameFolders() {
         val root = tempDir()
         File(root, "mods/doom2").mkdirs(); File(root, "mods/doom2/eviternity.wad").writeText("x")
         File(root, "mods/doom").mkdirs(); File(root, "mods/doom/sigil.wad").writeText("x")
-        File(root, "mods/brutal.pk3").writeText("x")          // loose: straight in mods/
+        File(root, "mods/brutal.pk3").writeText("x")          // shared: straight in mods/
         File(root, "mods/doom2/readme.txt").writeText("x")    // not a mod file
 
         val mods = Mods.scan(root).associateBy { it.path }
@@ -43,12 +43,76 @@ class ModsTest {
     }
 
     @Test
-    fun movingALooseModPutsItInTheGamesFolder() {
+    fun aFamilySharesItsModsAndTheGamesOwnFolderComesFirst() {
         val root = tempDir()
-        File(root, "mods").mkdirs(); File(root, "mods/brutal.pk3").writeText("x")
-        val loose = Mods.scan(root).single()
-        assertEquals("doom2/brutal.pk3", Mods.moveInto(root, loose, KnownGame.DOOM2))
-        assertEquals(KnownGame.DOOM2, Mods.scan(root).single().game)
+        for (path in listOf("doom/sigil.wad", "doom2/eviternity.wad", "brutal.wad", "blood/fresh.zip", "fix.deh", "weapons.grp")) {
+            File(root, "mods/$path").apply { parentFile!!.mkdirs() }.writeText("x")
+        }
+        val mods = Mods.scan(root)
+        fun names(game: KnownGame) = Mods.forGame(mods, game).map { it.name }
+        assertEquals(listOf("eviternity.wad", "brutal.wad", "sigil.wad", "fix.deh"), names(KnownGame.DOOM2))
+        assertEquals("sigil.wad", names(KnownGame.DOOM).first())
+        assertEquals(listOf("fresh.zip", "weapons.grp"), names(KnownGame.BLOOD))
+        assertEquals(listOf("fresh.zip", "weapons.grp"), names(KnownGame.DUKE3D))
+        assertEquals(listOf("brutal.wad"), names(KnownGame.WOLF3D))   // no DeHackEd patches there
+    }
+
+    @Test
+    fun userMapsStayWithTheirOwnGame() {
+        val root = tempDir()
+        File(root, "mods/duke3d").mkdirs(); File(root, "mods/duke3d/roof.map").writeText("x")
+        val mods = Mods.scan(root)
+        assertEquals(1, Mods.forGame(mods, KnownGame.DUKE3D).size)
+        assertEquals(0, Mods.forGame(mods, KnownGame.BLOOD).size)
+    }
+
+    @Test
+    fun packsAreSortedByWhatIsInside() {
+        val dir = tempDir()
+        val build = setOf(GameFamily.BUILD)
+        val doom = setOf(GameFamily.DOOM, GameFamily.WOLF)
+        val any = GameFamily.entries.toSet()
+        assertEquals(build, Mods.familiesOf(zip(File(dir, "a.zip"), "GAME.CON", "TILES014.ART")))
+        assertEquals(doom, Mods.familiesOf(zip(File(dir, "b.pk3"), "zscript.txt", "sprites/gun.png")))
+        assertEquals(doom, Mods.familiesOf(zip(File(dir, "c.pk3"), "maps/MAP01.wad")))
+        assertEquals(any, Mods.familiesOf(zip(File(dir, "d.pk3"), "sounds/a.ogg")))                  // no clue
+        assertEquals(any, Mods.familiesOf(zip(File(dir, "e.pk3"), "zscript.txt", "duke3d.def")))     // both
+        assertEquals(any, Mods.familiesOf(File(dir, "f.pk7").apply { writeText("x") }))              // can't look
+    }
+
+    @Test
+    fun importsAreSharedAndTheSameModIsNotCopiedTwice() {
+        val root = tempDir()
+        fun picked(text: String) = File(tempDir(), "import.partial").apply { writeText(text) }
+        val first = Importer.placeMod(picked("mod"), "brutal.wad", root, KnownGame.DOOM2)
+        assertEquals(File(root, "mods/brutal.wad"), first.copiedTo)
+        assertNull(first.message)
+        // The same mod again, for another game: the first copy is used.
+        val again = Importer.placeMod(picked("mod"), "brutal.wad", root, KnownGame.DOOM)
+        assertEquals(first.copiedTo, again.copiedTo)
+        assertNotNull(again.message)
+        // A different mod with the same name is kept beside it.
+        assertEquals("brutal (2).wad", Importer.placeMod(picked("other"), "brutal.wad", root, KnownGame.DOOM).copiedTo!!.name)
+        assertEquals(2, File(root, "mods").listFiles()!!.size)
+    }
+
+    @Test
+    fun anImportAlwaysShowsUpForTheGameItWasPickedFor() {
+        val root = tempDir()
+        val map = File(tempDir(), "import.partial").apply { writeText("x") }
+        assertEquals(File(root, "mods/duke3d/roof.map"), Importer.placeMod(map, "roof.map", root, KnownGame.DUKE3D).copiedTo)
+        // Looks like a Doom mod, but was picked for Duke: it goes in Duke's folder.
+        val odd = zip(File(tempDir(), "import.partial"), "zscript.txt")
+        assertEquals(File(root, "mods/duke3d/odd.pk3"), Importer.placeMod(odd, "odd.pk3", root, KnownGame.DUKE3D).copiedTo)
+        assertEquals(2, Mods.forGame(Mods.scan(root), KnownGame.DUKE3D).size)
+    }
+
+    @Test
+    fun theWrappedZipCheckIsNotForRaze() {
+        val wrapper = zip(File(tempDir(), "pack.zip"), "pack.pk3")
+        val mod = Mods.inspect(wrapper, "pack.zip", null)
+        assertNotNull(mod.problemWith(Engine.UZDOOM))
+        assertNull(mod.problemWith(Engine.RAZE))
     }
 
     @Test

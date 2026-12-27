@@ -10,8 +10,9 @@ import java.io.File
  * BoomDroid folder, so everything lives in one place (and a mod still works if you later
  * delete it from Downloads).
  *
- * A game file (an IWAD such as doom2.wad) goes into iwads/. A mod goes into the folder of the
- * game whose hub you imported it from (mods/doom2/), or straight into mods/ from "Add game".
+ * A game file (an IWAD such as doom2.wad) goes into iwads/. A mod goes into mods/, the one
+ * folder every game shares (with two exceptions: see [Mods.importFolder]). If the very same mod
+ * is already there, that copy is used and nothing is added.
  * A ZIP that only wraps the real mod (Brutal Doom comes as a ZIP with a .pk3 inside) is
  * unpacked: the .pk3 goes in the mods folder and the ZIP is thrown away. See [Mods.wrappedMods].
  * Anything else is refused with a reason.
@@ -22,7 +23,7 @@ import java.io.File
  */
 object Importer {
 
-    /** What happened to one picked file. [message] is null when it was copied. */
+    /** What happened to one picked file. [message] is null when it was copied; otherwise it says why not. */
     data class Outcome(val name: String, val copiedTo: File?, val message: String?)
 
     /** Call from a background thread: copying a big mod takes a moment. */
@@ -53,27 +54,40 @@ object Importer {
             return listOf(Outcome(name, null, "$name is a game, not a mod. Use \"Add a game folder\" for it"))
         }
         val isGame = ext == "wad" && (name.equals("voices.wad", ignoreCase = true) || WadInspector.identify(temp, name) != null)
-        val dir = when {
-            isGame -> File(folder, "iwads")
-            game != null -> Mods.folderFor(folder, game)
-            else -> File(folder, "mods")
-        }
+        if (isGame) return listOf(Outcome(name, moveTo(temp, File(folder, "iwads"), name), null))
         // A ZIP that only wraps the real mod: keep what's inside, not the ZIP (Raze reads
         // Build mods differently, so this is for Doom and Wolfenstein mods only).
         if (!build && ext == "zip" && Mods.wrappedMods(temp).isNotEmpty()) {
+            val unpacked = File(context.cacheDir, "import.unpacked").apply { deleteRecursively() }
             try {
-                return Mods.unwrap(temp, dir).map { Outcome(it.name, it, null) }
+                return Mods.unwrap(temp, unpacked).map { placeMod(it, it.name, folder, game) }
             } finally {
                 temp.delete()
+                unpacked.deleteRecursively()
             }
         }
+        return listOf(placeMod(temp, name, folder, game))
+    }
+
+    /** Puts the mod [temp] where it belongs under its real [name], unless the same mod is already there. */
+    fun placeMod(temp: File, name: String, folder: File, game: KnownGame?): Outcome {
+        val dir = Mods.importFolder(folder, temp, name, game)
+        Mods.alreadyHave(folder, temp, name, game, dir)?.let { same ->
+            temp.delete()
+            return Outcome(name, same, "You already have $name, so BoomDroid will use that copy")
+        }
+        return Outcome(name, moveTo(temp, dir, name), null)
+    }
+
+    /** Moves [temp] into [dir] as [name], never overwriting. Returns the finished file. */
+    private fun moveTo(temp: File, dir: File, name: String): File {
         val target = freeName(dir.apply { mkdirs() }, name)
         // renameTo can't cross storages (app cache -> SD card), so fall back to copying.
         if (!temp.renameTo(target)) {
             temp.copyTo(target)
             temp.delete()
         }
-        return listOf(Outcome(name, target, null))
+        return target
     }
 
     /** [name] in [dir], or "name (2).wad", "name (3).wad"... if that's taken. Never overwrites. */

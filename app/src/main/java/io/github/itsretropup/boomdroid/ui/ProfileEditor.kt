@@ -128,7 +128,6 @@ private val WOLF_SKILLS = listOf("Title screen as usual", "Can I play, Daddy?", 
  * @param gamesBefore when back from the Games screen: the games you had before going there, so
  *   the cursor can land on one you just added (or on the "Add or download games" row again).
  * @param refocus changes when something covered the wizard (the copy panel): the step is built again, so the cursor comes back.
- * @param onMoveMod move a mod that sits loose in mods/ into the given game's folder.
  * @param onArtChanged a cover picture changed on disk, so the app should read the art again.
  */
 @Composable
@@ -144,7 +143,6 @@ fun ProfileEditor(
     onOpenGames: () -> Unit,
     gamesBefore: Set<KnownGame>? = null,
     refocus: Int,
-    onMoveMod: (ModFile, KnownGame) -> Unit,
     onArtChanged: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -259,11 +257,13 @@ fun ProfileEditor(
                 key(step, refocus) {
                     when (step) {
                         EditStep.Game -> GameStep(draft, data, onOpenGames = onOpenGames, gamesBefore = gamesBefore) { chosen ->
-                            // Mods live in one folder per game, so another game starts with no mods.
+                            // Games of one family share their mods, so those stay. Another family's
+                            // game starts with none. The start map always goes: a map is for one game.
                             // And if the new game can't run on the chosen engine, the first engine that can.
                             draft = if (chosen == draft.game) draft else draft.copy(
                                 game = chosen,
-                                mods = emptyList(),
+                                mods = if (chosen.family == draft.game.family) draft.mods else emptyList(),
+                                startMap = "",
                                 engine = if (draft.engine in chosen.engines) draft.engine else chosen.engines.first(),
                             )
                             step = nextStep(EditStep.Game, chosen)
@@ -278,7 +278,7 @@ fun ProfileEditor(
                             setHints = { hints = it },
                             onNext = { step = EditStep.Options },
                         ) else ModsStep(
-                            draft, data, moving, toast, { onImport(draft.game) }, onMoveMod,
+                            draft, data, moving, toast, { onImport(draft.game) },
                             onChange = { draft = it },
                             onPickUp = { moving = it },
                             setHints = { hints = it },
@@ -521,7 +521,6 @@ private fun ModsStep(
     moving: Int?,
     toast: ToastState,
     onImport: () -> Unit,
-    onMoveMod: (ModFile, KnownGame) -> Unit,
     onChange: (Profile) -> Unit,
     onPickUp: (Int) -> Unit,
     setHints: (List<Hint>) -> Unit,
@@ -531,9 +530,8 @@ private fun ModsStep(
     var anyFocused by remember { mutableStateOf(false) }
     val chosen = draft.mods.map { it.path }.toSet()
     val available = data.modsFor(draft.game).filter { it.path !in chosen && !it.isMap }
-    // Build user levels (.map) aren't mods: you pick one to start on. Loose files only show for the games that can use them.
+    // Build user levels (.map) aren't mods: you pick one to start on.
     val maps = data.modsFor(draft.game).filter { it.isMap }
-    val looseHere = data.looseMods.filter { it.file.isDirectory || it.file.extension.lowercase() in Mods.extensionsFor(draft.game.family) }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -586,7 +584,10 @@ private fun ModsStep(
                         ModRow(
                             number = null,
                             title = mod.name,
-                            detail = problem ?: "${mod.type} · ${formatSize(mod.sizeBytes)}",
+                            // Say where it is if that's another game's folder, so two mods with one name can be told apart.
+                            detail = problem ?: listOfNotNull(
+                                mod.type, formatSize(mod.sizeBytes), mod.game?.takeIf { it != draft.game }?.let { "in ${it.title}'s folder" },
+                            ).joinToString(" · "),
                             dim = problem != null,
                             lifted = false,
                             requester = if (draft.mods.isEmpty() && index == 0) first else null,
@@ -596,19 +597,6 @@ private fun ModsStep(
                                 else if (problem != null) toast.show("$problem. Choose UZDoom in the Engine step to use it.")
                                 else onChange(draft.copy(mods = draft.mods + ModRef(mod.path)))
                             },
-                        )
-                    }
-                    // Mods sitting straight in mods/ belong to no game yet: A files one under this game.
-                    itemsIndexed(looseHere, key = { _, it -> "loose-" + it.path }) { index, mod ->
-                        ModRow(
-                            number = null,
-                            title = mod.name,
-                            detail = "In BoomDroid/mods, no game yet · A moves it into ${draft.game.title}'s folder",
-                            dim = false,
-                            lifted = false,
-                            requester = if (draft.mods.isEmpty() && available.isEmpty() && index == 0) first else null,
-                            onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Move into ${draft.game.title}"))) },
-                            onSelect = { onMoveMod(mod, draft.game) },
                         )
                     }
                     if (maps.isNotEmpty() || draft.startMap.isNotEmpty()) {
@@ -631,11 +619,11 @@ private fun ModsStep(
                         ModRow(
                             number = null,
                             title = "+ Import a file from this device",
-                            detail = "Copies it into your BoomDroid folder",
+                            detail = "Copies it into BoomDroid/mods, shared by your games",
                             dim = false,
                             lifted = false,
                             dashed = true,
-                            requester = if (draft.mods.isEmpty() && available.isEmpty() && looseHere.isEmpty() && maps.isEmpty()) first else null,
+                            requester = if (draft.mods.isEmpty() && available.isEmpty() && maps.isEmpty()) first else null,
                             onFocused = { anyFocused = true; setHints(listOf(Hint("A", "Import"))) },
                             onSelect = onImport,
                         )
