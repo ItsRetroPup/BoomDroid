@@ -97,6 +97,13 @@ data class ProfileBook(
     val version: Int = CURRENT_VERSION,
     val profiles: List<Profile> = emptyList(),
     /**
+     * The games that have already had their base profile, by name (see [withBaseProfiles]).
+     * Without this list, a base profile you delete would come back on the next scan. null = the
+     * file is from a version that didn't keep it. They're kept as text, not as [KnownGame], so a
+     * game only a newer BoomDroid knows can't make the file unreadable.
+     */
+    val knownGames: List<String>? = null,
+    /**
      * Profiles this BoomDroid couldn't read, exactly as they were in the file. Usually a game
      * added by a newer version (or a typo made by hand). @Transient keeps them out of the
      * normal JSON conversion: [ProfileStore] puts them back into the file on every save, so
@@ -126,6 +133,41 @@ data class ProfileBook(
 
     fun remove(id: String): ProfileBook = copy(profiles = profiles.filterNot { it.id == id })
 
+    /**
+     * Gives every newly added game a base profile: the plain game, no mods, BoomDroid's normal
+     * settings. So a game you add is on the home page, ready to play, without the wizard.
+     *
+     * [found] is every game in the BoomDroid folder. A game counts as new only if it isn't in
+     * [knownGames] yet, so each gets one chance: delete the profile and it stays deleted. A new
+     * game that already has a profile (you removed it and imported it again) gets no second one.
+     *
+     * The first time an older profiles.json is opened, the games you already have count as known:
+     * an update shouldn't put cards on your home page. With no profiles at all, there's nothing
+     * to disturb, so there every game gets one.
+     */
+    fun withBaseProfiles(found: List<KnownGame>): ProfileBook {
+        val names = found.map { it.name }
+        val known = knownGames ?: if (profiles.isEmpty() && unreadable.isEmpty()) emptyList() else names
+        val new = found.distinct().filter { game -> game.name !in known && profiles.none { it.game == game } }
+        val withNew = new.fold(this) { book, game ->
+            book.put(Profile(game = game, name = book.freeName(game.title), engine = game.defaultEngine))
+        }
+        return withNew.copy(knownGames = (known + names).distinct())
+    }
+
+    /** After [games] are removed on the Games screen: adding one again counts as new. */
+    fun forgetGames(games: Set<KnownGame>): ProfileBook =
+        copy(knownGames = knownGames?.filterNot { name -> games.any { it.name == name } })
+
+    /** [name], or "name 2", "name 3"... if another profile has it. The profile with the id [except] doesn't count. */
+    fun freeName(name: String, except: String? = null): String {
+        val taken = profiles.filter { it.id != except }.map { it.name }
+        if (name !in taken) return name
+        var n = 2
+        while ("$name $n" in taken) n++
+        return "$name $n"
+    }
+
     /** After a mod moves from [from] to [to] (paths inside mods/), points every profile using it at the new place: in its load order and as its start map. */
     fun renameMod(from: String, to: String): ProfileBook =
         copy(
@@ -144,7 +186,7 @@ data class ProfileBook(
     /**
      * Brings a book saved by an older BoomDroid up to date. Version 2 dropped the Classic and
      * Modern starter profiles (every game used to get two): the home page now shows only the
-     * profiles you made. Their saves stay on disk, just no longer reachable from a card.
+     * profiles you made (and, since 0.3.2, one base profile per new game). Their saves stay on disk, just no longer reachable from a card.
      */
     fun migrated(): ProfileBook =
         if (version >= CURRENT_VERSION) this
@@ -203,7 +245,9 @@ object ProfileStore {
                 .onSuccess { good += it }
                 .onFailure { bad += entry }
         }
-        return ProfileBook(version = version, profiles = good, unreadable = bad)
+        // "as?" gives null when the key is missing or isn't a list, which means "not kept yet".
+        val knownGames = (root["knownGames"] as? JsonArray)?.map { it.jsonPrimitive.content }
+        return ProfileBook(version = version, profiles = good, knownGames = knownGames, unreadable = bad)
     }
 
     /** The text written to profiles.json: the readable profiles, then the unreadable ones as they were. */

@@ -27,7 +27,8 @@ Pocket, AYN Odin...) should work but haven't been tested yet.
 
 - **Profile library.** Each profile picks a game, an engine (where there's a choice), mods,
   options, buttons, box art and a name. Two profiles of the same game, say "Doom II classic" and
-  "Doom II with Brutal Doom", are two cards. Press Y on a card to move it.
+  "Doom II with Brutal Doom", are two cards. A game you add gets a plain profile
+  by itself, so it can be played straight away. Press Y on a card to move it.
 - **Mods.** All mods go in one shared folder, `mods/`, and each one shows up in every game of the
   family it suits: a single copy of a weapons mod works in Doom, Doom II and Freedoom. (Folders per
   game from older versions, `mods/doom2/` and so on, still work.) BoomDroid checks each mod and greys

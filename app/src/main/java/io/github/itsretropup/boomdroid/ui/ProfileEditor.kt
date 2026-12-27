@@ -149,8 +149,7 @@ fun ProfileEditor(
     var draft by remember {
         mutableStateOf(
             original ?: (startGame ?: data.games.firstOrNull()?.game ?: KnownGame.DOOM2).let { game ->
-                // UZDoom for the Doom family (the modern choice), Raze for a Build game, ECWolf for Wolfenstein.
-                Profile(game = game, name = "", engine = if (Engine.UZDOOM in game.engines) Engine.UZDOOM else game.engines.first())
+                Profile(game = game, name = "", engine = game.defaultEngine)
             },
         )
     }
@@ -159,14 +158,12 @@ fun ProfileEditor(
     var typing by remember { mutableStateOf(false) }
     // The position in the load order of the mod being moved, or null when none is.
     var moving by remember { mutableStateOf<Int?>(null) }
-    // Names are unique across the home page, so two cards are never both called "Brutal".
-    val taken = data.book.profiles.filter { it.id != draft.id }.map { it.name }
     // The name BoomDroid filled in for you on the Name step, or null if it hasn't (or you typed
     // your own). While the name is still that suggestion, it follows the game and mods: open the
     // Name step with Doom II picked, go back and pick Doom, and the name becomes "Doom" too.
     // Before, it stayed "Doom II" (found on the Thor).
     var autoName by remember { mutableStateOf<String?>(null) }
-    val suggestion = suggestedName(draft, data, taken)
+    val suggestion = suggestedName(draft, data)
     LaunchedEffect(suggestion) {
         if (autoName != null && draft.name == autoName) {
             draft = draft.copy(name = suggestion)
@@ -181,7 +178,7 @@ fun ProfileEditor(
     }
 
     fun save() {
-        val name = draft.name.trim().ifEmpty { suggestedName(draft, data, taken) }
+        val name = draft.name.trim().ifEmpty { suggestedName(draft, data) }
         onSave(draft.copy(name = name))
     }
 
@@ -335,14 +332,9 @@ fun ProfileEditor(
  * "Brutal"), or the game's own name for a profile without mods. " 2", " 3"... are added if the
  * profile already has that name.
  */
-private fun suggestedName(draft: Profile, data: AppData, taken: List<String>): String {
+private fun suggestedName(draft: Profile, data: AppData): String {
     val firstMod = draft.mods.firstOrNull { it.enabled }?.let { File(it.path).name }
-    val base = firstMod?.let(Mods::suggestName)
-        ?: draft.game.title
-    if (base !in taken) return base
-    var n = 2
-    while ("$base $n" in taken) n++
-    return "$base $n"
+    return data.book.freeName(firstMod?.let(Mods::suggestName) ?: draft.game.title, except = draft.id)
 }
 
 /** "✓ Engine: UZDoom  2 · Mods  3 · Options  4 · Name": the steps, and what you chose in each. */

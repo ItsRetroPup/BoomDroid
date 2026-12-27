@@ -102,6 +102,9 @@ enum class KnownGame(
             else -> GameFamily.DOOM
         }
 
+    /** The engine a new profile starts with: UZDoom for the Doom family, and otherwise the only one there is. */
+    val defaultEngine: Engine get() = if (Engine.UZDOOM in engines) Engine.UZDOOM else engines.first()
+
     /**
      * The game an add-on needs next to it (Duke It Out in D.C. needs Duke Nukem 3D's own files),
      * or null for a game that stands on its own. An add-on is only listed when its main game is
