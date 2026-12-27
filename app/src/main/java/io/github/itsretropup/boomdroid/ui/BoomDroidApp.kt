@@ -146,6 +146,17 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
+    /**
+     * Changes the profiles and saves them. profiles.json is a few kilobytes, so writing it
+     * right here on the main thread takes well under a millisecond.
+     */
+    fun change(edit: (ProfileBook) -> ProfileBook) {
+        val now = data ?: return
+        val book = edit(now.book)
+        data = now.copy(book = book)
+        runCatching { ProfileStore.save(here, book) }.onFailure { toast.show("Couldn't save your profiles: ${it.message}") }
+    }
+
     // Keyed on the folder as well: a new folder from Settings means a fresh scan.
     LaunchedEffect(scans, here) {
         if (scans == 0) return@LaunchedEffect
@@ -161,6 +172,16 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                 tidying = false
                 it.tidied?.takeIf { done -> done.copies > 0 }?.let { done ->
                     toast.show("Merged duplicate mods: ${LibraryCards.plural(done.copies, "extra copy", "extra copies")} removed, ${formatSize(done.bytes)} freed")
+                }
+                // A game that's new since the last scan gets a base profile, so it's on the home page
+                // straight away. Done here rather than in the scan, because profiles only ever
+                // change on this thread: two threads saving profiles.json could undo each other.
+                val before = it.book
+                val book = before.withBaseProfiles(it.games.map { found -> found.game })
+                if (book != before) change { book }
+                val added = book.profiles.drop(before.profiles.size)
+                if (added.isNotEmpty()) {
+                    toast.show(if (added.size == 1) "${added[0].name} is on your home page, ready to play" else "${added.size} new games are on your home page, ready to play")
                 }
             }
             .onFailure {
@@ -189,17 +210,6 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         // Only problems that matter (a wrong key, no connection) are worth a toast. "The site has no cover
         // for this game" is normal for add-ons and would pop up on every start.
         else report.problem?.takeIf { "has no cover" !in it && "doesn't know" !in it }?.let { toast.show(it) }
-    }
-
-    /**
-     * Changes the profiles and saves them. profiles.json is a few kilobytes, so writing it
-     * right here on the main thread takes well under a millisecond.
-     */
-    fun change(edit: (ProfileBook) -> ProfileBook) {
-        val now = data ?: return
-        val book = edit(now.book)
-        data = now.copy(book = book)
-        runCatching { ProfileStore.save(here, book) }.onFailure { toast.show("Couldn't save your profiles: ${it.message}") }
     }
 
     // "Import a file from this device": Android's file picker. When you've picked, the files
@@ -286,8 +296,11 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     fun removeGame(row: io.github.itsretropup.boomdroid.library.CatalogRow) {
         val file = row.found?.file ?: return
         val target = io.github.itsretropup.boomdroid.library.GameCatalog.removalTarget(File(here, "iwads"), file) ?: return
+        // One folder can hold several games (Duke and its add-ons), and they all go with it.
+        val going = setOf(row.entry.game) + io.github.itsretropup.boomdroid.library.GameCatalog.alsoRemoved(target, row.entry.game, data?.games.orEmpty())
         scope.launch {
             val gone = withContext(Dispatchers.IO) { target.deleteRecursively() }
+            if (gone) change { it.forgetGames(going) }
             toast.show(if (gone) "Removed ${row.entry.title}" else "Couldn't remove everything in iwads/${target.name}")
             scans++
         }

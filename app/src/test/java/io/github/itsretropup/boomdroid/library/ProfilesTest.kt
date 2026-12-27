@@ -105,4 +105,49 @@ class ProfilesTest {
         assertTrue(ProfileStore.file(dir).readText().contains("SOME_FUTURE_GAME"))
         dir.deleteRecursively()
     }
+
+    private fun games(vararg games: KnownGame) = games.toList()
+
+    @Test
+    fun aNewGameGetsOnePlainProfile() {
+        val book = ProfileBook().withBaseProfiles(games(KnownGame.DOOM2, KnownGame.BLOOD))
+        assertEquals(listOf("Doom II", "Blood"), book.profiles.map { it.name })
+        assertEquals(listOf(Engine.UZDOOM, Engine.RAZE), book.profiles.map { it.engine })
+        assertEquals(emptyList<ModRef>(), book.profiles.flatMap { it.mods })
+        assertEquals(book, book.withBaseProfiles(games(KnownGame.DOOM2, KnownGame.BLOOD)))   // the next scan changes nothing
+    }
+
+    @Test
+    fun aDeletedBaseProfileStaysDeletedUntilTheGameIsRemovedAndAddedAgain() {
+        val doom2 = games(KnownGame.DOOM2)
+        val first = ProfileBook().withBaseProfiles(doom2)
+        val deleted = first.remove(first.profiles[0].id)
+        assertEquals(0, deleted.withBaseProfiles(doom2).profiles.size)
+        // The folder can't be read for a moment (an SD card taken out): still known afterwards.
+        assertEquals(0, deleted.withBaseProfiles(emptyList()).withBaseProfiles(doom2).profiles.size)
+        assertEquals(1, deleted.forgetGames(setOf(KnownGame.DOOM2)).withBaseProfiles(doom2).profiles.size)
+    }
+
+    @Test
+    fun anUpdateAddsNothingForGamesYouAlreadyHave() {
+        val brutal = Profile(game = KnownGame.DOOM, name = "Brutal", engine = Engine.UZDOOM)
+        val old = ProfileBook(profiles = listOf(brutal)).withBaseProfiles(games(KnownGame.DOOM, KnownGame.DOOM2))
+        assertEquals(listOf("Brutal"), old.profiles.map { it.name })
+        assertEquals(listOf("Brutal", "Heretic"), old.withBaseProfiles(games(KnownGame.DOOM, KnownGame.HERETIC)).profiles.map { it.name })
+    }
+
+    @Test
+    fun aGameThatAlreadyHasAProfileGetsNoSecondOneAndNamesStayUnique() {
+        val mine = Profile(game = KnownGame.DOOM, name = "Heretic", engine = Engine.UZDOOM)
+        val book = ProfileBook(profiles = listOf(mine), knownGames = emptyList()).withBaseProfiles(games(KnownGame.DOOM, KnownGame.HERETIC))
+        assertEquals(listOf("Heretic", "Heretic 2"), book.profiles.map { it.name })
+    }
+
+    @Test
+    fun knownGamesAreSavedAndOldFilesHaveNone() {
+        val book = ProfileBook().withBaseProfiles(games(KnownGame.DOOM2))
+        assertEquals(listOf("DOOM2"), ProfileStore.parse(ProfileStore.encode(book)).knownGames)
+        assertEquals(null, ProfileStore.parse("""{"version":2,"profiles":[]}""").knownGames)
+        assertEquals(listOf("DOOM_9"), ProfileStore.parse("""{"version":2,"profiles":[],"knownGames":["DOOM_9"]}""").knownGames)
+    }
 }
