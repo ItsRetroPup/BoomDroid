@@ -10,7 +10,7 @@ class DashboardButtonsTest {
 
     @Test
     fun doomEnginesGetSevenWeaponSlots() {
-        for (engine in listOf(Engine.UZDOOM, Engine.CHOCOLATE_DOOM)) {
+        for (engine in listOf(Engine.UZDOOM, Engine.CHOCOLATE_DOOM, Engine.CRISPY_DOOM)) {
             val weapons = DashboardButtons.weapons(engine)
             assertEquals(listOf("1", "2", "3", "4", "5", "6", "7"), weapons.map { it.label })
             assertEquals(Action.Key(KeyEvent.KEYCODE_1), weapons.first().action)

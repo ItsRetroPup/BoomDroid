@@ -39,6 +39,7 @@ class ModsTest {
         val mods = Mods.scan(root)
         assertEquals(listOf("doom/KYIV.8"), mods.map { it.path })
         assertNotNull(mods[0].problemWith(Engine.CHOCOLATE_DOOM))   // folders are UZDoom only
+        assertNotNull(mods[0].problemWith(Engine.CRISPY_DOOM))
         assertEquals("Folder", mods[0].type)
     }
 

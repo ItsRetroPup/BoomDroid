@@ -69,6 +69,10 @@ object ButtonMap {
         Engine.CHOCOLATE_DOOM -> listOf(
             PadAction.FIRE, PadAction.USE, PadAction.RUN, PadAction.AUTOMAP, PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
         )
+        // The 1993 game too, but it can jump if you allow it in the game's own menu (see [note]).
+        Engine.CRISPY_DOOM -> listOf(
+            PadAction.FIRE, PadAction.USE, PadAction.JUMP, PadAction.RUN, PadAction.AUTOMAP, PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
+        )
         // Wolfenstein 3D: the same short list as 1993 Doom (ECWolf adds the automap).
         Engine.ECWOLF -> listOf(
             PadAction.FIRE, PadAction.USE, PadAction.RUN, PadAction.AUTOMAP, PadAction.PREV_WEAPON, PadAction.NEXT_WEAPON,
@@ -83,6 +87,15 @@ object ButtonMap {
     /** An action's name for this game: Build games' second attack is a kick or an alt fire. */
     fun label(action: PadAction, game: KnownGame?): String =
         if (action == PadAction.SECOND_ATTACK && game != null) Controls.secondAttack(game) else action.label
+
+    /**
+     * A line under an action that needs explaining, or null. Crispy Doom ships with jumping
+     * switched off, because the 1993 maps weren't made for it, so the Buttons step says how to
+     * turn it on. Otherwise its Jump button would look broken.
+     */
+    fun note(engine: Engine, action: PadAction): String? =
+        if (engine == Engine.CRISPY_DOOM && action == PadAction.JUMP) "Off until you turn on Allow Jumping in the game: Options > Crispness"
+        else null
 
     /** The short word under a touch button ("Fire", "Map"). A Build game's second attack keeps its full name. */
     fun shortLabel(action: PadAction, game: KnownGame?): String =
@@ -131,6 +144,8 @@ object ButtonMap {
             PadAction.PREV_WEAPON to PadButton.LB,
             PadAction.NEXT_WEAPON to PadButton.RB,
         )
+        // Chocolate Doom's layout, with jump where UZDoom has it.
+        Engine.CRISPY_DOOM -> defaults(Engine.CHOCOLATE_DOOM) + (PadAction.JUMP to PadButton.X)
         // The layout approved in the Wolfenstein plan: B opens doors and secret walls.
         // (Sent to ECWolf in milestone W3; until then ECWolf uses its own default buttons.)
         Engine.ECWOLF -> mapOf(
@@ -289,9 +304,13 @@ object ButtonMap {
      *
      * Each action has a fixed "virtual button" number, 0 to 6 as before; the layout decides
      * which real button each virtual one is. An action with no button gets -1.
+     *
+     * Crispy Doom reads the same settings (its second file is crispy-doom.cfg), plus one for
+     * jumping. Its layout has a Jump action and Chocolate Doom's doesn't, so that line is only
+     * written for Crispy Doom.
      */
     fun chocolateSettings(layout: Map<PadAction, PadButton?>): Pair<Map<String, String>, Map<String, String>> {
-        val slots = listOf(
+        val slots = listOfNotNull(
             Triple(PadAction.FIRE, 0, "joyb_fire"),
             Triple(PadAction.USE, 1, "joyb_use"),
             Triple(PadAction.RUN, 2, "joyb_speed"),
@@ -299,6 +318,7 @@ object ButtonMap {
             Triple(PadAction.AUTOMAP, 4, "joyb_toggle_automap"),
             Triple(PadAction.PREV_WEAPON, 5, "joyb_prevweapon"),
             Triple(PadAction.NEXT_WEAPON, 6, "joyb_nextweapon"),
+            Triple(PadAction.JUMP, 7, "joyb_jump").takeIf { PadAction.JUMP in layout },
         )
         val main = linkedMapOf<String, String>()
         val extra = linkedMapOf<String, String>()

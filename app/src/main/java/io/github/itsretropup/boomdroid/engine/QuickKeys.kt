@@ -48,6 +48,10 @@ object QuickKeys {
         )
         Engine.RAZE -> console(listOf("god", "noclip", "give all"), listOf("map"))
         Engine.CHOCOLATE_DOOM -> cheats(game)
+        // The 1993 codes, plus some of the extra ones Crispy Doom adds.
+        Engine.CRISPY_DOOM -> cheats(game) + listOf("NOTARGET", "KILLEM", "SHOWFPS").map {
+            QuickKey(it, it.lowercase(), needsValue = false, enter = false)
+        }
         // Wolfenstein 3D has no console and its cheats are held-down key combinations, which
         // the typing keyboard can't do. Its quick keys come with the controls (milestone W3).
         Engine.ECWOLF -> emptyList()

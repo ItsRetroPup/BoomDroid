@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import io.github.itsretropup.boomdroid.engine.ChocolateDoom
 import io.github.itsretropup.boomdroid.engine.CommandLine
+import io.github.itsretropup.boomdroid.engine.CrispyDoom
 import io.github.itsretropup.boomdroid.engine.Engine
 import io.github.itsretropup.boomdroid.engine.EngineActivity
 import io.github.itsretropup.boomdroid.engine.Game
@@ -75,6 +76,11 @@ fun rememberPlay(toast: ToastState, data: AppData, onLaunched: () -> Unit = {}, 
                                 Engine.CHOCOLATE_DOOM ->
                                     EngineActivity.intent(
                                         context, profile.engine, ChocolateDoom.arguments(context, game),
+                                        title = title, subtitle = subtitle, game = profile.game,
+                                    )
+                                Engine.CRISPY_DOOM ->
+                                    EngineActivity.intent(
+                                        context, profile.engine, CrispyDoom.arguments(context, game),
                                         title = title, subtitle = subtitle, game = profile.game,
                                     )
                                 Engine.UZDOOM -> {

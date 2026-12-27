@@ -12,7 +12,7 @@ import java.util.zip.ZipFile
  * @param game the game whose own folder it's in (mods/doom2/ is Doom II's), or null for a mod
  *   straight in mods/, the shared folder where imports go.
  * @param families the families of games that list it. See [Mods.familiesOf].
- * @param uzdoomOnly why Chocolate Doom can't load it ("PK3 files need UZDoom"), or null if it can.
+ * @param uzdoomOnly why Chocolate Doom and Crispy Doom can't load it ("PK3 files need UZDoom"), or null if it can.
  * @param wrapped for a ZIP that only holds other mod files (Brutal Doom's download is a ZIP with
  *   the real brutal22test6.pk3 inside), their names. No engine can load such a ZIP: see [Mods.wrappedMods].
  */
@@ -38,7 +38,7 @@ data class ModFile(
     fun problemWith(engine: Engine): String? = when {
         // Raze reads Build mods its own way, so the wrapped-ZIP check isn't about them.
         wrapped.isNotEmpty() && engine != Engine.RAZE -> "The real mod (${wrapped.joinToString(", ") { it.substringAfterLast('/') }}) is packed inside this ZIP. Import the ZIP again to unpack it"
-        engine == Engine.CHOCOLATE_DOOM -> uzdoomOnly
+        engine == Engine.CHOCOLATE_DOOM || engine == Engine.CRISPY_DOOM -> uzdoomOnly
         else -> null
     }
 }

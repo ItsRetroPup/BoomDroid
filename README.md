@@ -5,11 +5,12 @@ handhelds with built-in controllers. It looks and works like a games console das
 way you like to play a game is a **profile**, shown as a card with box art on the home screen,
 and you drive the whole thing with the controller.
 
-Under the hood it runs five well-known open-source engines, compiled into the app:
+Under the hood it runs six well-known open-source engines, compiled into the app:
 
 | Engine | Plays |
 | --- | --- |
 | **Chocolate Doom** | Doom, Doom II and Final Doom exactly as they played in 1993 |
+| **Crispy Doom** | The same three games in widescreen, with a sharper picture and smooth motion |
 | **UZDoom** | The whole Doom family with a modern renderer, plus Heretic, Hexen, Strife and Chex Quest, and big gameplay mods |
 | **Raze** | The Build engine games: Duke Nukem 3D, Blood, Shadow Warrior, Redneck Rampage, PowerSlave and more |
 | **ECWolf** | Wolfenstein 3D, Spear of Destiny and Super 3D Noah's Ark |
@@ -32,7 +33,7 @@ Pocket, AYN Odin...) should work but haven't been tested yet.
 - **Mods.** All mods go in one shared folder, `mods/`, and each one shows up in every game of the
   family it suits: a single copy of a weapons mod works in Doom, Doom II and Freedoom. (Folders per
   game from older versions, `mods/doom2/` and so on, still work.) BoomDroid checks each mod and greys
-  out the ones the chosen engine can't load, for example PK3 files in Chocolate Doom. Quake mods are game folders (like Arcane Dimensions), picked one at a time,
+  out the ones the chosen engine can't load, for example PK3 files in Chocolate Doom or Crispy Doom. Quake mods are game folders (like Arcane Dimensions), picked one at a time,
   with an optional start map.
 - **Controller first.** Sensible button layouts per game family, which you can change for each
   profile. Select opens BoomDroid's own pause menu in any game: quick save, load a save, the
@@ -67,19 +68,19 @@ files next to it.
 
 | Game | Usual file | Engines |
 | --- | --- | --- |
-| Doom (shareware, registered, The Ultimate Doom, and the 2024 re-release) | `doom.wad` / `doom1.wad` | Chocolate Doom, UZDoom |
-| Doom II: Hell on Earth | `doom2.wad` | Chocolate Doom, UZDoom |
-| Final Doom: TNT: Evilution | `tnt.wad` | Chocolate Doom, UZDoom |
-| Final Doom: The Plutonia Experiment | `plutonia.wad` | Chocolate Doom, UZDoom |
-| Freedoom: Phase 1 (free) | `freedoom1.wad` | Chocolate Doom, UZDoom |
-| Freedoom: Phase 2 (free) | `freedoom2.wad` | Chocolate Doom, UZDoom |
+| Doom (shareware, registered, The Ultimate Doom, and the 2024 re-release) | `doom.wad` / `doom1.wad` | Chocolate Doom, Crispy Doom, UZDoom |
+| Doom II: Hell on Earth | `doom2.wad` | Chocolate Doom, Crispy Doom, UZDoom |
+| Final Doom: TNT: Evilution | `tnt.wad` | Chocolate Doom, Crispy Doom, UZDoom |
+| Final Doom: The Plutonia Experiment | `plutonia.wad` | Chocolate Doom, Crispy Doom, UZDoom |
+| Freedoom: Phase 1 (free) | `freedoom1.wad` | Chocolate Doom, Crispy Doom, UZDoom |
+| Freedoom: Phase 2 (free) | `freedoom2.wad` | Chocolate Doom, Crispy Doom, UZDoom |
 | Heretic | `heretic.wad` | UZDoom |
 | Hexen | `hexen.wad` | UZDoom |
 | Strife (original and Veteran Edition; `voices.wad` is picked up when it's beside it) | `strife1.wad` | UZDoom |
 | Chex Quest (1 and 3) | `chex.wad` | UZDoom |
 
 Doom mods: `.wad`, `.pk3`, `.pk7`, `.zip`, and DeHackEd patches (`.deh`, `.bex`). Chocolate Doom
-loads only classic WADs and DeHackEd patches; UZDoom loads all of them.
+and Crispy Doom load only classic WADs and DeHackEd patches; UZDoom loads all of them.
 
 ### Build engine games (whole game folders, played in Raze)
 
@@ -165,7 +166,7 @@ games, mods and saves is kept.
 ## Licences
 
 BoomDroid is GPLv3 (see LICENSE) and is never sold. The engines keep their own licences:
-Chocolate Doom and SDL_net are GPLv2+, UZDoom is GPLv3, ECWolf is built as its GPL edition
+Chocolate Doom, Crispy Doom and SDL_net are GPLv2+, UZDoom is GPLv3, ECWolf is built as its GPL edition
 (GPLv2+), vkQuake is GPLv2+, and Raze is GPLv2 with its Build engine code under the Build licence
 (free distribution only, which is why BoomDroid must stay free; `BUILDLIC.TXT` is in
 `app/src/main/assets/licenses` and in the app under Settings > Licences). OpenAL Soft and

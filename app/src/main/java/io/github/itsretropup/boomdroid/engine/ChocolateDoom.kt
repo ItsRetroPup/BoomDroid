@@ -26,13 +26,29 @@ object ChocolateDoom {
      * Prepares the settings and the save folder, and returns the command line for [game].
      * The profile chose the save folder and the mods (see [Game]).
      */
-    fun arguments(context: Context, game: Game): List<String> {
-        val root = dataFolder(context)
-        val configDir = File(root, "configs/chocolate-doom").apply { mkdirs() }
+    fun arguments(context: Context, game: Game): List<String> =
+        prepare(dataFolder(context), Engine.CHOCOLATE_DOOM, game, DEFAULTS_VERSION, DEFAULT_CFG, CHOCOLATE_DOOM_CFG)
+
+    /**
+     * The work behind [arguments], shared with [CrispyDoom]: Crispy Doom is built on Chocolate
+     * Doom and keeps its settings in the same two-file format, so only the folder and the
+     * default settings differ. No Android code here, so CrispyDoomTest can run it.
+     *
+     * @param defaultsVersion bump it when an engine's defaults change (see [applyDefaults]).
+     */
+    internal fun prepare(
+        root: File,
+        engine: Engine,
+        game: Game,
+        defaultsVersion: Int,
+        mainDefaults: Map<String, String>,
+        extraDefaults: Map<String, String>,
+    ): List<String> {
+        val configDir = File(root, "configs/${engine.folder}").apply { mkdirs() }
         val mainConfig = File(configDir, "default.cfg")
-        val extraConfig = File(configDir, "chocolate-doom.cfg")
-        applyDefaults(configDir, mainConfig, extraConfig)
-        applyButtons(mainConfig, extraConfig, game)
+        val extraConfig = File(configDir, "${engine.folder}.cfg")
+        applyDefaults(configDir, defaultsVersion, mapOf(mainConfig to mainDefaults, extraConfig to extraDefaults))
+        applyButtons(engine, mainConfig, extraConfig, game)
         game.saveDir.mkdirs()
         return CommandLine.chocolateDoom(
             iwad = game.iwad.absolutePath,
@@ -48,8 +64,8 @@ object ChocolateDoom {
      * the defaults: the Buttons step is where buttons are changed, so a change made in Chocolate
      * Doom's own setup is replaced. (BoomDroid's layout is in ButtonMap.defaults.)
      */
-    private fun applyButtons(mainConfig: File, extraConfig: File, game: Game) {
-        val layout = game.layout.ifEmpty { ButtonMap.effective(Engine.CHOCOLATE_DOOM, true, emptyMap()) }
+    private fun applyButtons(engine: Engine, mainConfig: File, extraConfig: File, game: Game) {
+        val layout = game.layout.ifEmpty { ButtonMap.effective(engine, true, emptyMap()) }
         val (main, extra) = ButtonMap.chocolateSettings(layout)
         for ((file, settings) in listOf(mainConfig to main, extraConfig to extra)) {
             file.writeText(ConfigFile.merge(if (file.exists()) file.readText() else "", settings))
@@ -64,22 +80,22 @@ object ChocolateDoom {
 
     /**
      * Writes our defaults into the two settings files, but only the first time (or after
-     * [DEFAULTS_VERSION] goes up).
+     * [version] goes up).
      *
      * Why not every launch? When you quit, Chocolate Doom writes its full settings back to
      * these files, including anything you changed in its Options menu. Rewriting them on every
      * launch would undo your choices.
      */
-    private fun applyDefaults(dir: File, mainConfig: File, extraConfig: File) {
+    private fun applyDefaults(dir: File, version: Int, defaults: Map<File, Map<String, String>>) {
         val versionFile = File(dir, "boomdroid-defaults-version")
         val applied = versionFile.takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull() ?: 0
-        if (applied >= DEFAULTS_VERSION) return
+        if (applied >= version) return
 
-        for ((file, settings) in listOf(mainConfig to DEFAULT_CFG, extraConfig to CHOCOLATE_DOOM_CFG)) {
+        for ((file, settings) in defaults) {
             val old = if (file.exists()) file.readText() else ""
             file.writeText(ConfigFile.merge(old, settings))
         }
-        versionFile.writeText(DEFAULTS_VERSION.toString())
+        versionFile.writeText(version.toString())
     }
 
     // --- Default settings --------------------------------------------------------------
@@ -97,7 +113,7 @@ object ChocolateDoom {
     // Y automap, LB / RB weapons, Start menu.
 
     /** default.cfg: settings that existed in the original 1993 Doom. */
-    private val DEFAULT_CFG = linkedMapOf(
+    internal val DEFAULT_CFG = linkedMapOf(
         "use_mouse" to "0",       // touches also count as a mouse on Android: off
         "use_joystick" to "1",
         "joyb_fire" to "0",       // virtual 0 -> right trigger
@@ -108,7 +124,7 @@ object ChocolateDoom {
     )
 
     /** chocolate-doom.cfg: Chocolate Doom's own extra settings. */
-    private val CHOCOLATE_DOOM_CFG = linkedMapOf(
+    internal val CHOCOLATE_DOOM_CFG = linkedMapOf(
         "fullscreen" to "1",
         "show_endoom" to "0",     // skip the DOS text screen after quitting
         "use_gamepad" to "1",

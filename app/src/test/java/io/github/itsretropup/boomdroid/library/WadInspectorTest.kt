@@ -43,7 +43,7 @@ class WadInspectorTest {
         for (game in listOf(KnownGame.HERETIC, KnownGame.HEXEN, KnownGame.STRIFE, KnownGame.CHEX)) {
             assertEquals(listOf(io.github.itsretropup.boomdroid.engine.Engine.UZDOOM), game.engines)
         }
-        assertEquals(2, KnownGame.DOOM2.engines.size)
+        assertEquals(3, KnownGame.DOOM2.engines.size)
     }
 
     @Test
