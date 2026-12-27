@@ -126,9 +126,17 @@ data class ProfileBook(
 
     fun remove(id: String): ProfileBook = copy(profiles = profiles.filterNot { it.id == id })
 
-    /** After a mod moves from [from] to [to] (paths inside mods/), points every profile using it at the new place. */
+    /** After a mod moves from [from] to [to] (paths inside mods/), points every profile using it at the new place: in its load order and as its start map. */
     fun renameMod(from: String, to: String): ProfileBook =
-        copy(profiles = profiles.map { p -> p.copy(mods = p.mods.map { if (it.path == from) it.copy(path = to) else it }) })
+        copy(
+            profiles = profiles.map { p ->
+                p.copy(
+                    // distinctBy: a profile must never list the same mod twice.
+                    mods = p.mods.map { if (it.path == from) it.copy(path = to) else it }.distinctBy { it.path },
+                    startMap = if (p.startMap == from) to else p.startMap,
+                )
+            },
+        )
 
     fun update(id: String, change: (Profile) -> Profile): ProfileBook =
         copy(profiles = profiles.map { if (it.id == id) change(it) else it })

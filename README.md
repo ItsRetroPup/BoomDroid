@@ -28,9 +28,10 @@ Pocket, AYN Odin...) should work but haven't been tested yet.
 - **Profile library.** Each profile picks a game, an engine (where there's a choice), mods,
   options, buttons, box art and a name. Two profiles of the same game, say "Doom II classic" and
   "Doom II with Brutal Doom", are two cards. Press Y on a card to move it.
-- **Mods.** Each game has its own folder for mods (`mods/doom2/` and so on). BoomDroid checks
-  each mod and greys out the ones the chosen engine can't load, for example PK3 files in
-  Chocolate Doom. Quake mods are game folders (like Arcane Dimensions), picked one at a time,
+- **Mods.** All mods go in one shared folder, `mods/`, and each one shows up in every game of the
+  family it suits: a single copy of a weapons mod works in Doom, Doom II and Freedoom. (Folders per
+  game from older versions, `mods/doom2/` and so on, still work.) BoomDroid checks each mod and greys
+  out the ones the chosen engine can't load, for example PK3 files in Chocolate Doom. Quake mods are game folders (like Arcane Dimensions), picked one at a time,
   with an optional start map.
 - **Controller first.** Sensible button layouts per game family, which you can change for each
   profile. Select opens BoomDroid's own pause menu in any game: quick save, load a save, the
@@ -97,8 +98,9 @@ list. Add-ons appear only when their main game is there too, because they need i
 | WWII GI | `WW2GI.GRP` | Platoon Leader (`PLATOONL.DAT`) |
 
 Build mods: `.grp`, `.zip`, `.pk3`, `.pk7`, `.con`, `.def`, and single user maps (`.map`, offered
-as "Start on this map"). Steam and GOG folders work as they are: BoomDroid finds the game files
-inside them and copies only those.
+as "Start on this map"). A user map belongs to one game, so put it in that game's own folder
+(`mods/duke3d/`, `mods/blood/`...), which is also where importing one puts it. Steam and GOG folders
+work as they are: BoomDroid finds the game files inside them and copies only those.
 
 ### Wolfenstein 3D engine games (folders, played in ECWolf)
 

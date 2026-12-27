@@ -41,7 +41,7 @@ import io.github.itsretropup.boomdroid.library.DataFolder
 import io.github.itsretropup.boomdroid.library.GameFolders
 import io.github.itsretropup.boomdroid.library.Importer
 import io.github.itsretropup.boomdroid.library.KnownGame
-import io.github.itsretropup.boomdroid.library.Mods
+import io.github.itsretropup.boomdroid.library.formatSize
 import io.github.itsretropup.boomdroid.library.Profile
 import io.github.itsretropup.boomdroid.library.ProfileBook
 import io.github.itsretropup.boomdroid.library.ProfileStore
@@ -134,6 +134,8 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     // files you copied over USB, or the save you just made, are picked up straight away.
     var data by remember { mutableStateOf<AppData?>(null) }
     var scans by remember { mutableIntStateOf(0) }
+    // True while duplicate mods are being merged (once, after the update that shares mods).
+    var tidying by remember { mutableStateOf(false) }
     val lifecycle = (context as ComponentActivity).lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -153,8 +155,14 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
         // inside it. runCatching catches every exception, so it caught that one too and showed
         // "Couldn't read your BoomDroid folder: StandaloneCoroutine was cancelled". A cancelled
         // scan isn't an error: the newer scan is already on its way, so we pass it on and stop.
-        val result = runCatching { withContext(Dispatchers.IO) { AppData.load(here) } }
-            .onSuccess { data = it }
+        val result = runCatching { withContext(Dispatchers.IO) { AppData.load(here, onTidying = { tidying = true }) } }
+            .onSuccess {
+                data = it
+                tidying = false
+                it.tidied?.takeIf { done -> done.copies > 0 }?.let { done ->
+                    toast.show("Merged duplicate mods: ${LibraryCards.plural(done.copies, "extra copy", "extra copies")} removed, ${formatSize(done.bytes)} freed")
+                }
+            }
             .onFailure {
                 if (it is CancellationException) throw it
                 toast.show("Couldn't read your BoomDroid folder: ${it.message}")
@@ -196,7 +204,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
 
     // "Import a file from this device": Android's file picker. When you've picked, the files
     // are copied into the BoomDroid folder in the background, then everything is scanned again.
-    // importFor: the game whose hub asked, so its mods go into that game's folder.
+    // importFor: the game whose profile asked. Mods are shared, but its user maps go in its own folder.
     var importFor by remember { mutableStateOf<KnownGame?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
@@ -352,7 +360,7 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
     }
     // Until the first scan finishes (a moment), say so.
     if (current == null) {
-        Loading()
+        Loading(if (tidying) "Tidying your mods: merging duplicates…" else null)
         return
     }
     // Started from another app (see library/Shortcuts.kt)? Then once the game is on screen this
@@ -422,19 +430,6 @@ fun BoomDroidApp(launchRequest: String? = null, onLaunchHandled: () -> Unit = {}
                     },
                     gamesBefore = now.gamesBefore,
                     refocus = refocus,
-                    onMoveMod = { mod, game ->
-                        scope.launch {
-                            val moved = withContext(Dispatchers.IO) { Mods.moveInto(here, mod, game) }
-                            if (moved == null) {
-                                toast.show("Couldn't move ${mod.name}")
-                            } else {
-                                // Profiles that already used it follow it to its new place.
-                                change { it.renameMod(mod.path, moved) }
-                                toast.show("Moved ${mod.name} into ${game.title}'s mods")
-                                scans++
-                            }
-                        }
-                    },
                     onArtChanged = { scans++ },
                     onBack = back,
                 )
@@ -540,7 +535,7 @@ private fun Launcher(
  * to Android and close the app while you wait: a screen with nothing focused gets no buttons.
  */
 @Composable
-private fun Loading() {
+private fun Loading(message: String? = null) {
     val requester = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     Column(
@@ -554,7 +549,7 @@ private fun Loading() {
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
         BoomLogo(height = LogoSize.Loading)
-        BoomText("Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
+        BoomText(message ?: "Getting your library ready…", Modifier.padding(top = 20.dp), color = BoomColors.TextDim)
     }
     FocusOnStart(requester, key = Unit) { focused }
 }
